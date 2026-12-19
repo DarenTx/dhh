@@ -27,6 +27,10 @@ export const routes: Routes = [
       },
       { path: 'properties', component: PropertiesPage },
       {
+        path: 'ask',
+        loadComponent: () => import('./features/ask/ask-page').then((m) => m.AskPage),
+      },
+      {
         path: 'inbox',
         loadComponent: () => import('./features/inbox/inbox-page').then((m) => m.InboxPage),
       },

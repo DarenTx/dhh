@@ -6,7 +6,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -59,23 +59,30 @@ const DAY_MS = 24 * 60 * 60 * 1000;
     }
     .ask {
       display: flex;
+      flex-direction: column;
       gap: 0.5rem;
       background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 999px;
-      padding: 0.5rem 0.5rem 0.5rem 1.125rem;
+      border-radius: 1.25rem;
+      padding: 0.875rem;
       box-shadow: var(--shadow);
-      flex: 1 1 22rem;
-      max-width: 30rem;
+      flex: 1 1 24rem;
+      max-width: 34rem;
     }
-    .ask input {
+    .ask textarea {
       border: 0;
       outline: 0;
       background: transparent;
-      flex: 1;
-      min-width: 0;
-      font-size: 1rem;
+      resize: none;
+      font-size: 1.0625rem;
+      font-family: inherit;
       color: var(--ink);
+      min-height: 3.5rem;
+    }
+    .ask-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
     }
     .answer {
       margin-bottom: 1rem;
@@ -167,25 +174,27 @@ const DAY_MS = 24 * 60 * 60 * 1000;
           </p>
         </div>
         <form class="ask" (ngSubmit)="ask()">
-          <input
+          <textarea
             name="question"
             [(ngModel)]="question"
-            placeholder="Ask anything… “Which house is vacant?”"
+            rows="2"
+            placeholder="Ask anything about our houses… “Which houses didn't pay in December?”"
             aria-label="Ask a question about our houses"
-          />
-          <button class="dhh-btn dhh-btn--primary" type="submit">
-            <ng-icon name="heroMagnifyingGlass" size="16" />
-            Ask
-          </button>
+            (keydown.enter)="onAskEnter($event)"
+          ></textarea>
+          <div class="ask-actions">
+            <a class="dhh-btn" routerLink="/ask">
+              <ng-icon name="heroSparkles" size="16" />
+              Open chat
+            </a>
+            <button class="dhh-btn dhh-btn--primary" type="submit">
+              <ng-icon name="heroPaperAirplane" size="16" />
+              Ask
+            </button>
+          </div>
         </form>
       </header>
 
-      @if (answer()) {
-        <div class="dhh-card answer">
-          <p class="dhh-kicker">Answer</p>
-          <p>{{ answer() }}</p>
-        </div>
-      }
 
       @if (loading()) {
         <p class="loading">Loading our houses…</p>
@@ -261,13 +270,13 @@ export class DashboardPage implements OnInit {
   private readonly gpService = inject(GuaranteedPaymentService);
   private readonly roles = inject(RoleService);
   private readonly title = inject(Title);
+  private readonly router = inject(Router);
 
   readonly loading = signal(true);
   readonly properties = signal<PropertyWithOccupancy[]>([]);
   readonly leases = signal<Lease[]>([]);
   readonly recentExpenses = signal<ExpenseWithCategory[]>([]);
   readonly recentGPs = signal<GuaranteedPayment[]>([]);
-  readonly answer = signal<string | null>(null);
   question = '';
 
   /** One fetch for both expense and guaranteed-payment approvals. */
@@ -422,93 +431,10 @@ export class DashboardPage implements OnInit {
     }
   }
 
-  /**
-   * Simple client-side answers over already-loaded houses and leases.
-   * Anything it cannot answer gets an honest fallback; the AI-backed
-   * Ask arrives with the capture pipeline.
-   */
+  /** Asking opens the full-page AI chat with the question already sent. */
   ask(): void {
-    const q = this.question.trim().toLowerCase();
-    if (!q) return;
-    const money = (n: number) => '$' + Math.round(n).toLocaleString();
-
-    const streetMatches = this.properties().filter((p) => {
-      const street = p.address_line1.toLowerCase().replace(/^\d+\s+/, '');
-      return street.length > 5 && q.includes(street);
-    });
-    const named =
-      this.properties().find((p) => q.includes(p.address_line1.toLowerCase())) ??
-      (streetMatches.length === 1 ? streetMatches[0] : undefined);
-
-    if (!named && streetMatches.length > 1) {
-      this.answer.set(
-        `We have ${streetMatches.length} houses there: ` +
-          streetMatches
-            .map(
-              (p) =>
-                `${p.address_line1} (${p.isOccupied ? 'rented' : 'vacant'}${p.monthlyRent ? `, ${money(p.monthlyRent)}/month` : ''})`,
-            )
-            .join('; ') +
-          '. Name the house number and I can tell you more.',
-      );
-      return;
-    }
-
-    if (named) {
-      const lease =
-        this.leases().find((l) => l.property_id === named.id && l.status === 'active') ??
-        this.leases().find((l) => l.property_id === named.id);
-      const parts = [
-        `${named.address_line1} is ${named.isOccupied ? 'rented' : 'vacant'}`,
-        named.monthlyRent ? `for ${money(named.monthlyRent)}/month` : null,
-        lease?.end_date ? `and the lease on file ends ${this.friendlyDate(lease.end_date)}` : null,
-      ].filter(Boolean);
-      this.answer.set(parts.join(' ') + '. Open the house under Houses for its full story.');
-      return;
-    }
-
-    if (q.includes('vacant') || q.includes('empty')) {
-      const vacant = this.properties().filter((p) => !p.isOccupied);
-      this.answer.set(
-        vacant.length === 0
-          ? 'No houses are vacant right now — everything is rented.'
-          : `Vacant right now: ${vacant.map((p) => p.address_line1).join(', ')}.`,
-      );
-      return;
-    }
-
-    if (q.includes('rent') && (q.includes('total') || q.includes('much') || q.includes('coming'))) {
-      this.answer.set(
-        `Rent across the ${this.rentedCount()} rented houses is ${money(this.totalMonthlyRent())} per month.`,
-      );
-      return;
-    }
-
-    if (q.includes('how many') && (q.includes('house') || q.includes('propert'))) {
-      this.answer.set(
-        `We have ${this.properties().length} houses: ${this.rentedCount()} rented and ${this.vacantCount()} vacant.`,
-      );
-      return;
-    }
-
-    if (q.includes('lease') && (q.includes('end') || q.includes('expir'))) {
-      const upcoming = this.leases()
-        .filter((l) => l.status === 'active' && l.end_date)
-        .sort((a, b) => a.end_date!.localeCompare(b.end_date!))[0];
-      const property = upcoming
-        ? this.properties().find((p) => p.id === upcoming.property_id)
-        : undefined;
-      this.answer.set(
-        upcoming && property
-          ? `The next lease to end is ${property.address_line1}, on ${this.friendlyDate(upcoming.end_date!)}.`
-          : 'No active leases with an end date are on file.',
-      );
-      return;
-    }
-
-    this.answer.set(
-      'I can answer simple questions about our houses right now — try “Which house is vacant?”, “How much rent is coming in?”, or name a street, like “When does the Mark Alan lease end?”. Searching every email and text arrives with automatic filing.',
-    );
+    const q = this.question.trim();
+    void this.router.navigate(['/ask'], q ? { queryParams: { q } } : {});
   }
 
   private friendlyDate(iso: string): string {
@@ -517,5 +443,13 @@ export class DashboardPage implements OnInit {
       day: 'numeric',
       year: 'numeric',
     });
+  }
+
+  onAskEnter(event: Event): void {
+    const e = event as KeyboardEvent;
+    if (!e.shiftKey) {
+      e.preventDefault();
+      this.ask();
+    }
   }
 }
