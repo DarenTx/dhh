@@ -201,7 +201,10 @@ Deno.serve(async (req: Request) => {
   let messages: ChatMessage[];
   try {
     const body = await req.json();
-    messages = ((body.messages ?? []) as ChatMessage[])
+    const rawMessages =
+      body.messages ??
+      [...(Array.isArray(body.history) ? body.history : []), { role: 'user', text: body.question ?? '' }];
+    messages = (rawMessages as ChatMessage[])
       .filter((m) => m && typeof m.text === 'string' && m.text.trim().length > 0)
       .slice(-12);
     // Gemini rejects histories ending with a model turn or with
