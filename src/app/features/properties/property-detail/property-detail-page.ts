@@ -340,8 +340,11 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 2rem;
-      height: 2rem;
+      gap: 0.375rem;
+      min-height: 2.25rem;
+      padding: 0.375rem 0.75rem;
+      font-size: 0.875rem;
+      font-weight: 600;
       border: 1px solid #e2e8f0;
       border-radius: 0.375rem;
       background: #fff;
@@ -1161,6 +1164,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                       (click)="editMarketValue(mv)"
                     >
                       <ng-icon name="heroPencilSquare" size="14" />
+                      Edit
                     </button>
                   }
                 </div>
@@ -1206,6 +1210,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                         (click)="editingPropertyDoc.set(doc)"
                       >
                         <ng-icon name="heroPencilSquare" size="14" />
+                        Edit
                       </button>
                       <button
                         class="btn-icon btn-icon-danger"
@@ -1213,6 +1218,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                         (click)="onDeletePropertyDoc(doc)"
                       >
                         <ng-icon name="heroTrash" size="14" />
+                        Delete
                       </button>
                     </div>
                   }
