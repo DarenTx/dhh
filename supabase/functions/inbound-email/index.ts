@@ -54,6 +54,28 @@ Use kind "lease" only for a signed residential lease contract. Dates must be ISO
   return JSON.parse(text);
 }
 
+async function geminiStatement(apiKey: string, model: string, att: Attachment, addresses: string[]) {
+  const prompt = `This is a monthly property-management statement PDF. It has one page/section per house with a year-to-date table (columns per month). The houses are: ${addresses.join('; ')}.
+Extract ONLY the most recent month column that has data. Return ONLY JSON:
+{"period_start":"YYYY-MM-01","rows":[{"property_address":"<exact address from list>","rent_collected":0,"other_income":0,"total_income":0,"management_fee":0,"other_expenses":0,"total_expenses":0,"disbursement":0}]}
+Rules: total_income = rent_collected + other_income (pet rent counts as other_income). total_expenses = management_fee + other_expenses. disbursement = total_income - total_expenses (may be negative). Use exact numbers from the table; do not round. Include every house in the PDF.`;
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: att.content_type, data: att.content_base64 } }] }],
+        generationConfig: { temperature: 0, responseMimeType: 'application/json' },
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(`Gemini statement ${res.status}`);
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? '').join('') ?? '{}';
+  return JSON.parse(text);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
@@ -192,7 +214,48 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
-      if (confident && info.kind !== 'statement') {
+      if (info.kind === 'statement') {
+        const stmt = await geminiStatement(geminiKey, model, att, addresses);
+        const rows = stmt.rows ?? [];
+        const problems: string[] = [];
+        if (!stmt.period_start || rows.length < 8) problems.push(`only ${rows.length} rows`);
+        for (const row of rows) {
+          if (!byAddress.get(String(row.property_address).toLowerCase())) problems.push(`unknown house ${row.property_address}`);
+          const check = Math.abs((row.total_income - row.total_expenses) - row.disbursement);
+          if (check > 0.02) problems.push(`${row.property_address}: income-expenses != disbursement (off $${check.toFixed(2)})`);
+        }
+        if (problems.length === 0) {
+          for (const row of rows) {
+            await supabase.from('monthly_statements').upsert({
+              property_id: byAddress.get(String(row.property_address).toLowerCase()),
+              period_start: stmt.period_start,
+              rent_collected: row.rent_collected ?? 0,
+              other_income: row.other_income ?? 0,
+              total_income: row.total_income,
+              management_fee: row.management_fee ?? 0,
+              other_expenses: row.other_expenses ?? 0,
+              total_expenses: row.total_expenses,
+              disbursement: row.disbursement,
+              source: 'Momentum Real Estate',
+              source_detail: `Email capture: ${subject}`,
+              is_active: true,
+            }, { onConflict: 'property_id,period_start' });
+          }
+          results.push({ file: att.filename, filed: 'statement', period: stmt.period_start, houses: rows.length });
+        } else {
+          await supabase.from('inbox_items').insert({
+            kind: 'statement',
+            title: info.title ?? 'Monthly statement needs review',
+            detail: `Statement checks failed: ${problems.join('; ')} (from ${from}: ${subject})`,
+            payload: { ...stmt, storage_path: path, filename: att.filename },
+            source_email_id: emailRow.id,
+          });
+          results.push({ file: att.filename, filed: 'inbox-review', kind: 'statement', problems });
+        }
+        continue;
+      }
+
+      if (confident) {
         await supabase.from('documents').insert({
           title: info.title ?? att.filename,
           description: info.summary ?? `Received by email: ${subject}`,
