@@ -13,6 +13,8 @@ export interface Expense {
   subcategory_id: string;
   property_id: string | null;
   status: 'pending' | 'approved' | 'rejected';
+  reimbursed_at: string | null;
+  reimbursed_via: string | null;
   is_active: boolean;
   created_by: string | null;
   created_at: string;
@@ -103,7 +105,7 @@ export class ExpenseService {
     return from(
       this.supabase
         .from('expenses')
-        .insert(payload)
+        .insert({ ...payload, status: 'approved' })
         .select()
         .single()
         .then(({ data, error }) => {
@@ -205,4 +207,20 @@ export class ExpenseService {
         }),
     );
   }
+}
+
+export function markExpenseReimbursed(
+  supabase: SupabaseClient,
+  id: string,
+): Observable<unknown> {
+  return from(
+    supabase
+      .from('expenses')
+      .update({ reimbursed_at: new Date().toISOString().slice(0, 10), reimbursed_via: 'manual' })
+      .eq('id', id)
+      .then(({ error }) => {
+        if (error) throw error;
+        return null;
+      }),
+  );
 }

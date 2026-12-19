@@ -43,7 +43,6 @@ export const NAV_ITEMS: NavItem[] = [
     minRole: 'manager',
     bottomNav: true,
     section: 'primary',
-    badge: 'approvals',
   },
   {
     label: 'Ask',

@@ -357,18 +357,6 @@ export class DashboardPage implements OnInit {
       });
     }
 
-    if (this.canManage() && this.pendingApprovals().length > 0) {
-      const count = this.pendingApprovals().length;
-      items.push({
-        kind: 'approvals',
-        kicker: 'Waiting for your approval',
-        title: `${count} item${count === 1 ? '' : 's'}`,
-        body: 'Expenses or hours the family needs you to approve or reject.',
-        link: ['/expenses'],
-        linkLabel: 'Review in Money',
-        tone: 'amber',
-      });
-    }
 
     return items;
   });
