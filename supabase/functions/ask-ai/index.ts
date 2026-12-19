@@ -287,7 +287,33 @@ Deno.serve(async (req: Request) => {
         }
         const { data, error } = await q;
         if (error) return { error: error.message, hint: 'Financial data may require manager/admin role.' };
-        return { statements: data };
+        // Precompute totals server-side: models sum long row lists unreliably.
+        const byProperty = new Map<string, Record<string, number>>();
+        const grand: Record<string, number> = {
+          rent_collected: 0, other_income: 0, total_income: 0,
+          total_expenses: 0, disbursement: 0, months: 0,
+        };
+        for (const row of data ?? []) {
+          const name = (row as any).property?.address_line1 ?? 'Unknown';
+          const t = byProperty.get(name) ?? {
+            rent_collected: 0, other_income: 0, total_income: 0,
+            total_expenses: 0, disbursement: 0, months: 0,
+          };
+          for (const k of ['rent_collected', 'other_income', 'total_income', 'total_expenses', 'disbursement']) {
+            const v = Number((row as any)[k] ?? 0);
+            t[k] = Math.round((t[k] + v) * 100) / 100;
+            grand[k] = Math.round((grand[k] + v) * 100) / 100;
+          }
+          t.months += 1;
+          grand.months += 1;
+          byProperty.set(name, t);
+        }
+        return {
+          statements: data,
+          totals_by_property: Object.fromEntries(byProperty),
+          grand_totals: grand,
+          note: 'Use totals_by_property and grand_totals for any sums or charts. Do not add up statement rows yourself.',
+        };
       }
       case 'query_expenses': {
         const ids = await propertyIds(addr);
