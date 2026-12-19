@@ -46,6 +46,14 @@ export const NAV_ITEMS: NavItem[] = [
     badge: 'approvals',
   },
   {
+    label: 'Ask',
+    path: '/ask',
+    icon: 'heroSparkles',
+    minRole: 'all',
+    bottomNav: true,
+    section: 'primary',
+  },
+  {
     label: 'Guaranteed Payments',
     path: '/guaranteed-payments',
     icon: 'heroClock',
