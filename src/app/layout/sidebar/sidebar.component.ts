@@ -1,9 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { NgIconComponent } from '@ng-icons/core';
 import { RoleService } from '../../core/role/role.service';
 import { NAV_ITEMS, NavItem } from '../nav-config';
 import { AuthenticationService } from '../../core/auth/authentication.service';
+import { ApprovalService } from '../../core/services/approval.service';
 
 @Component({
   selector: 'app-sidebar',
@@ -14,69 +18,80 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       display: flex;
       flex-direction: column;
       height: 100%;
-      background: #fff;
-      border-right: 1px solid #e2e8f0;
-      padding: 1.5rem 0;
+      background: var(--brand-900);
+      color: #eef4ee;
+      padding: 1.625rem 1.125rem;
     }
 
     .nav-brand {
-      padding: 0 1rem 1.25rem;
-      border-bottom: 1px solid #e2e8f0;
-      margin-bottom: 0.75rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.625rem;
+      padding: 0 0.25rem 1.25rem;
     }
 
-    .nav-brand img {
-      width: 200px;
-      height: 200px;
-      object-fit: contain;
+    .nav-brand .name {
+      font-size: 1.3125rem;
+      font-weight: 750;
+      line-height: 1.15;
+    }
+
+    .nav-brand .tagline {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: #b9cbbd;
+      margin-top: 0.3125rem;
     }
 
     nav {
       flex: 1;
       display: flex;
       flex-direction: column;
-      gap: 0.125rem;
-      padding: 0 0.75rem;
+      gap: 0.25rem;
+      overflow-y: auto;
+    }
+
+    .nav-section {
+      font-size: 0.6875rem;
+      font-weight: 750;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #8fae97;
+      margin: 1.125rem 0.75rem 0.375rem;
     }
 
     .nav-link {
       display: flex;
       align-items: center;
       gap: 0.75rem;
-      padding: 0.625rem 0.75rem;
-      border-radius: 0.5rem;
-      color: #4a5568;
+      padding: 0.6875rem 0.75rem;
+      border-radius: var(--radius-sm);
+      color: #dbe7dc;
       text-decoration: none;
-      font-size: 0.9375rem;
+      font-size: 1rem;
       font-weight: 500;
       transition:
         background 0.15s,
         color 0.15s;
 
       &:hover {
-        background: #f7fafc;
-        color: #2d3748;
+        background: rgba(255, 255, 255, 0.07);
+        color: #fff;
       }
     }
 
     .nav-link.active {
-      background: #ebf4ff;
-      color: #2b6cb0;
+      background: var(--brand-600);
+      color: #fff;
     }
 
     .badge {
       margin-left: auto;
       min-width: 1.25rem;
       height: 1.25rem;
-      padding: 0 0.3125rem;
-      background: #e53e3e;
-      color: #fff;
-      border-radius: 9999px;
-      font-size: 0.6875rem;
+      padding: 0 0.375rem;
+      background: var(--amber-bright);
+      color: #3a2a05;
+      border-radius: 999px;
+      font-size: 0.75rem;
       font-weight: 700;
       display: flex;
       align-items: center;
@@ -84,8 +99,8 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
     }
 
     .nav-footer {
-      padding: 0.75rem;
-      border-top: 1px solid #e2e8f0;
+      padding-top: 0.75rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
       margin-top: 0.75rem;
     }
 
@@ -93,10 +108,10 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       display: flex;
       align-items: center;
       gap: 0.75rem;
-      padding: 0.625rem 0.75rem;
-      border-radius: 0.5rem;
-      color: #4a5568;
-      font-size: 0.9375rem;
+      padding: 0.6875rem 0.75rem;
+      border-radius: var(--radius-sm);
+      color: #dbe7dc;
+      font-size: 1rem;
       font-weight: 500;
       background: none;
       border: none;
@@ -107,17 +122,18 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
         color 0.15s;
 
       &:hover {
-        background: #fff5f5;
-        color: #c53030;
+        background: rgba(255, 255, 255, 0.07);
+        color: #fff;
       }
     }
   `,
   template: `
     <div class="nav-brand">
-      <img src="/dahl-heritage-homes.png" alt="Dahl Heritage Homes logo" />
+      <span class="name">Dahl Heritage Homes</span>
+      <span class="tagline">Our houses, without the homework</span>
     </div>
     <nav>
-      @for (item of visibleItems(); track item.path) {
+      @for (item of primaryItems(); track item.path) {
         <a
           class="nav-link"
           [routerLink]="item.path"
@@ -126,7 +142,22 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
         >
           <ng-icon [name]="item.icon" size="20" />
           <span>{{ item.label }}</span>
+          @if (badgeFor(item); as count) {
+            <span class="badge">{{ count }}</span>
+          }
         </a>
+      }
+      @if (moreItems().length > 0) {
+        <p class="nav-section">More</p>
+        @for (item of moreItems(); track item.path) {
+          <a class="nav-link" [routerLink]="item.path" routerLinkActive="active">
+            <ng-icon [name]="item.icon" size="20" />
+            <span>{{ item.label }}</span>
+            @if (badgeFor(item); as count) {
+              <span class="badge">{{ count }}</span>
+            }
+          </a>
+        }
       }
     </nav>
     <div class="nav-footer">
@@ -140,9 +171,30 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
 export class SidebarComponent {
   private readonly roles = inject(RoleService);
   private readonly auth = inject(AuthenticationService);
+  private readonly approvals = inject(ApprovalService);
 
-  visibleItems() {
-    return NAV_ITEMS.filter((item: NavItem) => this.isVisible(item));
+  private readonly pendingApprovals = toSignal(
+    this.approvals.getPendingCountForMe().pipe(catchError(() => of(0))),
+    { initialValue: 0 },
+  );
+
+  visibleItems(): NavItem[] {
+    return NAV_ITEMS.filter((item) => this.isVisible(item));
+  }
+
+  primaryItems(): NavItem[] {
+    return this.visibleItems().filter((item) => item.section === 'primary');
+  }
+
+  moreItems(): NavItem[] {
+    return this.visibleItems().filter((item) => item.section === 'more');
+  }
+
+  badgeFor(item: NavItem): number {
+    if (item.badge === 'approvals' && this.roles.isManagerOrAbove()) {
+      return this.pendingApprovals();
+    }
+    return 0;
   }
 
   signOut(): void {

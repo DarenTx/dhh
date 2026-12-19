@@ -35,6 +35,16 @@ import {
   heroStar,
   heroArrowPath,
   heroFlag,
+  heroInbox,
+  heroBanknotes,
+  heroMagnifyingGlass,
+  heroChatBubbleLeftRight,
+  heroExclamationTriangle,
+  heroCalendarDays,
+  heroPhoto,
+  heroChevronDown,
+  heroChevronUp,
+  heroWrenchScrewdriver,
 } from '@ng-icons/heroicons/outline';
 
 import { routes } from './app.routes';
@@ -80,6 +90,16 @@ export const appConfig: ApplicationConfig = {
       heroStar,
       heroFlag,
       heroArrowPath,
+      heroInbox,
+      heroBanknotes,
+      heroMagnifyingGlass,
+      heroChatBubbleLeftRight,
+      heroExclamationTriangle,
+      heroCalendarDays,
+      heroPhoto,
+      heroChevronDown,
+      heroChevronUp,
+      heroWrenchScrewdriver,
     }),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),

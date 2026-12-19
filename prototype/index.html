@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dahl Heritage Homes — Friendlier UI Prototype</title>
+<style>
+  :root{
+    --bg:#f6f3ec; --card:#fffdf8; --ink:#26312a; --muted:#6d776f; --line:#e5ded0;
+    --green:#2f6b4f; --green-soft:#e3efe6; --amber:#a86a12; --amber-soft:#f7ead2;
+    --red:#a83a32; --red-soft:#f6e0dc; --blue-soft:#e2eaf2; --shadow:0 10px 30px rgba(60,50,30,.08);
+    --radius:18px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  button{font:inherit;cursor:pointer}
+  .app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+  aside{background:#22392d;color:#eef4ee;padding:26px 18px;position:sticky;top:0;height:100vh}
+  .logo{font-size:21px;font-weight:750;line-height:1.15;margin-bottom:6px}
+  .logo small{display:block;font-size:12px;font-weight:500;color:#b9cbbd;margin-top:5px}
+  nav{margin-top:30px;display:grid;gap:8px}
+  nav button{background:transparent;border:0;color:#dbe7dc;text-align:left;padding:12px 14px;border-radius:12px;font-size:16px}
+  nav button.active{background:#355845;color:white}
+  nav .badge{float:right;background:#e9b44c;color:#3a2a05;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
+  main{padding:28px;max-width:1180px;width:100%;margin:0 auto}
+  header.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:20px}
+  h1{font-size:32px;margin:0 0 6px;letter-spacing:-.02em}
+  h2{font-size:21px;margin:26px 0 12px}
+  .sub{color:var(--muted);margin:0;font-size:16px}
+  .search{display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 8px 8px 18px;box-shadow:var(--shadow);min-width:min(420px,100%)}
+  .search input{border:0;outline:0;background:transparent;flex:1;font-size:16px;color:var(--ink)}
+  .search button{background:var(--green);color:white;border:0;border-radius:999px;padding:9px 16px;font-weight:650}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+  .attention{border-left:6px solid #e9b44c}
+  .attention.red{border-left-color:#cf6a5e}
+  .attention.green{border-left-color:#5b9a76}
+  .kicker{font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+  .big{font-size:24px;font-weight:760;margin:2px 0 6px}
+  .muted{color:var(--muted)} .small{font-size:14px}
+  .pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:650}
+  .pill.occupied{background:var(--green-soft);color:var(--green)}
+  .pill.vacant{background:var(--amber-soft);color:var(--amber)}
+  .pill.info{background:var(--blue-soft);color:#33566e}
+  .actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .btn{border:1px solid var(--line);background:white;border-radius:999px;padding:9px 15px;font-weight:650;color:var(--ink)}
+  .btn.primary{background:var(--green);border-color:var(--green);color:white}
+  .btn.danger{color:var(--red)}
+  .btn:disabled{opacity:.55;cursor:default}
+  .homes{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .home{padding:0;overflow:hidden;text-align:left;width:100%}
+  .photo{height:118px;background:linear-gradient(135deg,#9db8a4,#d9c9a3);display:flex;align-items:flex-end;padding:14px;color:white;font-weight:750;font-size:15px;text-shadow:0 1px 8px rgba(0,0,0,.35)}
+  .photo.vacant{background:linear-gradient(135deg,#c2a878,#8d9b8a)}
+  .home .body{padding:16px}
+  .addr{font-size:19px;font-weight:740;margin:0 0 3px}
+  .row{display:flex;justify-content:space-between;gap:12px;align-items:center}
+  .rent{font-size:18px;font-weight:740}
+  .filters{display:flex;gap:8px;margin:14px 0 18px;flex-wrap:wrap}
+  .filters button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:650}
+  .filters button.active{background:var(--ink);color:white}
+  .timeline{display:grid;gap:0;margin-top:8px}
+  .event{display:grid;grid-template-columns:34px 1fr;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .event:last-child{border-bottom:0}
+  .dot{width:34px;height:34px;border-radius:50%;background:var(--green-soft);display:grid;place-items:center;font-size:16px}
+  .event p{margin:3px 0}
+  .source{font-size:13px;color:var(--muted)}
+  .detail-head{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+  .hero{height:220px;border-radius:var(--radius);background:linear-gradient(135deg,#87a98f,#d9c9a3);display:flex;align-items:flex-end;padding:20px;color:white}
+  .hero h1{color:white;margin:0;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .fact{background:#f3efe4;border-radius:14px;padding:13px}
+  .fact .label{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
+  .fact .value{font-size:19px;font-weight:740;margin-top:3px}
+  .hidden{display:none!important}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);background:#22392d;color:white;padding:13px 18px;border-radius:999px;box-shadow:var(--shadow);transition:.25s;z-index:5;font-weight:650}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  footer{color:var(--muted);font-size:13px;margin:34px 0 10px}
+  .back{background:none;border:0;color:var(--green);font-weight:700;padding:0;margin-bottom:14px;font-size:16px}
+  @media(max-width:900px){
+    .app{grid-template-columns:1fr}
+    aside{position:fixed;bottom:0;top:auto;left:0;right:0;height:auto;padding:8px 10px;z-index:4}
+    .logo{display:none}
+    nav{margin:0;grid-template-columns:repeat(4,1fr)}
+    nav button{text-align:center;padding:10px 4px;font-size:14px}
+    nav .badge{float:none;margin-left:4px}
+    main{padding:20px 16px 96px}
+    header.top{display:block}
+    .search{margin-top:16px}
+    .grid,.homes,.detail-head{grid-template-columns:1fr}
+    h1{font-size:28px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="logo">Dahl Heritage Homes<small>Our houses, without the homework</small></div>
+    <nav>
+      <button data-view="home" class="active">Home</button>
+      <button data-view="homes">Houses</button>
+      <button data-view="inbox">Inbox <span class="badge" id="inboxBadge">3</span></button>
+      <button data-view="money">Money</button>
+    </nav>
+  </aside>
+
+  <main>
+    <!-- HOME -->
+    <section id="view-home">
+      <header class="top">
+        <div>
+          <h1>Good morning</h1>
+          <p class="sub">Here's what needs attention across our 12 houses.</p>
+        </div>
+        <form class="search" id="askForm">
+          <input id="askInput" placeholder="Ask anything… “When does Mark Alan's lease end?”" aria-label="Ask a question">
+          <button type="submit">Ask</button>
+        </form>
+      </header>
+      <div class="card hidden" id="askAnswer" style="margin-bottom:16px"></div>
+
+      <div class="grid">
+        <div class="card attention red">
+          <div class="kicker">Lease ending soon</div>
+          <div class="big">1818 Mark Alan</div>
+          <p class="muted">Lease expires <strong>Dec 31, 2026</strong> — and the house is also marked vacant. One of those is wrong.</p>
+          <div class="actions"><button class="btn primary" onclick="openHome('mark-alan')">Look at this house</button></div>
+        </div>
+        <div class="card attention">
+          <div class="kicker">Waiting for approval</div>
+          <div class="big">$1,450</div>
+          <p class="muted">2 expenses are waiting for the family to approve them.</p>
+          <div class="actions"><button class="btn primary" onclick="showView('money')">Review expenses</button></div>
+        </div>
+        <div class="card attention green">
+          <div class="kicker">Filed automatically</div>
+          <div class="big">3 new items</div>
+          <p class="muted">Messages and email we matched to a house for you. Just confirm we got them right.</p>
+          <div class="actions"><button class="btn primary" onclick="showView('inbox')">Check the inbox</button></div>
+        </div>
+      </div>
+
+      <h2>Our houses at a glance</h2>
+      <div class="grid">
+        <div class="card"><div class="kicker">Houses</div><div class="big">12</div><p class="muted">11 rented · 1 vacant</p></div>
+        <div class="card"><div class="kicker">Rent coming in</div><div class="big" id="rentTotal"></div><p class="muted">per month, when everyone's paying</p></div>
+        <div class="card"><div class="kicker">Open repairs</div><div class="big">2</div><p class="muted">Nothing urgent. Oldest is 9 days.</p></div>
+      </div>
+
+      <h2>Recently filed</h2>
+      <div class="card">
+        <div class="timeline" id="recentTimeline"></div>
+      </div>
+    </section>
+
+    <!-- HOMES -->
+    <section id="view-homes" class="hidden">
+      <h1>Our houses</h1>
+      <p class="sub">Tap a house to see who's renting it, what it rents for, and everything that's happened there.</p>
+      <div class="filters">
+        <button class="active" data-filter="all">All 12</button>
+        <button data-filter="occupied">Rented</button>
+        <button data-filter="vacant">Vacant</button>
+        <button data-filter="yukon">Yukon</button>
+        <button data-filter="okc">Oklahoma City</button>
+      </div>
+      <div class="homes" id="homeGrid"></div>
+    </section>
+
+    <!-- HOME DETAIL -->
+    <section id="view-detail" class="hidden">
+      <button class="back" onclick="showView('homes')">← All houses</button>
+      <div class="detail-head">
+        <div class="hero"><div><h1 id="detailAddr"></h1><div id="detailCity"></div></div></div>
+        <div class="card">
+          <div class="row"><span class="pill occupied" id="detailStatus"></span><span class="muted small" id="detailValue"></span></div>
+          <div class="facts" style="margin-top:14px">
+            <div class="fact"><div class="label">Rent</div><div class="value" id="detailRent"></div></div>
+            <div class="fact"><div class="label">Lease ends</div><div class="value" id="detailLease"></div></div>
+            <div class="fact"><div class="label">Renters</div><div class="value" id="detailTenants" style="font-size:16px"></div></div>
+            <div class="fact"><div class="label">Open items</div><div class="value" id="detailOpen"></div></div>
+          </div>
+          <p class="muted small" style="margin-top:14px">These details fill themselves in from email and group texts. Tap any item below to see where it came from.</p>
+        </div>
+      </div>
+      <h2>What's happened here</h2>
+      <div class="card"><div class="timeline" id="detailTimeline"></div></div>
+    </section>
+
+    <!-- INBOX -->
+    <section id="view-inbox" class="hidden">
+      <h1>Inbox</h1>
+      <p class="sub">We read the management company's emails and group texts and file them to the right house. When we're not sure, we ask here — one tap, no typing.</p>
+      <div id="inboxList" style="display:grid;gap:16px;margin-top:20px"></div>
+    </section>
+
+    <!-- MONEY -->
+    <section id="view-money" class="hidden">
+      <h1>Money</h1>
+      <p class="sub">Only what needs a decision, up top. The details are here when you want them.</p>
+      <h2>Waiting for approval</h2>
+      <div id="expenseList" style="display:grid;gap:16px"></div>
+      <h2>This year</h2>
+      <div class="grid">
+        <div class="card"><div class="kicker">Expenses</div><div class="big">$13,560</div><p class="muted">34 entries in 2026</p></div>
+        <div class="card"><div class="kicker">Reimbursed</div><div class="big">$0</div><p class="muted">Nothing paid back yet this year</p></div>
+        <div class="card"><div class="kicker">Paid</div><div class="big">$4,140</div><p class="muted">16 entries</p></div>
+      </div>
+    </section>
+
+    <footer>Prototype for discussion. House list, rents, and values are from DahlHeritageHomes.com (1002 Elm removed — no longer owned). Timeline and inbox items are examples showing how automatic filing would feel.</footer>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const homes = [
+  {id:'mustang-403', addr:'403 N Mustang Rd', city:'Yukon, OK 73099', area:'yukon', status:'occupied', rent:1500, value:184500, lease:'—', tenants:'On file from lease', open:0},
+  {id:'mustang-410', addr:'410 N Mustang Rd', city:'Yukon, OK 73099', area:'yukon', status:'occupied', rent:1200, value:149600, lease:'—', tenants:'On file from lease', open:1},
+  {id:'sixth-501', addr:'501 S 6th St', city:'Yukon, OK 73099', area:'yukon', status:'occupied', rent:1250, value:153100, lease:'—', tenants:'On file from lease', open:0},
+  {id:'sixth-503', addr:'503 S 6th St', city:'Yukon, OK 73099', area:'yukon', status:'occupied', rent:950, value:148400, lease:'—', tenants:'On file from lease', open:0},
+  {id:'sixth-520', addr:'520 S 6th St', city:'Yukon, OK 73099', area:'yukon', status:'occupied', rent:950, value:137700, lease:'—', tenants:'On file from lease', open:0},
+  {id:'main-907', addr:'907 W Main St', city:'Yukon, OK 73099', area:'yukon', status:'occupied', rent:1360, value:201700, lease:'—', tenants:'On file from lease', open:1},
+  {id:'main-913', addr:'913 W Main St', city:'Yukon, OK 73099', area:'yukon', status:'occupied', rent:950, value:161100, lease:'—', tenants:'On file from lease', open:0},
+  {id:'mark-alan', addr:'1818 Mark Alan', city:'Yukon, OK 73099', area:'yukon', status:'vacant', rent:null, value:161700, lease:'Dec 31, 2026', tenants:'Needs checking', open:1},
+  {id:'parkside', addr:'12505 Parkside Dr', city:'Oklahoma City, OK 73142', area:'okc', status:'occupied', rent:1500, value:191100, lease:'—', tenants:'On file from lease', open:0},
+  {id:'britton', addr:'1812 W Britton Rd', city:'Oklahoma City, OK 73120', area:'okc', status:'occupied', rent:1100, value:126800, lease:'—', tenants:'On file from lease', open:0},
+  {id:'woodward', addr:'1824 N Woodward Ave', city:'Oklahoma City, OK 73107', area:'okc', status:'occupied', rent:1050, value:107900, lease:'—', tenants:'On file from lease', open:0},
+  {id:'portland', addr:'3113 N Portland Ave', city:'Oklahoma City, OK 73112', area:'okc', status:'occupied', rent:1000, value:103300, lease:'—', tenants:'On file from lease', open:0},
+];
+const money = n => '$' + n.toLocaleString();
+document.getElementById('rentTotal').textContent = money(homes.reduce((s,h)=>s+(h.rent||0),0));
+
+const sampleEvents = [
+  {icon:'💬', title:'Group text filed to 410 N Mustang Rd', body:'“Plumber is coming Thursday morning to look at the kitchen sink.”', source:'Example · from the management company group text'},
+  {icon:'✉️', title:'Email filed to 907 W Main St', body:'Monthly statement received. Rent collected in full.', source:'Example · from admin@dahlheritagehomes.com'},
+  {icon:'📷', title:'Photo filed to 501 S 6th St', body:'Yard cleanup photo attached to this house.', source:'Example · from the management company group text'},
+];
+function eventHtml(e){
+  return `<div class="event"><div class="dot">${e.icon}</div><div><p><strong>${e.title}</strong></p><p>${e.body}</p><p class="source">${e.source}</p></div></div>`;
+}
+document.getElementById('recentTimeline').innerHTML = sampleEvents.map(eventHtml).join('');
+
+function renderHomes(filter='all'){
+  const list = homes.filter(h => filter==='all' || h.status===filter || h.area===filter);
+  document.getElementById('homeGrid').innerHTML = list.map(h => `
+    <button class="card home" onclick="openHome('${h.id}')">
+      <div class="photo ${h.status}">${h.city.split(',')[0]}</div>
+      <div class="body">
+        <div class="row"><p class="addr">${h.addr}</p><span class="pill ${h.status}">${h.status==='occupied'?'Rented':'Vacant'}</span></div>
+        <p class="muted" style="margin:2px 0 12px">${h.city}</p>
+        <div class="row"><span class="rent">${h.rent?money(h.rent)+'<span class="muted small">/mo</span>':'No rent coming in'}</span>
+        <span class="muted small">${h.open?h.open+' open item'+(h.open>1?'s':''):'All quiet'}</span></div>
+      </div>
+    </button>`).join('');
+}
+renderHomes();
+document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.filters button').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); renderHomes(b.dataset.filter);
+}));
+
+function openHome(id){
+  const h = homes.find(x=>x.id===id);
+  document.getElementById('detailAddr').textContent = h.addr;
+  document.getElementById('detailCity').textContent = h.city;
+  const st = document.getElementById('detailStatus');
+  st.textContent = h.status==='occupied'?'Rented':'Vacant'; st.className = 'pill '+h.status;
+  document.getElementById('detailValue').textContent = 'Worth about ' + money(h.value);
+  document.getElementById('detailRent').textContent = h.rent ? money(h.rent)+'/mo' : '—';
+  document.getElementById('detailLease').textContent = h.lease;
+  document.getElementById('detailTenants').textContent = h.tenants;
+  document.getElementById('detailOpen').textContent = h.open || 'None';
+  const events = h.id==='mark-alan' ? [
+    {icon:'⚠️', title:'Something doesn’t add up', body:'This house is marked vacant, but a lease here expires Dec 31, 2026. We should check which is right.', source:'Found by comparing the lease and occupancy records'},
+    ...sampleEvents.slice(0,2)
+  ] : sampleEvents;
+  document.getElementById('detailTimeline').innerHTML = events.map(eventHtml).join('');
+  showView('detail');
+}
+
+let inbox = [
+  {id:1, icon:'💬', title:'“Water heater is making a popping noise again.”', guess:'410 N Mustang Rd', why:'The same house had a water-heater repair in March.', options:['410 N Mustang Rd','403 N Mustang Rd','Not a house — ignore']},
+  {id:2, icon:'✉️', title:'Invoice: HVAC service call, $285', guess:'907 W Main St', why:'The invoice PDF mentions the address in small print.', options:['907 W Main St','913 W Main St','Not a house — ignore']},
+  {id:3, icon:'📷', title:'Photo of a fence repair', guess:'501 S 6th St', why:'Sent right after a text about 501’s fence.', options:['501 S 6th St','503 S 6th St','520 S 6th St']},
+];
+function renderInbox(){
+  const el = document.getElementById('inboxList');
+  document.getElementById('inboxBadge').textContent = inbox.length;
+  document.getElementById('inboxBadge').style.display = inbox.length ? '' : 'none';
+  if(!inbox.length){
+    el.innerHTML = '<div class="card"><div class="big">All caught up 🎉</div><p class="muted">Everything new has been filed to the right house.</p></div>';
+    return;
+  }
+  el.innerHTML = inbox.map(item => `
+    <div class="card">
+      <div class="kicker">${item.icon} New item — where does this belong?</div>
+      <div class="big" style="font-size:20px">${item.title}</div>
+      <p class="muted">Our best guess: <strong>${item.guess}</strong>. ${item.why}</p>
+      <div class="actions">
+        ${item.options.map((o,i)=>`<button class="btn ${i===0?'primary':''}" onclick="fileItem(${item.id},'${o}')">${i===0?'✓ ':''}${o}</button>`).join('')}
+      </div>
+    </div>`).join('');
+}
+function fileItem(id, where){
+  inbox = inbox.filter(x=>x.id!==id); renderInbox();
+  toast(where.startsWith('Not a house') ? 'Ignored. We won’t file that one.' : 'Filed to ' + where + '. Thank you!');
+}
+renderInbox();
+
+let expenses = [
+  {id:1, title:'Expense waiting for approval', amount:900, detail:'Details and receipt are attached in the current site.', house:'House on file'},
+  {id:2, title:'Expense waiting for approval', amount:550, detail:'Details and receipt are attached in the current site.', house:'House on file'},
+];
+function renderExpenses(){
+  const el = document.getElementById('expenseList');
+  if(!expenses.length){
+    el.innerHTML = '<div class="card"><div class="big">Nothing waiting 🎉</div><p class="muted">All expenses have been decided.</p></div>';
+    return;
+  }
+  el.innerHTML = expenses.map(e => `
+    <div class="card"><div class="row"><div><div class="big" style="font-size:21px">${money(e.amount)}</div>
+    <p class="muted" style="margin:2px 0">${e.title} · ${e.house}</p><p class="muted small">${e.detail}</p></div></div>
+    <div class="actions"><button class="btn primary" onclick="decideExpense(${e.id},true)">Approve</button>
+    <button class="btn danger" onclick="decideExpense(${e.id},false)">Reject</button></div></div>`).join('');
+}
+function decideExpense(id, ok){
+  expenses = expenses.filter(x=>x.id!==id); renderExpenses();
+  toast(ok ? 'Approved. We’ll let everyone know.' : 'Rejected. We’ll let everyone know.');
+}
+renderExpenses();
+
+function showView(name){
+  ['home','homes','detail','inbox','money'].forEach(v =>
+    document.getElementById('view-'+v).classList.toggle('hidden', v!==name));
+  document.querySelectorAll('nav button').forEach(b =>
+    b.classList.toggle('active', b.dataset.view===name || (name==='detail' && b.dataset.view==='homes')));
+  window.scrollTo({top:0});
+}
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', ()=>showView(b.dataset.view)));
+
+document.getElementById('askForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = document.getElementById('askInput').value.toLowerCase();
+  const box = document.getElementById('askAnswer');
+  let answer = 'In the real app, this searches every email, text, note, and document across all 12 houses and answers with the source attached.';
+  if(q.includes('mark alan')) answer = '<strong>1818 Mark Alan:</strong> the lease on file expires <strong>Dec 31, 2026</strong>, but the house is also marked vacant — that mismatch is flagged on the home screen.';
+  else if(q.includes('vacant') || q.includes('empty')) answer = '<strong>1818 Mark Alan</strong> is the only house marked vacant right now.';
+  else if(q.includes('rent')) answer = 'Total rent across the 11 rented houses is <strong>' + money(homes.reduce((s,h)=>s+(h.rent||0),0)) + '/month</strong>.';
+  else if(q.includes('mustang')) answer = 'We have two Mustang Road houses: <strong>403</strong> rents for $1,500/mo and <strong>410</strong> rents for $1,200/mo. Both are rented.';
+  box.innerHTML = '<div class="kicker">Answer</div><p style="margin:0">' + answer + '</p>';
+  box.classList.remove('hidden');
+});
+
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 3200);
+}
+</script>
+</body>
+</html>

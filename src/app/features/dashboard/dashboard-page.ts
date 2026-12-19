@@ -7,604 +7,248 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError } from 'rxjs/operators';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
-import { PropertyService } from '../../core/services/property.service';
+import { PropertyService, PropertyWithOccupancy } from '../../core/services/property.service';
 import { ExpenseService, ExpenseWithCategory } from '../../core/services/expense.service';
 import { ApprovalService, ApprovalRequirement } from '../../core/services/approval.service';
 import { RoleService } from '../../core/role/role.service';
-import { LeaseService } from '../../core/services/lease.service';
+import { Lease, LeaseService } from '../../core/services/lease.service';
 import {
   GuaranteedPaymentService,
   GuaranteedPayment,
 } from '../../core/services/guaranteed-payment.service';
 
-interface DashboardStats {
-  totalProperties: number;
-  occupiedProperties: number;
-  vacantProperties: number;
-  totalMarketValue: number;
-  totalMonthlyRent: number;
+interface AttentionItem {
+  kind: 'expiring' | 'mismatch' | 'vacant' | 'approvals';
+  kicker: string;
+  title: string;
+  body: string;
+  link: string[];
+  linkLabel: string;
+  tone: 'red' | 'amber' | 'green';
 }
+
+interface ActivityItem {
+  icon: string;
+  title: string;
+  body: string;
+  date: string;
+  link: string[];
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 @Component({
   selector: 'app-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, NgIconComponent, CurrencyPipe],
+  imports: [RouterLink, NgIconComponent, CurrencyPipe, DatePipe, FormsModule],
   styles: `
-    .page {
-      padding: 1.25rem 1.5rem;
+    .top {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      margin-bottom: 1.25rem;
     }
-
-    h1 {
-      margin: 0 0 1.5rem;
-      font-size: 1.375rem;
-      font-weight: 700;
-      color: #2d3748;
+    .ask {
+      display: flex;
+      gap: 0.5rem;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.5rem 0.5rem 0.5rem 1.125rem;
+      box-shadow: var(--shadow);
+      flex: 1 1 22rem;
+      max-width: 30rem;
     }
-
-    .stats-grid {
+    .ask input {
+      border: 0;
+      outline: 0;
+      background: transparent;
+      flex: 1;
+      min-width: 0;
+      font-size: 1rem;
+      color: var(--ink);
+    }
+    .answer {
+      margin-bottom: 1rem;
+    }
+    .answer p {
+      margin: 0;
+    }
+    .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      grid-template-columns: repeat(3, 1fr);
       gap: 1rem;
-      margin-bottom: 2rem;
     }
-
-    .stat-card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.75rem;
-      padding: 1.25rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
-      text-decoration: none;
-      color: inherit;
-      transition:
-        border-color 0.15s,
-        box-shadow 0.15s,
-        transform 0.15s;
-
-      &:hover {
-        border-color: #bee3f8;
-        box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
-        transform: translateY(-1px);
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .ask {
+        max-width: none;
       }
     }
-
-    .stat-icon {
-      width: 2.5rem;
-      height: 2.5rem;
-      border-radius: 0.5rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 0.5rem;
+    .attention {
+      border-left: 6px solid var(--amber-bright);
     }
-
-    .stat-icon-blue {
-      background: #ebf8ff;
-      color: #2b6cb0;
+    .attention.red {
+      border-left-color: #cf6a5e;
     }
-    .stat-icon-green {
-      background: #f0fff4;
-      color: #276749;
+    .attention.green {
+      border-left-color: #5b9a76;
     }
-    .stat-icon-orange {
-      background: #fffaf0;
-      color: #c05621;
+    .big {
+      font-size: 1.5rem;
+      font-weight: 760;
+      margin: 0.125rem 0 0.375rem;
     }
-
-    .stat-value {
-      font-size: 2rem;
-      font-weight: 700;
-      color: #2d3748;
+    .muted {
+      color: var(--muted);
       margin: 0;
     }
-    .stat-label {
-      font-size: 0.875rem;
-      color: #718096;
-      margin: 0;
+    .actions {
+      margin-top: 0.875rem;
     }
-
+    h2.section {
+      font-family: inherit;
+      font-size: 1.3125rem;
+      margin: 1.625rem 0 0.75rem;
+    }
+    .timeline {
+      display: grid;
+    }
+    .event {
+      display: grid;
+      grid-template-columns: 2.125rem 1fr;
+      gap: 0.75rem;
+      padding: 0.875rem 0;
+      border-bottom: 1px solid var(--line);
+      text-decoration: none;
+      color: inherit;
+    }
+    .event:last-child {
+      border-bottom: 0;
+    }
+    .dot {
+      width: 2.125rem;
+      height: 2.125rem;
+      border-radius: 50%;
+      background: var(--brand-soft);
+      color: var(--brand-700);
+      display: grid;
+      place-items: center;
+    }
+    .event p {
+      margin: 0.125rem 0;
+    }
+    .source {
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
     .loading {
-      color: #718096;
-    }
-
-    .recent-expenses {
-      .section-toggle {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        background: #fff;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.75rem;
-        padding: 0.875rem 1.25rem;
-        margin-bottom: 0;
-        cursor: pointer;
-        color: inherit;
-        transition:
-          border-color 0.15s,
-          box-shadow 0.15s,
-          background 0.15s;
-
-        &:hover {
-          border-color: #bee3f8;
-          background: #f7fafc;
-          box-shadow: 0 1px 4px rgb(0 0 0 / 0.06);
-        }
-
-        &.is-open {
-          border-bottom-left-radius: 0;
-          border-bottom-right-radius: 0;
-          border-bottom-color: transparent;
-        }
-
-        h2 {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          margin: 0;
-          font-size: 1.125rem;
-          font-weight: 600;
-          color: #2d3748;
-        }
-
-        ng-icon {
-          color: #718096;
-          flex-shrink: 0;
-          transition: color 0.15s;
-        }
-
-        ng-icon.toggle-icon {
-          color: #4a5568;
-          transition:
-            color 0.15s,
-            transform 0.2s;
-        }
-
-        &:hover ng-icon {
-          color: #2b6cb0;
-        }
-      }
-
-      .expenses-body {
-        border: 1px solid #e2e8f0;
-        border-top: none;
-        border-bottom-left-radius: 0.75rem;
-        border-bottom-right-radius: 0.75rem;
-        padding: 1rem 1rem 0.5rem;
-        background: #fff;
-        margin-bottom: 0;
-      }
-    }
-
-    .approval-count {
-      padding: 0.1875rem 0.5rem;
-      background: #c53030;
-      color: #fff;
-      border-radius: 0.25rem;
-      font-family: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
-      font-size: 0.8125rem;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0.01em;
-      flex-shrink: 0;
-    }
-
-    .expense-row {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.5rem;
-      padding: 1rem;
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      cursor: pointer;
-      transition:
-        border-color 0.12s,
-        box-shadow 0.12s;
-      gap: 1rem;
-      margin-bottom: 0.5rem;
-      text-decoration: none;
-      &:last-child {
-        margin-bottom: 0;
-      }
-      &:hover {
-        border-color: #bee3f8;
-        box-shadow: 0 1px 4px rgb(0 0 0 / 0.06);
-      }
-    }
-    .expense-left {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-    .expense-date {
-      font-size: 0.8125rem;
-      color: #718096;
-    }
-    .expense-desc {
-      font-size: 1rem;
-      color: #2d3748;
-      font-weight: 600;
-    }
-    .expense-sub {
-      font-size: 0.875rem;
-      color: #718096;
-    }
-    .expense-right {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      flex-shrink: 0;
-    }
-
-    .needs-approval-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.125rem 0.5rem;
-      background: #fff7ed;
-      color: #c05621;
-      border: 1px solid #fed7aa;
-      border-radius: 9999px;
-      font-size: 0.6875rem;
-      font-weight: 700;
-      white-space: nowrap;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-
-      &::before {
-        content: '';
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: currentColor;
-        margin-right: 0.3rem;
-        flex-shrink: 0;
-      }
-    }
-
-    .expense-row.needs-approval {
-      border-left: 3px solid #ed8936;
-      padding-left: calc(1rem - 2px);
-    }
-    .expense-amount {
-      font-size: 0.9375rem;
-      font-weight: 600;
-      color: #2d3748;
-    }
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.125rem 0.5rem;
-      border-radius: 9999px;
-      font-size: 0.75rem;
-      font-weight: 600;
-    }
-    .status-pending {
-      background: #fef3c7;
-      color: #92400e;
-    }
-    .status-approved {
-      background: #d1fae5;
-      color: #065f46;
-    }
-    .status-rejected {
-      background: #fee2e2;
-      color: #991b1b;
-    }
-
-    .view-all-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      font-size: 0.875rem;
-      color: #2b6cb0;
-      text-decoration: none;
-      margin-top: 0.75rem;
-    }
-
-    .recent-gps {
-      .section-toggle {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        background: #fff;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.75rem;
-        padding: 0.875rem 1.25rem;
-        margin-bottom: 0;
-        cursor: pointer;
-        color: inherit;
-        transition:
-          border-color 0.15s,
-          box-shadow 0.15s,
-          background 0.15s;
-
-        &:hover {
-          border-color: #bee3f8;
-          background: #f7fafc;
-          box-shadow: 0 1px 4px rgb(0 0 0 / 0.06);
-        }
-
-        &.is-open {
-          border-bottom-left-radius: 0;
-          border-bottom-right-radius: 0;
-          border-bottom-color: transparent;
-        }
-
-        h2 {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          margin: 0;
-          font-size: 1.125rem;
-          font-weight: 600;
-          color: #2d3748;
-        }
-
-        ng-icon {
-          color: #718096;
-          flex-shrink: 0;
-          transition: color 0.15s;
-        }
-
-        ng-icon.toggle-icon {
-          color: #4a5568;
-          transition:
-            color 0.15s,
-            transform 0.2s;
-        }
-
-        &:hover ng-icon {
-          color: #2b6cb0;
-        }
-      }
-
-      .gps-body {
-        border: 1px solid #e2e8f0;
-        border-top: none;
-        border-bottom-left-radius: 0.75rem;
-        border-bottom-right-radius: 0.75rem;
-        padding: 1rem 1rem 0.5rem;
-        background: #fff;
-        margin-bottom: 0;
-      }
-    }
-
-    .gp-row {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.5rem;
-      padding: 1rem;
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      cursor: pointer;
-      transition:
-        border-color 0.12s,
-        box-shadow 0.12s;
-      gap: 1rem;
-      margin-bottom: 0.5rem;
-      text-decoration: none;
-      color: inherit;
-      &:last-child {
-        margin-bottom: 0;
-      }
-      &:hover {
-        border-color: #bee3f8;
-        box-shadow: 0 1px 4px rgb(0 0 0 / 0.06);
-      }
-      &.needs-approval {
-        border-left: 3px solid #ed8936;
-        padding-left: calc(1rem - 2px);
-      }
-    }
-    .gp-left {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-    .gp-date {
-      font-size: 0.8125rem;
-      color: #718096;
-    }
-    .gp-desc {
-      font-size: 1rem;
-      color: #2d3748;
-      font-weight: 600;
-    }
-    .gp-right {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      flex-shrink: 0;
-    }
-    .gp-hours {
-      font-size: 0.9375rem;
-      font-weight: 600;
-      color: #2d3748;
+      color: var(--muted);
     }
   `,
-
   template: `
-    <div class="page">
-      <h1>Dashboard</h1>
+    <div class="dhh-page">
+      <header class="top">
+        <div>
+          <h1 class="dhh-page-title">{{ greeting() }}</h1>
+          <p class="dhh-page-sub">
+            Here's what needs attention across our {{ properties().length || '' }} houses.
+          </p>
+        </div>
+        <form class="ask" (ngSubmit)="ask()">
+          <input
+            name="question"
+            [(ngModel)]="question"
+            placeholder="Ask anything… “Which house is vacant?”"
+            aria-label="Ask a question about our houses"
+          />
+          <button class="dhh-btn dhh-btn--primary" type="submit">
+            <ng-icon name="heroMagnifyingGlass" size="16" />
+            Ask
+          </button>
+        </form>
+      </header>
 
-      @if (loading()) {
-        <p class="loading">Loading…</p>
-      } @else {
-        <div class="stats-grid">
-          <a class="stat-card" routerLink="/properties">
-            <div class="stat-icon stat-icon-blue">
-              <ng-icon name="heroBuildingOffice2" size="20" />
-            </div>
-            <p class="stat-value">{{ stats()!.totalProperties }}</p>
-            <p class="stat-label">Total properties</p>
-          </a>
-
-          <a class="stat-card" routerLink="/properties" [queryParams]="{ filter: 'occupied' }">
-            <div class="stat-icon stat-icon-green">
-              <ng-icon name="heroCheckCircle" size="20" />
-            </div>
-            <p class="stat-value">{{ stats()!.occupiedProperties }}</p>
-            <p class="stat-label">Occupied</p>
-          </a>
-
-          <a class="stat-card" routerLink="/properties" [queryParams]="{ filter: 'vacant' }">
-            <div class="stat-icon stat-icon-orange">
-              <ng-icon name="heroKey" size="20" />
-            </div>
-            <p class="stat-value">{{ stats()!.vacantProperties }}</p>
-            <p class="stat-label">Vacant</p>
-          </a>
-
-          <a class="stat-card" routerLink="/properties">
-            <div class="stat-icon stat-icon-blue">
-              <ng-icon name="heroBuildingOffice2" size="20" />
-            </div>
-            <p class="stat-value">
-              {{ stats()!.totalMarketValue | currency: 'USD' : 'symbol' : '1.0-0' }}
-            </p>
-            <p class="stat-label">Total market value</p>
-          </a>
-
-          <a class="stat-card" routerLink="/properties">
-            <div class="stat-icon stat-icon-green">
-              <ng-icon name="heroCreditCard" size="20" />
-            </div>
-            <p class="stat-value">
-              {{ stats()!.totalMonthlyRent | currency: 'USD' : 'symbol' : '1.0-0' }}
-            </p>
-            <p class="stat-label">Total monthly rent</p>
-          </a>
+      @if (answer()) {
+        <div class="dhh-card answer">
+          <p class="dhh-kicker">Answer</p>
+          <p>{{ answer() }}</p>
         </div>
       }
 
-      @if (canManage()) {
-        <div class="recent-gps" style="margin-top:2rem">
-          <button
-            class="section-toggle"
-            [class.is-open]="gpsExpanded()"
-            (click)="gpsExpanded.update(v => !v)"
-          >
-            <h2>
-              <ng-icon
-                [name]="gpsExpanded() ? 'heroChevronDown' : 'heroChevronRight'"
-                size="16"
-                class="toggle-icon"
-              />
-              Recent guaranteed payments
-              @if (pendingGPApprovalCount() > 0) {
-                <span class="approval-count">{{ pendingGPApprovalCount() }}</span>
-              }
-            </h2>
-            <ng-icon [name]="gpsExpanded() ? 'heroChevronUp' : 'heroChevronDown'" size="18" />
-          </button>
-          @if (gpsExpanded()) {
-            <div class="gps-body">
-              @if (recentGPs().length === 0 && !loading()) {
-                <p style="color:#a0aec0;font-size:0.9375rem">
-                  No guaranteed payments recorded yet.
-                </p>
-              } @else {
-                @for (gp of recentGPs(); track gp.id) {
-                  <a
-                    class="gp-row"
-                    [class.needs-approval]="pendingGPApprovalIds().has(gp.id)"
-                    [routerLink]="['/guaranteed-payments', gp.id]"
-                  >
-                    <div class="gp-left">
-                      <span class="gp-date">{{ gp.work_date }}</span>
-                      <span class="gp-desc">{{ gp.work_description }}</span>
-                    </div>
-                    <div class="gp-right">
-                      @if (pendingGPApprovalIds().has(gp.id)) {
-                        <span class="needs-approval-badge">Review</span>
-                      }
-                      <span class="status-badge status-{{ gp.status }}">{{ gp.status }}</span>
-                      <span class="gp-hours">{{ gp.hours_billed }} hrs</span>
-                    </div>
+      @if (loading()) {
+        <p class="loading">Loading our houses…</p>
+      } @else {
+        @if (attention().length > 0) {
+          <div class="grid">
+            @for (item of attention(); track item.title + item.kind) {
+              <div class="dhh-card attention" [class.red]="item.tone === 'red'" [class.green]="item.tone === 'green'">
+                <p class="dhh-kicker">{{ item.kicker }}</p>
+                <p class="big">{{ item.title }}</p>
+                <p class="muted">{{ item.body }}</p>
+                <div class="actions">
+                  <a class="dhh-btn dhh-btn--primary" [routerLink]="item.link">
+                    {{ item.linkLabel }}
                   </a>
-                }
-                <a class="view-all-link" routerLink="/guaranteed-payments">
-                  <ng-icon name="heroArrowRight" size="14" />
-                  View all guaranteed payments
-                </a>
-              }
-            </div>
-          }
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="dhh-card attention green">
+            <p class="dhh-kicker">All quiet</p>
+            <p class="big">Nothing needs attention</p>
+            <p class="muted">No leases ending soon, no vacant houses, nothing waiting on you.</p>
+          </div>
+        }
+
+        <h2 class="section">Our houses at a glance</h2>
+        <div class="grid">
+          <a class="dhh-card" routerLink="/properties" style="text-decoration:none;color:inherit">
+            <p class="dhh-kicker">Houses</p>
+            <p class="big">{{ properties().length }}</p>
+            <p class="muted">{{ rentedCount() }} rented · {{ vacantCount() }} vacant</p>
+          </a>
+          <div class="dhh-card">
+            <p class="dhh-kicker">Rent coming in</p>
+            <p class="big">{{ totalMonthlyRent() | currency: 'USD' : 'symbol' : '1.0-0' }}</p>
+            <p class="muted">per month, when everyone's paying</p>
+          </div>
+          <div class="dhh-card">
+            <p class="dhh-kicker">Worth about</p>
+            <p class="big">{{ totalMarketValue() | currency: 'USD' : 'symbol' : '1.0-0' }}</p>
+            <p class="muted">combined estimated value</p>
+          </div>
         </div>
 
-        <div class="recent-expenses" style="margin-top:1rem">
-          <button
-            class="section-toggle"
-            [class.is-open]="expensesExpanded()"
-            (click)="expensesExpanded.update(v => !v)"
-          >
-            <h2>
-              <ng-icon
-                [name]="expensesExpanded() ? 'heroChevronDown' : 'heroChevronRight'"
-                size="16"
-                class="toggle-icon"
-              />
-              Recent expenses
-              @if (pendingExpenseApprovalCount() > 0) {
-                <span class="approval-count">{{ pendingExpenseApprovalCount() }}</span>
-              }
-            </h2>
-            <ng-icon [name]="expensesExpanded() ? 'heroChevronUp' : 'heroChevronDown'" size="18" />
-          </button>
-          @if (expensesExpanded()) {
-            <div class="expenses-body">
-              @if (recentExpenses().length === 0 && !loading()) {
-                <p style="color:#a0aec0;font-size:0.9375rem">No expenses recorded yet.</p>
-              } @else {
-                @for (exp of recentExpenses(); track exp.id) {
-                  <a
-                    class="expense-row"
-                    [class.needs-approval]="pendingExpenseApprovalIds().has(exp.id)"
-                    [routerLink]="['/expenses', exp.id]"
-                  >
-                    <div class="expense-left">
-                      <span class="expense-date">{{ exp.date }}</span>
-                      <span class="expense-desc">{{ exp.description }}</span>
-                      <span class="expense-sub">
-                        {{ exp.irs_expense_categories?.name ?? '' }}
-                        @if (exp.expense_subcategories?.name) {
-                          · {{ exp.expense_subcategories!.name }}
-                        }
-                        @if (exp.properties?.address_line1) {
-                          · {{ exp.properties!.address_line1 }}
-                        } @else {
-                          · LLC-wide
-                        }
-                      </span>
-                    </div>
-                    <div class="expense-right">
-                      @if (pendingExpenseApprovalIds().has(exp.id)) {
-                        <span class="needs-approval-badge">Review</span>
-                      }
-                      <span class="status-badge status-{{ exp.status }}">{{ exp.status }}</span>
-                      <span class="expense-amount">\${{ exp.amount.toFixed(2) }}</span>
-                    </div>
-                  </a>
-                }
-                <a class="view-all-link" routerLink="/expenses">
-                  <ng-icon name="heroArrowRight" size="14" />
-                  View all expenses
+        @if (activity().length > 0) {
+          <h2 class="section">Lately</h2>
+          <div class="dhh-card">
+            <div class="timeline">
+              @for (event of activity(); track event.title + event.date) {
+                <a class="event" [routerLink]="event.link">
+                  <span class="dot"><ng-icon [name]="event.icon" size="17" /></span>
+                  <span>
+                    <p><strong>{{ event.title }}</strong></p>
+                    <p>{{ event.body }}</p>
+                    <p class="source">{{ event.date | date: 'mediumDate' }}</p>
+                  </span>
                 </a>
               }
             </div>
-          }
-        </div>
+          </div>
+        }
       }
     </div>
   `,
@@ -619,79 +263,151 @@ export class DashboardPage implements OnInit {
   private readonly title = inject(Title);
 
   readonly loading = signal(true);
-  readonly stats = signal<DashboardStats | null>(null);
+  readonly properties = signal<PropertyWithOccupancy[]>([]);
+  readonly leases = signal<Lease[]>([]);
   readonly recentExpenses = signal<ExpenseWithCategory[]>([]);
   readonly recentGPs = signal<GuaranteedPayment[]>([]);
-  readonly expensesExpanded = signal(false);
-  readonly gpsExpanded = signal(false);
+  readonly answer = signal<string | null>(null);
+  question = '';
 
-  readonly pendingExpenseApprovals = toSignal(
-    this.approvalService.getPendingForMe().pipe(
-      map((items) => items.filter((r) => r.approvable_type === 'expense')),
-      catchError(() => of([] as ApprovalRequirement[])),
-    ),
+  /** One fetch for both expense and guaranteed-payment approvals. */
+  readonly pendingApprovals = toSignal(
+    this.approvalService.getPendingForMe().pipe(catchError(() => of([] as ApprovalRequirement[]))),
     { initialValue: [] as ApprovalRequirement[] },
   );
 
-  readonly pendingExpenseApprovalCount = computed(() => this.pendingExpenseApprovals().length);
-
-  readonly pendingExpenseApprovalIds = computed(
-    () => new Set(this.pendingExpenseApprovals().map((r) => r.approvable_id)),
+  readonly rentedCount = computed(() => this.properties().filter((p) => p.isOccupied).length);
+  readonly vacantCount = computed(() => this.properties().length - this.rentedCount());
+  readonly totalMonthlyRent = computed(() =>
+    this.leases()
+      .filter((l) => l.status === 'active')
+      .reduce((sum, l) => sum + Number(l.monthly_rent), 0),
+  );
+  readonly totalMarketValue = computed(() =>
+    this.properties().reduce((sum, p) => sum + (p.latestMarketValue?.market_value ?? 0), 0),
   );
 
-  readonly pendingGPApprovals = toSignal(
-    this.approvalService.getPendingForMe().pipe(
-      map((items) => items.filter((r) => r.approvable_type === 'guaranteed_payment')),
-      catchError(() => of([] as ApprovalRequirement[])),
-    ),
-    { initialValue: [] as ApprovalRequirement[] },
-  );
+  readonly attention = computed<AttentionItem[]>(() => {
+    const items: AttentionItem[] = [];
+    const now = Date.now();
+    const byId = new Map(this.properties().map((p) => [p.id, p]));
 
-  readonly pendingGPApprovalCount = computed(() => this.pendingGPApprovals().length);
+    for (const lease of this.leases()) {
+      const property = byId.get(lease.property_id);
+      if (!property || !lease.end_date) continue;
+      const end = new Date(lease.end_date + 'T00:00:00').getTime();
+      const days = Math.ceil((end - now) / DAY_MS);
 
-  readonly pendingGPApprovalIds = computed(
-    () => new Set(this.pendingGPApprovals().map((r) => r.approvable_id)),
-  );
+      if (lease.status === 'active' && days < 0) {
+        items.push({
+          kind: 'mismatch',
+          kicker: 'Something doesn’t add up',
+          title: property.address_line1,
+          body: `The lease ended ${this.friendlyDate(lease.end_date)}, but the house still shows as rented. One of those is wrong.`,
+          link: ['/properties', property.id],
+          linkLabel: 'Look at this house',
+          tone: 'red',
+        });
+      } else if (lease.status === 'active' && days <= 60) {
+        items.push({
+          kind: 'expiring',
+          kicker: 'Lease ending soon',
+          title: property.address_line1,
+          body: `The lease ends ${this.friendlyDate(lease.end_date)} (${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}). Time to talk renewal or turnover.`,
+          link: ['/properties', property.id],
+          linkLabel: 'Look at this house',
+          tone: 'amber',
+        });
+      } else if (lease.status !== 'active' && !property.isOccupied && days >= 0) {
+        items.push({
+          kind: 'mismatch',
+          kicker: 'Something doesn’t add up',
+          title: property.address_line1,
+          body: `The house is marked vacant, but a lease on file runs until ${this.friendlyDate(lease.end_date)}. One of those is wrong.`,
+          link: ['/properties', property.id],
+          linkLabel: 'Look at this house',
+          tone: 'red',
+        });
+      }
+    }
+
+    const vacant = this.properties().filter((p) => !p.isOccupied);
+    const mismatchIds = new Set(
+      items.filter((i) => i.kind === 'mismatch').map((i) => i.title),
+    );
+    for (const property of vacant) {
+      if (mismatchIds.has(property.address_line1)) continue;
+      items.push({
+        kind: 'vacant',
+        kicker: 'Vacant house',
+        title: property.address_line1,
+        body: 'No rent coming in on this one right now.',
+        link: ['/properties', property.id],
+        linkLabel: 'Look at this house',
+        tone: 'amber',
+      });
+    }
+
+    if (this.canManage() && this.pendingApprovals().length > 0) {
+      const count = this.pendingApprovals().length;
+      items.push({
+        kind: 'approvals',
+        kicker: 'Waiting for your approval',
+        title: `${count} item${count === 1 ? '' : 's'}`,
+        body: 'Expenses or hours the family needs you to approve or reject.',
+        link: ['/expenses'],
+        linkLabel: 'Review in Money',
+        tone: 'amber',
+      });
+    }
+
+    return items;
+  });
+
+  readonly activity = computed<ActivityItem[]>(() => {
+    if (!this.canManage()) return [];
+    const events: ActivityItem[] = [
+      ...this.recentExpenses().map((exp) => ({
+        icon: 'heroBanknotes',
+        title: `Expense: ${exp.description}`,
+        body: `$${Number(exp.amount).toFixed(2)}${exp.properties?.address_line1 ? ` · ${exp.properties.address_line1}` : ' · LLC-wide'} · ${exp.status}`,
+        date: exp.date,
+        link: ['/expenses', exp.id],
+      })),
+      ...this.recentGPs().map((gp) => ({
+        icon: 'heroClock',
+        title: `Hours logged: ${gp.work_description}`,
+        body: `${gp.hours_billed} hrs · ${gp.status}`,
+        date: gp.work_date,
+        link: ['/guaranteed-payments', gp.id],
+      })),
+    ];
+    return events.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+  });
 
   canManage(): boolean {
     return this.roles.isManagerOrAbove();
   }
 
+  greeting(): string {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   ngOnInit(): void {
-    this.title.setTitle('Dashboard – DHH');
+    this.title.setTitle('Home – DHH');
     this.propertyService.getProperties().subscribe({
       next: (properties) => {
-        const occupied = properties.filter((p) => p.isOccupied).length;
-        const totalMarketValue = properties.reduce(
-          (sum, property) => sum + (property.latestMarketValue?.market_value ?? 0),
-          0,
-        );
-
-        this.leaseService.getActiveLeases().subscribe({
-          next: (leases) => {
-            const totalMonthlyRent = leases.reduce((sum, lease) => sum + lease.monthly_rent, 0);
-            this.stats.set({
-              totalProperties: properties.length,
-              occupiedProperties: occupied,
-              vacantProperties: properties.length - occupied,
-              totalMarketValue,
-              totalMonthlyRent,
-            });
-            this.loading.set(false);
-          },
-          error: () => {
-            this.stats.set({
-              totalProperties: properties.length,
-              occupiedProperties: occupied,
-              vacantProperties: properties.length - occupied,
-              totalMarketValue,
-              totalMonthlyRent: 0,
-            });
-            this.loading.set(false);
-          },
-        });
+        this.properties.set(properties);
+        this.loading.set(false);
       },
       error: () => this.loading.set(false),
+    });
+    this.leaseService.getAllLeases().subscribe({
+      next: (leases) => this.leases.set(leases),
+      error: () => {},
     });
 
     if (this.canManage()) {
@@ -704,5 +420,102 @@ export class DashboardPage implements OnInit {
         error: () => {},
       });
     }
+  }
+
+  /**
+   * Simple client-side answers over already-loaded houses and leases.
+   * Anything it cannot answer gets an honest fallback; the AI-backed
+   * Ask arrives with the capture pipeline.
+   */
+  ask(): void {
+    const q = this.question.trim().toLowerCase();
+    if (!q) return;
+    const money = (n: number) => '$' + Math.round(n).toLocaleString();
+
+    const streetMatches = this.properties().filter((p) => {
+      const street = p.address_line1.toLowerCase().replace(/^\d+\s+/, '');
+      return street.length > 5 && q.includes(street);
+    });
+    const named =
+      this.properties().find((p) => q.includes(p.address_line1.toLowerCase())) ??
+      (streetMatches.length === 1 ? streetMatches[0] : undefined);
+
+    if (!named && streetMatches.length > 1) {
+      this.answer.set(
+        `We have ${streetMatches.length} houses there: ` +
+          streetMatches
+            .map(
+              (p) =>
+                `${p.address_line1} (${p.isOccupied ? 'rented' : 'vacant'}${p.monthlyRent ? `, ${money(p.monthlyRent)}/month` : ''})`,
+            )
+            .join('; ') +
+          '. Name the house number and I can tell you more.',
+      );
+      return;
+    }
+
+    if (named) {
+      const lease =
+        this.leases().find((l) => l.property_id === named.id && l.status === 'active') ??
+        this.leases().find((l) => l.property_id === named.id);
+      const parts = [
+        `${named.address_line1} is ${named.isOccupied ? 'rented' : 'vacant'}`,
+        named.monthlyRent ? `for ${money(named.monthlyRent)}/month` : null,
+        lease?.end_date ? `and the lease on file ends ${this.friendlyDate(lease.end_date)}` : null,
+      ].filter(Boolean);
+      this.answer.set(parts.join(' ') + '. Open the house under Houses for its full story.');
+      return;
+    }
+
+    if (q.includes('vacant') || q.includes('empty')) {
+      const vacant = this.properties().filter((p) => !p.isOccupied);
+      this.answer.set(
+        vacant.length === 0
+          ? 'No houses are vacant right now — everything is rented.'
+          : `Vacant right now: ${vacant.map((p) => p.address_line1).join(', ')}.`,
+      );
+      return;
+    }
+
+    if (q.includes('rent') && (q.includes('total') || q.includes('much') || q.includes('coming'))) {
+      this.answer.set(
+        `Rent across the ${this.rentedCount()} rented houses is ${money(this.totalMonthlyRent())} per month.`,
+      );
+      return;
+    }
+
+    if (q.includes('how many') && (q.includes('house') || q.includes('propert'))) {
+      this.answer.set(
+        `We have ${this.properties().length} houses: ${this.rentedCount()} rented and ${this.vacantCount()} vacant.`,
+      );
+      return;
+    }
+
+    if (q.includes('lease') && (q.includes('end') || q.includes('expir'))) {
+      const upcoming = this.leases()
+        .filter((l) => l.status === 'active' && l.end_date)
+        .sort((a, b) => a.end_date!.localeCompare(b.end_date!))[0];
+      const property = upcoming
+        ? this.properties().find((p) => p.id === upcoming.property_id)
+        : undefined;
+      this.answer.set(
+        upcoming && property
+          ? `The next lease to end is ${property.address_line1}, on ${this.friendlyDate(upcoming.end_date!)}.`
+          : 'No active leases with an end date are on file.',
+      );
+      return;
+    }
+
+    this.answer.set(
+      'I can answer simple questions about our houses right now — try “Which house is vacant?”, “How much rent is coming in?”, or name a street, like “When does the Mark Alan lease end?”. Searching every email and text arrives with automatic filing.',
+    );
+  }
+
+  private friendlyDate(iso: string): string {
+    return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
   }
 }

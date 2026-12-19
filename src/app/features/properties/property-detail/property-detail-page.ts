@@ -35,6 +35,17 @@ import {
 } from '../../../core/services/property-market-value.service';
 import { StorageService } from '../../../core/services/storage.service';
 import { InspectionsTabComponent } from '../../inspections/inspections-tab/inspections-tab.component';
+import { NotesService, Note } from '../../../core/services/notes.service';
+import { InspectionService } from '../../../core/services/inspection.service';
+import { InspectionWithRollup } from '../../inspections/inspection.types';
+
+interface TimelineEvent {
+  icon: string;
+  title: string;
+  body: string;
+  date: string;
+  source: string;
+}
 
 type TabId =
   | 'overview'
@@ -537,6 +548,86 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       }
     }
 
+    .story {
+      padding: 1rem 1.5rem 0;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+    .story-facts {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.75rem;
+    }
+    @media (max-width: 900px) {
+      .story-facts {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .fact {
+      background: #f3efe4;
+      border-radius: 14px;
+      padding: 0.8125rem;
+    }
+    .fact .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .fact .value {
+      font-size: 1.125rem;
+      font-weight: 740;
+      margin-top: 0.1875rem;
+      color: var(--ink);
+    }
+    .story h2 {
+      font-family: inherit;
+      font-size: 1.3125rem;
+      margin: 0.5rem 0 0;
+    }
+    .timeline {
+      display: grid;
+    }
+    .event {
+      display: grid;
+      grid-template-columns: 2.125rem 1fr;
+      gap: 0.75rem;
+      padding: 0.875rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .event:last-child {
+      border-bottom: 0;
+    }
+    .dot {
+      width: 2.125rem;
+      height: 2.125rem;
+      border-radius: 50%;
+      background: var(--brand-soft);
+      color: var(--brand-700);
+      display: grid;
+      place-items: center;
+    }
+    .event p {
+      margin: 0.125rem 0;
+    }
+    .event .source {
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+    .details-heading {
+      padding: 1.5rem 1.5rem 0;
+      font-family: inherit;
+      font-size: 1.3125rem;
+      margin: 0;
+    }
+    .details-sub {
+      padding: 0.25rem 1.5rem 0;
+      color: var(--muted);
+      margin: 0;
+    }
+
     @media (max-width: 560px) {
       .header-main {
         flex-direction: column;
@@ -552,7 +643,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
   `,
   template: `
     <nav class="breadcrumb">
-      <a routerLink="/properties">Properties</a>
+      <a routerLink="/properties">Houses</a>
       <span>/</span>
       <span>{{ property()?.address_line1 ?? 'Loading…' }}</span>
     </nav>
@@ -590,7 +681,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
               style="margin-top:0.5rem;display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;"
             >
               @if (property()!.isOccupied) {
-                <span class="badge badge-occupied">Occupied</span>
+                <span class="badge badge-occupied">Rented</span>
               } @else {
                 <span class="badge badge-vacant">Vacant</span>
               }
@@ -608,6 +699,96 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
           </div>
         </div>
       </div>
+
+
+      <!-- House story: plain-language summary + timeline -->
+      <section class="story">
+        <div class="dhh-card">
+          <div class="story-facts">
+            <div class="fact">
+              <div class="label">Rent</div>
+              <div class="value">
+                @if (property()!.monthlyRent) {
+                  {{ property()!.monthlyRent | currency: 'USD' : 'symbol' : '1.0-0' }}/mo
+                } @else {
+                  —
+                }
+              </div>
+            </div>
+            <div class="fact">
+              <div class="label">Lease ends</div>
+              <div class="value">
+                @if (activeLease()?.end_date) {
+                  {{ activeLease()!.end_date | date: 'mediumDate' }}
+                } @else {
+                  —
+                }
+              </div>
+            </div>
+            <div class="fact">
+              <div class="label">Renters</div>
+              <div class="value" style="font-size:1rem">
+                @if (activeLeaseTenants().length > 0) {
+                  @for (t of activeLeaseTenants(); track t.id) {
+                    <span>{{ t.first_name }} {{ t.last_name }}</span>
+                    @if (!$last) {
+                      <span>, </span>
+                    }
+                  }
+                } @else {
+                  —
+                }
+              </div>
+            </div>
+            <div class="fact">
+              <div class="label">Worth about</div>
+              <div class="value">
+                @if (property()!.latestMarketValue) {
+                  {{
+                    property()!.latestMarketValue!.market_value
+                      | currency: 'USD' : 'symbol' : '1.0-0'
+                  }}
+                } @else {
+                  —
+                }
+              </div>
+            </div>
+          </div>
+          <p style="color:var(--muted);margin:0.875rem 0 0">
+            These details come from the leases and records below. As automatic filing from email
+            and group texts comes online, they'll fill themselves in — each item showing where it
+            came from.
+          </p>
+        </div>
+
+        <h2>What's happened here</h2>
+        <div class="dhh-card">
+          @if (timeline().length === 0) {
+            <p style="color:var(--muted);margin:0">
+              Nothing on record yet. Leases, notes, documents, expenses, and inspections for this
+              house will appear here as a story.
+            </p>
+          } @else {
+            <div class="timeline">
+              @for (event of timeline(); track event.title + event.date + event.source) {
+                <div class="event">
+                  <span class="dot"><ng-icon [name]="event.icon" size="17" /></span>
+                  <span>
+                    <p><strong>{{ event.title }}</strong></p>
+                    <p>{{ event.body }}</p>
+                    <p class="source">
+                      {{ event.date | date: 'mediumDate' }} · {{ event.source }}
+                    </p>
+                  </span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      <h2 class="details-heading">Details &amp; editing</h2>
+      <p class="details-sub">The full records, for when you need them.</p>
 
       <!-- Tab bar -->
       <div class="tab-bar">
@@ -1206,6 +1387,57 @@ export class PropertyDetailPage implements OnInit {
   readonly editingPropertyDoc = signal<DocumentWithProperty | null>(null);
 
   private readonly documentService = inject(DocumentService);
+  private readonly notesService = inject(NotesService);
+  private readonly inspectionService = inject(InspectionService);
+
+  readonly propertyNotes = signal<Note[]>([]);
+  readonly propertyInspections = signal<InspectionWithRollup[]>([]);
+
+  /** Merged, newest-first story from records already loaded for this house. */
+  readonly timeline = computed<TimelineEvent[]>(() => {
+    const events: TimelineEvent[] = [
+      ...this.leases().map((lease) => ({
+        icon: 'heroKey',
+        title: lease.status === 'active' ? 'Lease started' : 'Earlier lease',
+        body: `$${Number(lease.monthly_rent).toLocaleString()}/month${lease.end_date ? `, ends ${lease.end_date}` : ''}`,
+        date: lease.start_date,
+        source: 'From the lease record',
+      })),
+      ...this.propertyNotes().map((note) => ({
+        icon: 'heroPencilSquare',
+        title: 'Note',
+        body: note.content,
+        date: note.created_at.slice(0, 10),
+        source: note.created_by_email ? `Note by ${note.created_by_email}` : 'Family note',
+      })),
+      ...this.propertyDocs().map((doc) => ({
+        icon: 'heroDocumentText',
+        title: doc.title,
+        body: doc.description ?? 'Document filed for this house.',
+        date: doc.created_at.slice(0, 10),
+        source: 'From documents',
+      })),
+      ...this.propertyInspections().map((insp) => ({
+        icon: 'heroClipboardDocumentList',
+        title: insp.title || 'Inspection',
+        body: 'Inspection recorded for this house.',
+        date: insp.created_at.slice(0, 10),
+        source: 'From inspections',
+      })),
+    ];
+    if (this.canManage()) {
+      events.push(
+        ...this.propertyExpenses().map((exp) => ({
+          icon: 'heroBanknotes',
+          title: `Expense: ${exp.description}`,
+          body: `$${Number(exp.amount).toFixed(2)} · ${exp.status}`,
+          date: exp.date,
+          source: 'From expenses',
+        })),
+      );
+    }
+    return events.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
+  });
 
   canManage(): boolean {
     return this.roles.isManagerOrAbove();
@@ -1228,6 +1460,14 @@ export class PropertyDetailPage implements OnInit {
     this.loadLeases(id);
     this.loadMarketValues(id);
     this.loadPropertyDocs(id);
+    this.notesService.getNotes('property', id).subscribe({
+      next: (notes) => this.propertyNotes.set(notes),
+      error: () => {},
+    });
+    this.inspectionService.getInspectionsForProperty(id).subscribe({
+      next: (inspections) => this.propertyInspections.set(inspections),
+      error: () => {},
+    });
     if (this.canManage()) {
       this.loadExpenses(id);
     }

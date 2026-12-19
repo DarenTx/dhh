@@ -71,11 +71,11 @@ test.describe('Shell layout', () => {
   });
 
   test('sidebar shows the DHH brand name', async ({ page }) => {
-    await expect(page.locator('app-sidebar .nav-brand')).toContainText('DHH');
+    await expect(page.locator('app-sidebar .nav-brand')).toContainText('Dahl Heritage Homes');
   });
 
-  test('sidebar shows the Dashboard nav link', async ({ page }) => {
-    await expect(page.locator('app-sidebar nav')).toContainText('Dashboard');
+  test('sidebar shows the Home nav link', async ({ page }) => {
+    await expect(page.locator('app-sidebar nav')).toContainText('Home');
   });
 
   test('sidebar shows the Admin link for admin role', async ({ page }) => {

@@ -109,11 +109,11 @@ test.describe('Expenses page', () => {
   });
 
   test('page title is set', async ({ page }) => {
-    await expect(page).toHaveTitle(/Expenses/);
+    await expect(page).toHaveTitle(/Money/);
   });
 
-  test('displays the Expenses heading', async ({ page }) => {
-    await expect(page.locator('h1')).toContainText('Expenses');
+  test('displays the Money heading', async ({ page }) => {
+    await expect(page.locator('h1')).toContainText('Money');
   });
 
   test('shows the Add Expense button for managers', async ({ page }) => {
