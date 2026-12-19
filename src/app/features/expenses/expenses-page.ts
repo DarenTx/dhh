@@ -15,6 +15,7 @@ import { SUPABASE_CLIENT } from '../../core/auth/supabase.provider';
 import { ExpenseService, ExpenseWithCategory } from '../../core/services/expense.service';
 import { ExpenseFormComponent } from './expense-form/expense-form.component';
 import { RoleService } from '../../core/role/role.service';
+import { BankService, BankAccount, BankTransaction } from '../../core/services/bank.service';
 import { ApprovalService, ApprovalRequirement } from '../../core/services/approval.service';
 import {
   GuaranteedPaymentService,
@@ -292,6 +293,23 @@ interface MonthGroup {
       font-weight: 760;
       margin: 0.125rem 0 0.375rem;
     }
+    .bank-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    @media (max-width: 900px) {
+      .bank-grid { grid-template-columns: 1fr; }
+    }
+    .bank-grid .big { font-size: 1.375rem; font-weight: 760; margin: 0.125rem 0 0.25rem; }
+    .bank-row {
+      display: flex; justify-content: space-between; gap: 1rem;
+      padding: 0.625rem 0; border-bottom: 1px solid var(--line);
+    }
+    .bank-row:last-child { border-bottom: 0; }
+    .bank-amt { font-weight: 700; white-space: nowrap; }
+    .bank-amt.in { color: var(--brand-700); }
     .modal h2 {
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
@@ -386,6 +404,36 @@ interface MonthGroup {
       </div>
     </div>
 
+    @if (bankAccounts().length > 0) {
+      <div class="section">
+        <h2>Relay bank</h2>
+        <div class="bank-grid">
+          @for (acct of bankAccounts(); track acct.account_id) {
+            <div class="dhh-card">
+              <p class="dhh-kicker">{{ shortAccount(acct.name) }} ··{{ acct.mask }}</p>
+              <p class="big">\${{ Number(acct.current).toLocaleString('en-US', {minimumFractionDigits: 2}) }}</p>
+            </div>
+          }
+        </div>
+        <div class="dhh-card">
+          <p class="dhh-kicker">Recent bank activity</p>
+          @for (t of bankTxns(); track t.id) {
+            <div class="bank-row">
+              <span>
+                {{ t.merchant_name ?? t.name }}
+                <span style="color:var(--muted);font-size:0.875rem">
+                  · {{ t.date }} · {{ shortAccount(t.account_name) }}{{ t.pending ? ' · pending' : '' }}
+                </span>
+              </span>
+              <span class="bank-amt" [class.in]="t.amount < 0">
+                {{ t.amount < 0 ? '+' : '−' }}\${{ abs(t.amount) }}
+              </span>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
     <div class="section"><h2>All expenses</h2></div>
     @if (loading()) {
       <p class="loading">Loading…</p>
@@ -466,6 +514,7 @@ export class ExpensesPage implements OnInit {
   private readonly approvalService = inject(ApprovalService);
   private readonly gpService = inject(GuaranteedPaymentService);
   private readonly title = inject(Title);
+  private readonly bankService = inject(BankService);
 
   readonly loading = signal(true);
   readonly showForm = signal(false);
@@ -479,6 +528,17 @@ export class ExpensesPage implements OnInit {
   readonly rejectingId = signal<string | null>(null);
   readonly rejectReason = signal('');
   readonly actionMessage = signal<string | null>(null);
+  readonly bankAccounts = signal<BankAccount[]>([]);
+  readonly bankTxns = signal<BankTransaction[]>([]);
+  readonly Number = Number;
+
+  shortAccount(name: string): string {
+    return name.replace('Dahl Heritage Homes - ', '');
+  }
+
+  abs(amount: number): string {
+    return Math.abs(Number(amount)).toLocaleString('en-US', { minimumFractionDigits: 2 });
+  }
 
   readonly pendingApprovals = computed<PendingApproval[]>(() =>
     this.requirements().map((requirement) => {
@@ -555,6 +615,14 @@ export class ExpensesPage implements OnInit {
     this.loadUsers();
     this.loadAll();
     this.loadApprovals();
+    this.bankService.getAccounts().subscribe({
+      next: (rows) => this.bankAccounts.set(rows),
+      error: () => this.bankAccounts.set([]),
+    });
+    this.bankService.getRecentTransactions(20).subscribe({
+      next: (rows) => this.bankTxns.set(rows),
+      error: () => this.bankTxns.set([]),
+    });
   }
 
   private loadUsers(): void {
