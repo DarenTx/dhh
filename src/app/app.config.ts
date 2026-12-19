@@ -45,6 +45,7 @@ import {
   heroChevronDown,
   heroChevronUp,
   heroWrenchScrewdriver,
+  heroPaperAirplane,
 } from '@ng-icons/heroicons/outline';
 
 import { routes } from './app.routes';
@@ -100,6 +101,7 @@ export const appConfig: ApplicationConfig = {
       heroChevronDown,
       heroChevronUp,
       heroWrenchScrewdriver,
+      heroPaperAirplane,
     }),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
