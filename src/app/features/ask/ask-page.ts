@@ -222,7 +222,13 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
         }
         @for (entry of entries(); track $index) {
           <div class="msg" [class.user]="entry.role === 'user'" [class.assistant]="entry.role === 'assistant'">
-            {{ entry.text }}
+            @for (seg of segments(entry.text); track $index) {
+              @if (seg.bold) {
+                <strong>{{ seg.text }}</strong>
+              } @else {
+                <span>{{ seg.text }}</span>
+              }
+            }
             @for (chart of entry.charts ?? []; track chart.title) {
               <div class="chart">
                 <h3>{{ chart.title }}</h3>
@@ -391,6 +397,18 @@ export class AskPage implements OnInit {
     openAsyncUrl(this.storage.getSignedUrl(doc.storage_path), () =>
       alert('Could not open document. Please try again.'),
     );
+  }
+
+  /** Minimal markdown: **bold** and `code` (rendered as plain text). */
+  segments(text: string): { text: string; bold: boolean }[] {
+    return text
+      .split(/(\*\*[^*]+\*\*)/g)
+      .filter((p) => p.length > 0)
+      .map((p) =>
+        p.startsWith('**') && p.endsWith('**')
+          ? { text: p.slice(2, -2), bold: true }
+          : { text: p.replace(/`/g, ''), bold: false },
+      );
   }
 
   color(i: number): string {
