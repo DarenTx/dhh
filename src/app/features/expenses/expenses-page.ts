@@ -262,6 +262,11 @@ interface MonthGroup {
       font-weight: 740;
       margin: 0 0 0.25rem;
     }
+    .owed-items { display:flex; flex-direction:column; margin-top:0.75rem; border-top:1px solid var(--line); }
+    .owed-item { display:flex; justify-content:space-between; gap:1rem; padding:0.65rem 0; border-bottom:1px solid var(--line); color:inherit; text-decoration:none; }
+    .owed-item:last-child { border-bottom:none; }
+    .owed-item-main { display:flex; flex-direction:column; gap:0.15rem; min-width:0; }
+    .owed-item-main span { color:var(--muted); font-size:0.875rem; }
     .approval-actions {
       display: flex;
       gap: 0.5rem;
@@ -348,10 +353,26 @@ interface MonthGroup {
                 Pay by Relay ACH and it closes automatically, or mark paid below.
               </p>
               <div class="approval-actions">
+                <button class="dhh-btn" (click)="expandedOwed.set(expandedOwed() === person.name ? null : person.name)">
+                  {{ expandedOwed() === person.name ? 'Hide purchases' : 'See purchases' }}
+                </button>
                 <button class="dhh-btn dhh-btn--primary" (click)="markPersonReimbursed(person)">
                   <ng-icon name="heroCheck" size="15" /> Mark all reimbursed
                 </button>
               </div>
+              @if (expandedOwed() === person.name) {
+                <div class="owed-items">
+                  @for (item of person.items; track item.id) {
+                    <a class="owed-item" [routerLink]="['/expenses', item.id]">
+                      <span class="owed-item-main">
+                        <strong>{{ item.description }}</strong>
+                        <span>{{ item.date }}@if (item.properties?.address_line1) { · {{ item.properties?.address_line1 }} }@else { · LLC-wide }</span>
+                      </span>
+                      <strong>\${{ item.amount }}</strong>
+                    </a>
+                  }
+                </div>
+              }
             </div>
           }
         </div>
@@ -506,6 +527,7 @@ export class ExpensesPage implements OnInit {
   readonly rejectingId = signal<string | null>(null);
   readonly rejectReason = signal('');
   readonly actionMessage = signal<string | null>(null);
+  readonly expandedOwed = signal<string | null>(null);
   readonly bankAccounts = signal<BankAccount[]>([]);
   readonly bankTxns = signal<BankTransaction[]>([]);
   readonly Number = Number;
@@ -544,18 +566,21 @@ export class ExpensesPage implements OnInit {
   );
 
   readonly owedByPerson = computed(() => {
-    const map = new Map<string, { name: string; total: number; count: number; oldest: string; ids: string[] }>();
+    const map = new Map<string, { name: string; total: number; count: number; oldest: string; ids: string[]; items: ExpenseWithCategory[] }>();
     for (const e of this.raw()) {
       if (e.status === 'rejected' || e.reimbursed_at) continue;
       const name = (e.created_by && this.users().get(e.created_by)) || 'Family';
-      const entry = map.get(name) ?? { name, total: 0, count: 0, oldest: e.date, ids: [] };
+      const entry = map.get(name) ?? { name, total: 0, count: 0, oldest: e.date, ids: [], items: [] };
       entry.total += Number(e.amount);
       entry.count += 1;
       entry.oldest = entry.oldest < e.date ? entry.oldest : e.date;
       entry.ids.push(e.id);
+      entry.items.push(e);
       map.set(name, entry);
     }
-    return [...map.values()].sort((a, b) => b.total - a.total);
+    return [...map.values()]
+      .map((person) => ({ ...person, items: person.items.sort((a, b) => a.date.localeCompare(b.date)) }))
+      .sort((a, b) => b.total - a.total);
   });
 
   markPersonReimbursed(person: { name: string; ids: string[] }): void {
