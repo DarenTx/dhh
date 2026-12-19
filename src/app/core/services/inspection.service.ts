@@ -27,6 +27,7 @@ export class InspectionService {
           return (data ?? []).map((row: any) => ({
             ...row,
             photoCount: 0,
+            flaggedCount: 0,
             coverPhotoUrl: null,
           })) as InspectionWithRollup[];
         }),
@@ -37,16 +38,20 @@ export class InspectionService {
         return from(
           this.supabase
             .from('inspection_photos')
-            .select('id, inspection_id, storage_path')
+            .select('id, inspection_id, storage_path, is_flagged')
             .in('inspection_id', ids)
             .then(({ data: allPhotos, error: allErr }) => {
               if (allErr) throw allErr;
 
               const photoMap = new Map<string, number>();
+              const flaggedMap = new Map<string, number>();
               const coverPathMap = new Map<string, string>();
               for (const row of allPhotos ?? []) {
                 const iid = (row as any).inspection_id as string;
                 photoMap.set(iid, (photoMap.get(iid) ?? 0) + 1);
+                if ((row as any).is_flagged) {
+                  flaggedMap.set(iid, (flaggedMap.get(iid) ?? 0) + 1);
+                }
                 const photoId = (row as any).id as string;
                 const storagePath = (row as any).storage_path as string;
                 const inspection = inspections.find((insp) => insp.id === iid);
@@ -58,6 +63,7 @@ export class InspectionService {
               const withCounts = inspections.map((insp) => ({
                 ...insp,
                 photoCount: photoMap.get(insp.id) ?? 0,
+                flaggedCount: flaggedMap.get(insp.id) ?? 0,
                 coverPhotoUrl: null,
               }));
 
