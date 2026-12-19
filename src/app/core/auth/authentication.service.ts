@@ -10,7 +10,12 @@ export class AuthenticationService {
   private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
   private readonly router = inject(Router);
 
-  private readonly callbackUrl = `${environment.appUrl}/login/callback`;
+  // Return to whichever origin served the app (production, staging, preview,
+  // or localhost) so auth works in every environment. Each origin's
+  // /login/callback must be allow-listed in Supabase Auth settings.
+  private readonly callbackUrl = `${
+    typeof window !== 'undefined' ? window.location.origin : environment.appUrl
+  }/login/callback`;
 
   private readonly session$ = new ReplaySubject<Session | null>(1);
 
