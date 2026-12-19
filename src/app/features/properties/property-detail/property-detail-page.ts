@@ -38,6 +38,10 @@ import { InspectionsTabComponent } from '../../inspections/inspections-tab/inspe
 import { NotesService, Note } from '../../../core/services/notes.service';
 import { InspectionService } from '../../../core/services/inspection.service';
 import { InspectionWithRollup } from '../../inspections/inspection.types';
+import {
+  MonthlyStatement,
+  MonthlyStatementService,
+} from '../../../core/services/monthly-statement.service';
 
 interface TimelineEvent {
   icon: string;
@@ -587,6 +591,14 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       font-size: 1.3125rem;
       margin: 0.5rem 0 0;
     }
+    .statement-rows { display:flex; flex-direction:column; }
+    .statement-row {
+      display:grid; grid-template-columns:6.5rem 1fr auto; gap:0.75rem;
+      padding:0.5rem 0; border-bottom:1px solid var(--line, #e5e0d5); align-items:baseline;
+    }
+    .statement-row:last-child { border-bottom:none; }
+    .statement-month { font-weight:600; }
+    .negative { color:#b3261e; }
     .timeline {
       display: grid;
     }
@@ -760,6 +772,35 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
             came from.
           </p>
         </div>
+
+                @if (canManage() && statements().length > 0) {
+          <h2>Payment history</h2>
+          <div class="dhh-card">
+            <p style="color:var(--muted);margin:0 0 0.75rem">
+              From Momentum Real Estate monthly statements.
+              {{ statementsYearLabel() }} disbursements total
+              <strong>{{ statementsDisbursementTotal() | currency: 'USD' }}</strong>.
+            </p>
+            <div class="statement-rows">
+              @for (st of statements(); track st.id) {
+                <div class="statement-row">
+                  <span class="statement-month">{{ st.period_start | date: 'MMM yyyy' }}</span>
+                  <span>
+                    @if (st.total_income > 0) {
+                      {{ st.total_income | currency: 'USD' }} in
+                    } @else {
+                      <strong>No income</strong>
+                    }
+                    · {{ st.total_expenses | currency: 'USD' }} expenses
+                  </span>
+                  <strong [class.negative]="st.disbursement < 0">
+                    {{ st.disbursement | currency: 'USD' }}
+                  </strong>
+                </div>
+              }
+            </div>
+          </div>
+        }
 
         <h2>What's happened here</h2>
         <div class="dhh-card">
@@ -1389,8 +1430,17 @@ export class PropertyDetailPage implements OnInit {
   private readonly documentService = inject(DocumentService);
   private readonly notesService = inject(NotesService);
   private readonly inspectionService = inject(InspectionService);
+  private readonly statementService = inject(MonthlyStatementService);
 
   readonly propertyNotes = signal<Note[]>([]);
+  readonly statements = signal<MonthlyStatement[]>([]);
+  readonly statementsDisbursementTotal = computed(() =>
+    this.statements().reduce((sum, st) => sum + Number(st.disbursement), 0),
+  );
+  readonly statementsYearLabel = computed(() => {
+    const years = [...new Set(this.statements().map((st) => st.period_start.slice(0, 4)))];
+    return years.length === 1 ? `${years[0]} ` : '';
+  });
   readonly propertyInspections = signal<InspectionWithRollup[]>([]);
 
   /** Merged, newest-first story from records already loaded for this house. */
@@ -1426,6 +1476,18 @@ export class PropertyDetailPage implements OnInit {
       })),
     ];
     if (this.canManage()) {
+      events.push(
+        ...this.statements().map((st) => ({
+          icon: 'heroBanknotes',
+          title: `${new Date(st.period_start + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} statement`,
+          body:
+            st.total_income > 0
+              ? `$${Number(st.total_income).toFixed(2)} in, $${Number(st.total_expenses).toFixed(2)} expenses, $${Number(st.disbursement).toFixed(2)} disbursed.`
+              : `No income, $${Number(st.total_expenses).toFixed(2)} expenses, $${Number(st.disbursement).toFixed(2)} disbursed.`,
+          date: st.period_start,
+          source: 'From Momentum Real Estate statement',
+        })),
+      );
       events.push(
         ...this.propertyExpenses().map((exp) => ({
           icon: 'heroBanknotes',
@@ -1470,6 +1532,10 @@ export class PropertyDetailPage implements OnInit {
     });
     if (this.canManage()) {
       this.loadExpenses(id);
+      this.statementService.getForProperty(id).subscribe({
+        next: (statements) => this.statements.set(statements),
+        error: () => {},
+      });
     }
   }
 
