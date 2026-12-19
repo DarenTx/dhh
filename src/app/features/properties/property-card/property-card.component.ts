@@ -10,9 +10,10 @@ import { PropertyWithOccupancy } from '../../../core/services/property.service';
   imports: [RouterLink, NgIconComponent, DecimalPipe, CurrencyPipe],
   styles: `
     .card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.75rem;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
       overflow: hidden;
       display: flex;
       flex-direction: column;
@@ -32,18 +33,18 @@ import { PropertyWithOccupancy } from '../../../core/services/property.service';
       width: 100%;
       aspect-ratio: 16 / 9;
       object-fit: cover;
-      background: #f0f4f8;
+      background: linear-gradient(135deg, #9db8a4, #d9c9a3);
       display: block;
     }
 
     .photo-placeholder {
       width: 100%;
       aspect-ratio: 16 / 9;
-      background: #f0f4f8;
+      background: linear-gradient(135deg, #9db8a4, #d9c9a3);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #cbd5e0;
+      color: rgba(255,255,255,0.85);
     }
 
     .body {
@@ -57,13 +58,13 @@ import { PropertyWithOccupancy } from '../../../core/services/property.service';
     .address {
       font-weight: 600;
       font-size: 1rem;
-      color: #2d3748;
+      color: var(--ink);
       margin: 0;
     }
 
     .city-state {
       font-size: 0.875rem;
-      color: #718096;
+      color: var(--muted);
       margin: 0;
     }
 
@@ -82,31 +83,31 @@ import { PropertyWithOccupancy } from '../../../core/services/property.service';
     }
 
     .badge-occupied {
-      background: #c6f6d5;
-      color: #276749;
+      background: var(--brand-soft);
+      color: var(--brand-700);
     }
 
     .badge-vacant {
-      background: #fed7d7;
-      color: #9b2c2c;
+      background: var(--amber-soft);
+      color: var(--amber);
     }
 
     .specs {
       font-size: 0.8125rem;
-      color: #718096;
+      color: var(--muted);
       margin: 0;
     }
 
     .market-value {
       font-size: 0.8125rem;
-      color: #2b6cb0;
+      color: var(--muted);
       font-weight: 600;
       margin: 0;
     }
 
     .monthly-rent {
       font-size: 0.8125rem;
-      color: #276749;
+      color: var(--ink);
       font-weight: 600;
       margin: 0;
     }
@@ -127,7 +128,7 @@ import { PropertyWithOccupancy } from '../../../core/services/property.service';
 
         <div class="badge-row">
           @if (property().isOccupied) {
-            <span class="badge badge-occupied">Occupied</span>
+            <span class="badge badge-occupied">Rented</span>
           } @else {
             <span class="badge badge-vacant">Vacant</span>
           }
@@ -149,14 +150,16 @@ import { PropertyWithOccupancy } from '../../../core/services/property.service';
 
         @if (property().latestMarketValue) {
           <p class="market-value">
-            Est. value:
+            Worth about
             {{ property().latestMarketValue!.market_value | currency: 'USD' : 'symbol' : '1.0-0' }}
           </p>
         }
 
-        @if (property().monthlyRent) {
+        @if (!property().isOccupied) {
+          <p class="monthly-rent">No rent coming in</p>
+        } @else if (property().monthlyRent) {
           <p class="monthly-rent">
-            Rent: {{ property().monthlyRent | currency: 'USD' : 'symbol' : '1.0-0' }}/mo
+            {{ property().monthlyRent | currency: 'USD' : 'symbol' : '1.0-0' }}/mo
           </p>
         }
       </div>

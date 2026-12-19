@@ -1,0 +1,230 @@
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { NgIconComponent } from '@ng-icons/core';
+import { RoleService } from '../../core/role/role.service';
+
+interface PreviewItem {
+  id: number;
+  icon: string;
+  title: string;
+  guess: string;
+  why: string;
+  options: string[];
+}
+
+/**
+ * Review queue for automatically filed messages.
+ *
+ * There is no capture backend yet, so this page shows an honest empty
+ * state. A clearly-labeled preview demonstrates how one-tap filing will
+ * feel once email/text capture is connected; preview items are examples,
+ * never live data, and filing one only dismisses it locally.
+ */
+@Component({
+  selector: 'app-inbox-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [NgIconComponent],
+  styles: `
+    .empty {
+      text-align: center;
+      padding: 3rem 1.5rem;
+    }
+    .empty ng-icon {
+      color: var(--brand-700);
+    }
+    .empty h2 {
+      font-family: inherit;
+      font-size: 1.5rem;
+      margin: 0.75rem 0 0.5rem;
+    }
+    .empty p {
+      color: var(--muted);
+      max-width: 34rem;
+      margin: 0 auto 1.25rem;
+    }
+    .preview-note {
+      display: flex;
+      gap: 0.625rem;
+      align-items: flex-start;
+      background: var(--amber-soft);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 1rem 1.125rem;
+      margin-bottom: 1rem;
+      color: var(--ink);
+    }
+    .preview-note p {
+      margin: 0;
+    }
+    .queue {
+      display: grid;
+      gap: 1rem;
+    }
+    .item-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 0 0 0.375rem;
+    }
+    .guess {
+      color: var(--muted);
+      margin: 0;
+    }
+    .actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 0.875rem;
+    }
+    .toast {
+      background: var(--brand-900);
+      color: #fff;
+      border-radius: 999px;
+      padding: 0.75rem 1.125rem;
+      font-weight: 650;
+      margin-top: 1rem;
+      display: inline-block;
+    }
+  `,
+  template: `
+    <div class="dhh-page">
+      <h1 class="dhh-page-title">Inbox</h1>
+      <p class="dhh-page-sub">
+        When the management company emails or group-texts us, we'll read it and file it to the
+        right house. When we're not sure which house, it will show up here — one tap, no typing.
+      </p>
+
+      <div style="margin-top:1.5rem">
+        @if (!previewOn()) {
+          <div class="dhh-card empty">
+            <ng-icon name="heroInbox" size="44" />
+            <h2>All caught up</h2>
+            <p>
+              Automatic filing isn't connected yet, so there's nothing waiting here. Once email
+              and group-text capture are turned on, anything we can't confidently match to a
+              house will appear here for a quick tap.
+            </p>
+            <button class="dhh-btn" (click)="previewOn.set(true)">
+              <ng-icon name="heroEye" size="16" />
+              Preview how it will work
+            </button>
+          </div>
+        } @else {
+          <div class="preview-note">
+            <ng-icon name="heroExclamationTriangle" size="20" />
+            <p>
+              <strong>Preview only.</strong> These are example items showing how one-tap filing
+              will feel. Nothing here is real, and tapping a choice only dismisses the example.
+            </p>
+          </div>
+
+          @if (previewItems().length === 0) {
+            <div class="dhh-card empty">
+              <h2>All caught up</h2>
+              <p>That's the whole preview. In the real inbox, filed items land on the house's page.</p>
+              <button class="dhh-btn" (click)="resetPreview()">See the preview again</button>
+              <button class="dhh-btn" (click)="previewOn.set(false)">Back to the real inbox</button>
+            </div>
+          } @else {
+            <div class="queue">
+              @for (item of previewItems(); track item.id) {
+                <div class="dhh-card">
+                  <p class="dhh-kicker">
+                    <ng-icon [name]="item.icon" size="14" />
+                    Example — where does this belong?
+                  </p>
+                  <p class="item-title">{{ item.title }}</p>
+                  <p class="guess">
+                    Our best guess: <strong>{{ item.guess }}</strong>. {{ item.why }}
+                  </p>
+                  @if (canManage()) {
+                    <div class="actions">
+                      @for (option of item.options; track option; let first = $first) {
+                        <button
+                          class="dhh-btn"
+                          [class.dhh-btn--primary]="first"
+                          (click)="filePreview(item.id, option)"
+                        >
+                          @if (first) {
+                            <ng-icon name="heroCheck" size="15" />
+                          }
+                          {{ option }}
+                        </button>
+                      }
+                    </div>
+                  } @else {
+                    <p class="guess" style="margin-top:0.75rem">
+                      A manager can file this with one tap.
+                    </p>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          @if (toast()) {
+            <div><span class="toast">{{ toast() }}</span></div>
+          }
+        }
+      </div>
+    </div>
+  `,
+})
+export class InboxPage implements OnInit {
+  private readonly roles = inject(RoleService);
+  private readonly title = inject(Title);
+
+  readonly previewOn = signal(false);
+  readonly toast = signal<string | null>(null);
+  readonly previewItems = signal<PreviewItem[]>(this.examples());
+
+  canManage(): boolean {
+    return this.roles.isManagerOrAbove();
+  }
+
+  ngOnInit(): void {
+    this.title.setTitle('Inbox – DHH');
+  }
+
+  filePreview(id: number, where: string): void {
+    this.previewItems.update((items) => items.filter((i) => i.id !== id));
+    this.toast.set(
+      where.startsWith('Not a house')
+        ? 'Ignored. We won’t file that one. (Preview only)'
+        : `Filed to ${where}. Thank you! (Preview only)`,
+    );
+  }
+
+  resetPreview(): void {
+    this.previewItems.set(this.examples());
+    this.toast.set(null);
+  }
+
+  private examples(): PreviewItem[] {
+    return [
+      {
+        id: 1,
+        icon: 'heroChatBubbleLeftRight',
+        title: '“Water heater is making a popping noise again.”',
+        guess: '410 N Mustang Rd',
+        why: 'The same house had a water-heater repair in March.',
+        options: ['410 N Mustang Rd', '403 N Mustang Rd', 'Not a house — ignore'],
+      },
+      {
+        id: 2,
+        icon: 'heroEnvelope',
+        title: 'Invoice: HVAC service call, $285',
+        guess: '907 W Main St',
+        why: 'The invoice mentions the address in small print.',
+        options: ['907 W Main St', '913 W Main St', 'Not a house — ignore'],
+      },
+      {
+        id: 3,
+        icon: 'heroPhoto',
+        title: 'Photo of a fence repair',
+        guess: '501 S 6th St',
+        why: 'Sent right after a text about 501’s fence.',
+        options: ['501 S 6th St', '503 S 6th St', '520 S 6th St'],
+      },
+    ];
+  }
+}

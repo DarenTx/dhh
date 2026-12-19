@@ -34,12 +34,12 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
       gap: 0.75rem;
       padding: 0 1.5rem;
       height: 5rem;
-      background: #fff;
-      border-bottom: 3px solid #8a9a6e;
+      background: var(--brand-900);
+      border-bottom: none;
       font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
       font-size: 1.375rem;
       font-weight: 600;
-      color: #2c3d2e;
+      color: #eef4ee;
       letter-spacing: 0.01em;
     }
 
@@ -52,7 +52,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
     .top-bar-tagline {
       font-size: 0.8rem;
       font-weight: 400;
-      color: #6b7c6e;
+      color: #b9cbbd;
       letter-spacing: 0.04em;
       font-style: italic;
     }
@@ -110,7 +110,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
         />
         <div class="top-bar-text">
           <span>Dahl Heritage Homes</span>
-          <span class="top-bar-tagline">Preserving Heritage and Creating Homes.</span>
+          <span class="top-bar-tagline">Our houses, without the homework</span>
         </div>
       </div>
       <main class="content">

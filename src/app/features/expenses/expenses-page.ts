@@ -6,7 +6,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import { from } from 'rxjs';
@@ -15,6 +15,19 @@ import { SUPABASE_CLIENT } from '../../core/auth/supabase.provider';
 import { ExpenseService, ExpenseWithCategory } from '../../core/services/expense.service';
 import { ExpenseFormComponent } from './expense-form/expense-form.component';
 import { RoleService } from '../../core/role/role.service';
+import { ApprovalService, ApprovalRequirement } from '../../core/services/approval.service';
+import {
+  GuaranteedPaymentService,
+  GuaranteedPayment,
+} from '../../core/services/guaranteed-payment.service';
+
+interface PendingApproval {
+  requirement: ApprovalRequirement;
+  title: string;
+  detail: string;
+  amountLabel: string;
+  link: string[];
+}
 
 interface MonthGroup {
   year: number;
@@ -28,7 +41,7 @@ interface MonthGroup {
 @Component({
   selector: 'app-expenses-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIconComponent, ExpenseFormComponent],
+  imports: [NgIconComponent, ExpenseFormComponent, RouterLink],
   styles: `
     .page-header {
       display: flex;
@@ -42,7 +55,7 @@ interface MonthGroup {
       margin: 0;
       font-size: 1.5rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--ink);
     }
 
     .nav-row {
@@ -55,7 +68,7 @@ interface MonthGroup {
       background: none;
       border: none;
       cursor: pointer;
-      color: #4a5568;
+      color: var(--ink);
       display: flex;
       align-items: center;
       padding: 0.25rem;
@@ -67,7 +80,7 @@ interface MonthGroup {
     .month-label {
       font-size: 1rem;
       font-weight: 600;
-      color: #2d3748;
+      color: var(--ink);
       min-width: 8rem;
       text-align: center;
     }
@@ -82,8 +95,8 @@ interface MonthGroup {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: #f7fafc;
-      border: 1px solid #e2e8f0;
+      background: var(--card);
+      border: 1px solid var(--line);
       border-radius: 0.625rem;
       padding: 0.875rem 1rem;
       cursor: pointer;
@@ -101,16 +114,16 @@ interface MonthGroup {
     }
     .month-name {
       font-weight: 600;
-      color: #2d3748;
+      color: var(--ink);
       font-size: 0.9375rem;
     }
     .month-count {
       font-size: 0.8125rem;
-      color: #718096;
+      color: var(--muted);
     }
     .month-total {
       font-weight: 600;
-      color: #2d3748;
+      color: var(--ink);
       font-size: 0.9375rem;
     }
 
@@ -121,8 +134,8 @@ interface MonthGroup {
       padding-top: 0.75rem;
     }
     .expense-row {
-      background: #fff;
-      border: 1px solid #e2e8f0;
+      background: var(--card);
+      border: 1px solid var(--line);
       border-radius: 0.5rem;
       padding: 1rem;
       display: flex;
@@ -134,7 +147,7 @@ interface MonthGroup {
         box-shadow 0.12s;
       gap: 1rem;
       &:hover {
-        border-color: #bee3f8;
+        border-color: var(--brand-700);
         box-shadow: 0 1px 4px rgb(0 0 0 / 0.06);
       }
     }
@@ -145,16 +158,16 @@ interface MonthGroup {
     }
     .expense-date {
       font-size: 0.8125rem;
-      color: #718096;
+      color: var(--muted);
     }
     .expense-desc {
       font-size: 1rem;
-      color: #2d3748;
+      color: var(--ink);
       font-weight: 600;
     }
     .expense-sub {
       font-size: 0.875rem;
-      color: #718096;
+      color: var(--muted);
     }
     .expense-right {
       display: flex;
@@ -165,7 +178,7 @@ interface MonthGroup {
     .expense-amount {
       font-size: 0.9375rem;
       font-weight: 600;
-      color: #2d3748;
+      color: var(--ink);
     }
     .status-badge {
       display: inline-flex;
@@ -191,11 +204,11 @@ interface MonthGroup {
     .empty-state {
       padding: 3rem 1.5rem;
       text-align: center;
-      color: #a0aec0;
+      color: var(--muted);
     }
     .loading {
       padding: 2rem 1.5rem;
-      color: #718096;
+      color: var(--muted);
     }
 
     .btn-add {
@@ -203,12 +216,12 @@ interface MonthGroup {
       align-items: center;
       gap: 0.375rem;
       padding: 0.5rem 1rem;
-      background: #2b6cb0;
+      background: var(--brand-700);
       color: #fff;
       border: none;
-      border-radius: 0.375rem;
+      border-radius: 999px;
       font-size: 0.9375rem;
-      font-weight: 500;
+      font-weight: 650;
       cursor: pointer;
     }
 
@@ -223,24 +236,75 @@ interface MonthGroup {
       padding: 1rem;
     }
     .modal {
-      background: #fff;
-      border-radius: 0.75rem;
+      background: var(--card);
+      border-radius: var(--radius);
       padding: 1.5rem;
       width: 100%;
       max-width: 600px;
       max-height: 90vh;
       overflow-y: auto;
     }
+    .section {
+      padding: 1.25rem 1.5rem 0;
+    }
+    .section h2 {
+      font-family: inherit;
+      font-size: 1.3125rem;
+      margin: 0 0 0.75rem;
+    }
+    .approval-list {
+      display: grid;
+      gap: 1rem;
+    }
+    .approval-card .big {
+      font-size: 1.3125rem;
+      font-weight: 740;
+      margin: 0 0 0.25rem;
+    }
+    .approval-actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 0.875rem;
+      align-items: center;
+    }
+    .reject-reason {
+      flex: 1 1 16rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.5625rem 0.9375rem;
+      font-size: 0.9375rem;
+      background: #fff;
+      color: var(--ink);
+    }
+    .totals {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+    }
+    @media (max-width: 900px) {
+      .totals {
+        grid-template-columns: 1fr;
+      }
+    }
+    .totals .big {
+      font-size: 1.5rem;
+      font-weight: 760;
+      margin: 0.125rem 0 0.375rem;
+    }
     .modal h2 {
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--ink);
     }
   `,
   template: `
     <div class="page-header">
-      <h1>Expenses</h1>
+      <div>
+        <h1 class="dhh-page-title">Money</h1>
+        <p class="dhh-page-sub">Only what needs a decision, up top. Details are here when you want them.</p>
+      </div>
       @if (canManage()) {
         <button class="btn-add" (click)="showForm.set(true)">
           <ng-icon name="heroPlus" size="16" />
@@ -249,6 +313,80 @@ interface MonthGroup {
       }
     </div>
 
+    <div class="section">
+      <h2>Waiting for your approval</h2>
+      @if (pendingApprovals().length === 0) {
+        <div class="dhh-card">
+          <p style="margin:0"><strong>Nothing waiting.</strong> <span style="color:var(--muted)">All expenses and hours have been decided.</span></p>
+        </div>
+      } @else {
+        <div class="approval-list">
+          @for (item of pendingApprovals(); track item.requirement.id) {
+            <div class="dhh-card approval-card">
+              <p class="dhh-kicker">{{ item.requirement.approvable_type === 'expense' ? 'Expense' : 'Hours' }}</p>
+              <p class="big">{{ item.amountLabel }} — {{ item.title }}</p>
+              <p style="color:var(--muted);margin:0">{{ item.detail }}</p>
+              <div class="approval-actions">
+                <button
+                  class="dhh-btn dhh-btn--primary"
+                  [disabled]="actioningId() === item.requirement.id"
+                  (click)="approve(item)"
+                >
+                  <ng-icon name="heroCheck" size="15" /> Approve
+                </button>
+                @if (rejectingId() === item.requirement.id) {
+                  <input
+                    class="reject-reason"
+                    placeholder="Why not? (required)"
+                    [value]="rejectReason()"
+                    (input)="rejectReason.set($any($event.target).value)"
+                  />
+                  <button
+                    class="dhh-btn dhh-btn--danger"
+                    [disabled]="!rejectReason().trim() || actioningId() === item.requirement.id"
+                    (click)="confirmReject(item)"
+                  >
+                    Confirm reject
+                  </button>
+                  <button class="dhh-btn" (click)="rejectingId.set(null)">Cancel</button>
+                } @else {
+                  <button class="dhh-btn dhh-btn--danger" (click)="startReject(item)">
+                    Reject
+                  </button>
+                }
+                <a class="dhh-btn" [routerLink]="item.link">See details</a>
+              </div>
+            </div>
+          }
+        </div>
+      }
+      @if (actionMessage()) {
+        <p style="color:var(--brand-700);font-weight:650">{{ actionMessage() }}</p>
+      }
+    </div>
+
+    <div class="section">
+      <h2>This year</h2>
+      <div class="totals">
+        <div class="dhh-card">
+          <p class="dhh-kicker">Expenses</p>
+          <p class="big">\${{ yearTotal().toFixed(0) }}</p>
+          <p style="color:var(--muted);margin:0">{{ yearCount() }} entries in {{ currentYear }}</p>
+        </div>
+        <div class="dhh-card">
+          <p class="dhh-kicker">Approved</p>
+          <p class="big">\${{ yearApprovedTotal().toFixed(0) }}</p>
+          <p style="color:var(--muted);margin:0">expenses approved this year</p>
+        </div>
+        <div class="dhh-card">
+          <p class="dhh-kicker">Hours</p>
+          <p class="big"><a routerLink="/guaranteed-payments" style="color:inherit">Guaranteed payments</a></p>
+          <p style="color:var(--muted);margin:0">family hours and payouts live there</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="section"><h2>All expenses</h2></div>
     @if (loading()) {
       <p class="loading">Loading…</p>
     } @else {
@@ -325,6 +463,8 @@ export class ExpensesPage implements OnInit {
   private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
   private readonly roles = inject(RoleService);
   private readonly router = inject(Router);
+  private readonly approvalService = inject(ApprovalService);
+  private readonly gpService = inject(GuaranteedPaymentService);
   private readonly title = inject(Title);
 
   readonly loading = signal(true);
@@ -332,6 +472,53 @@ export class ExpensesPage implements OnInit {
   private readonly raw = signal<ExpenseWithCategory[]>([]);
   private readonly openMonths = signal<Set<string>>(new Set<string>());
   readonly users = signal<Map<string, string>>(new Map());
+  readonly currentYear = new Date().getFullYear();
+  private readonly requirements = signal<ApprovalRequirement[]>([]);
+  private readonly payments = signal<GuaranteedPayment[]>([]);
+  readonly actioningId = signal<string | null>(null);
+  readonly rejectingId = signal<string | null>(null);
+  readonly rejectReason = signal('');
+  readonly actionMessage = signal<string | null>(null);
+
+  readonly pendingApprovals = computed<PendingApproval[]>(() =>
+    this.requirements().map((requirement) => {
+      if (requirement.approvable_type === 'expense') {
+        const exp = this.raw().find((e) => e.id === requirement.approvable_id);
+        return {
+          requirement,
+          title: exp?.description ?? 'Expense',
+          detail: exp
+            ? `${exp.date}${exp.properties?.address_line1 ? ' · ' + exp.properties.address_line1 : ' · LLC-wide'}${exp.irs_expense_categories?.name ? ' · ' + exp.irs_expense_categories.name : ''}`
+            : 'Open the details to see this expense.',
+          amountLabel: exp ? `$${Number(exp.amount).toFixed(2)}` : 'Expense',
+          link: ['/expenses', requirement.approvable_id],
+        };
+      }
+      const gp = this.payments().find((g) => g.id === requirement.approvable_id);
+      return {
+        requirement,
+        title: gp?.work_description ?? 'Guaranteed payment',
+        detail: gp ? `${gp.work_date} · family hours` : 'Open the details to see these hours.',
+        amountLabel: gp ? `${gp.hours_billed} hrs` : 'Hours',
+        link: ['/guaranteed-payments', requirement.approvable_id],
+      };
+    }),
+  );
+
+  readonly yearExpenses = computed(() =>
+    this.raw().filter((e) => new Date(e.date + 'T00:00:00').getFullYear() === this.currentYear),
+  );
+  readonly yearTotal = computed(() =>
+    this.yearExpenses()
+      .filter((e) => e.status !== 'rejected')
+      .reduce((sum, e) => sum + Number(e.amount), 0),
+  );
+  readonly yearApprovedTotal = computed(() =>
+    this.yearExpenses()
+      .filter((e) => e.status === 'approved')
+      .reduce((sum, e) => sum + Number(e.amount), 0),
+  );
+  readonly yearCount = computed(() => this.yearExpenses().length);
 
   readonly months = computed<MonthGroup[]>(() => {
     const expenses = this.raw();
@@ -364,9 +551,10 @@ export class ExpensesPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.title.setTitle('Expenses – DHH');
+    this.title.setTitle('Money – DHH');
     this.loadUsers();
     this.loadAll();
+    this.loadApprovals();
   }
 
   private loadUsers(): void {
@@ -399,6 +587,54 @@ export class ExpensesPage implements OnInit {
       },
       error: () => this.loading.set(false),
     });
+  }
+
+  private loadApprovals(): void {
+    this.approvalService.getPendingForMe().subscribe({
+      next: (rows) => this.requirements.set(rows),
+      error: () => {},
+    });
+    this.gpService.getAllPaymentsHistory().subscribe({
+      next: (rows) => this.payments.set(rows),
+      error: () => {},
+    });
+  }
+
+  approve(item: PendingApproval): void {
+    this.actioningId.set(item.requirement.id);
+    this.approvalService.approve(item.requirement.id).subscribe({
+      next: () => this.afterDecision(item, 'Approved. We’ll let everyone know.'),
+      error: () => {
+        this.actioningId.set(null);
+        this.actionMessage.set('That approval didn’t go through. Please try again.');
+      },
+    });
+  }
+
+  startReject(item: PendingApproval): void {
+    this.rejectingId.set(item.requirement.id);
+    this.rejectReason.set('');
+  }
+
+  confirmReject(item: PendingApproval): void {
+    if (!this.rejectReason().trim()) return;
+    this.actioningId.set(item.requirement.id);
+    this.approvalService.reject(item.requirement.id, this.rejectReason().trim()).subscribe({
+      next: () => this.afterDecision(item, 'Rejected. We’ll let everyone know.'),
+      error: () => {
+        this.actioningId.set(null);
+        this.actionMessage.set('That rejection didn’t go through. Please try again.');
+      },
+    });
+  }
+
+  private afterDecision(item: PendingApproval, message: string): void {
+    this.requirements.update((rows) => rows.filter((r) => r.id !== item.requirement.id));
+    this.actioningId.set(null);
+    this.rejectingId.set(null);
+    this.rejectReason.set('');
+    this.actionMessage.set(message);
+    this.loadAll();
   }
 
   toggleMonth(grp: MonthGroup): void {

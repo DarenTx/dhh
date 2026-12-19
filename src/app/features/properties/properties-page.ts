@@ -30,7 +30,7 @@ import { StorageService } from '../../core/services/storage.service';
       margin: 0;
       font-size: 1.5rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--ink);
     }
 
     .header-actions {
@@ -48,22 +48,22 @@ import { StorageService } from '../../core/services/storage.service';
     .filter-btn {
       padding: 0.375rem 0.875rem;
       border-radius: 9999px;
-      border: 1px solid #e2e8f0;
-      background: #fff;
+      border: 1px solid var(--line);
+      background: var(--card);
       font-size: 0.875rem;
       font-weight: 500;
       cursor: pointer;
-      color: #4a5568;
+      color: var(--ink);
       transition: all 0.15s;
 
       &:hover {
-        background: #edf2f7;
+        background: var(--brand-soft);
       }
 
       &.active {
-        background: #2b6cb0;
+        background: var(--ink);
         color: #fff;
-        border-color: #2b6cb0;
+        border-color: var(--ink);
       }
     }
 
@@ -79,17 +79,17 @@ import { StorageService } from '../../core/services/storage.service';
       align-items: center;
       gap: 0.375rem;
       padding: 0.5rem 1rem;
-      background: #2b6cb0;
+      background: var(--brand-700);
       color: #fff;
       border: none;
-      border-radius: 0.375rem;
+      border-radius: 999px;
       font-size: 0.9375rem;
-      font-weight: 500;
+      font-weight: 650;
       cursor: pointer;
       transition: background 0.15s;
 
       &:hover {
-        background: #2c5282;
+        background: var(--brand-600);
       }
     }
 
@@ -97,14 +97,14 @@ import { StorageService } from '../../core/services/storage.service';
       grid-column: 1 / -1;
       text-align: center;
       padding: 3rem 1rem;
-      color: #a0aec0;
+      color: var(--muted);
     }
 
     .loading {
       grid-column: 1 / -1;
       text-align: center;
       padding: 3rem 1rem;
-      color: #718096;
+      color: var(--muted);
     }
 
     .modal-backdrop {
@@ -120,7 +120,7 @@ import { StorageService } from '../../core/services/storage.service';
 
     .modal {
       background: #fff;
-      border-radius: 0.75rem;
+      border-radius: var(--radius);
       padding: 1.5rem;
       width: 100%;
       max-width: 600px;
@@ -132,17 +132,23 @@ import { StorageService } from '../../core/services/storage.service';
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--ink);
     }
   `,
   template: `
     <div class="page-header">
-      <h1>Properties</h1>
+      <div>
+        <h1 class="dhh-page-title">Our houses</h1>
+        <p class="dhh-page-sub">
+          Tap a house to see who's renting it, what it rents for, and everything that's happened
+          there.
+        </p>
+      </div>
       <div class="header-actions">
         @if (canManage()) {
           <button class="btn-add" (click)="openCreate()">
             <ng-icon name="heroPlus" size="16" />
-            Add property
+            Add a house
           </button>
         }
       </div>
@@ -150,14 +156,14 @@ import { StorageService } from '../../core/services/storage.service';
 
     <div class="filter-row">
       <button class="filter-btn" [class.active]="filter() === 'all'" (click)="filter.set('all')">
-        All
+        All {{ allProperties().length }}
       </button>
       <button
         class="filter-btn"
         [class.active]="filter() === 'occupied'"
         (click)="filter.set('occupied')"
       >
-        Occupied
+        Rented
       </button>
       <button
         class="filter-btn"
@@ -166,13 +172,22 @@ import { StorageService } from '../../core/services/storage.service';
       >
         Vacant
       </button>
+      @for (city of cities(); track city) {
+        <button
+          class="filter-btn"
+          [class.active]="filter() === city"
+          (click)="filter.set(city)"
+        >
+          {{ city }}
+        </button>
+      }
     </div>
 
     <div class="grid">
       @if (loading()) {
-        <p class="loading">Loading properties…</p>
+        <p class="loading">Loading our houses…</p>
       } @else if (visible().length === 0) {
-        <p class="empty-state">No properties found.</p>
+        <p class="empty-state">No houses match that filter.</p>
       } @else {
         @for (p of visible(); track p.id) {
           <app-property-card [property]="p" [signedPhotoUrl]="signedUrls()[p.id] || null" />
@@ -183,7 +198,7 @@ import { StorageService } from '../../core/services/storage.service';
     @if (showForm()) {
       <div class="modal-backdrop" (click)="closeForm()">
         <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Add property</h2>
+          <h2>Add a house</h2>
           <app-property-form
             [newId]="pendingId()"
             (saved)="onSaved($event)"
@@ -202,7 +217,7 @@ export class PropertiesPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   readonly loading = signal(true);
-  readonly filter = signal<'all' | 'occupied' | 'vacant'>('all');
+  readonly filter = signal<string>('all');
   readonly allProperties = signal<PropertyWithOccupancy[]>([]);
   readonly signedUrls = signal<Record<string, string>>({});
   readonly showForm = signal(false);
@@ -212,16 +227,21 @@ export class PropertiesPage implements OnInit {
     return this.roles.isManagerOrAbove();
   }
 
+  cities(): string[] {
+    return [...new Set(this.allProperties().map((p) => p.city).filter((c): c is string => !!c))].sort();
+  }
+
   visible(): PropertyWithOccupancy[] {
     const f = this.filter();
     const all = this.allProperties();
     if (f === 'occupied') return all.filter((p) => p.isOccupied);
     if (f === 'vacant') return all.filter((p) => !p.isOccupied);
+    if (f !== 'all') return all.filter((p) => p.city === f);
     return all;
   }
 
   ngOnInit(): void {
-    this.title.setTitle('Properties – DHH');
+    this.title.setTitle('Our houses – DHH');
     const filterParam = this.route.snapshot.queryParamMap.get('filter');
     if (filterParam === 'occupied' || filterParam === 'vacant') {
       this.filter.set(filterParam);

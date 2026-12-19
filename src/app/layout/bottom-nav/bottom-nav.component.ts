@@ -1,9 +1,13 @@
 import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIconComponent } from '@ng-icons/core';
 import { RoleService } from '../../core/role/role.service';
 import { NAV_ITEMS, NavItem } from '../nav-config';
 import { AuthenticationService } from '../../core/auth/authentication.service';
+import { ApprovalService } from '../../core/services/approval.service';
 
 @Component({
   selector: 'app-bottom-nav',
@@ -13,8 +17,8 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
     :host {
       display: flex;
       align-items: stretch;
-      background: #fff;
-      border-top: 1px solid #e2e8f0;
+      background: var(--brand-900);
+      border-top: 1px solid rgba(255,255,255,0.12);
       height: 100%;
       position: relative;
     }
@@ -27,9 +31,9 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       justify-content: center;
       gap: 0.25rem;
       padding: 0.375rem 0.25rem;
-      color: #718096;
+      color: #b9cbbd;
       text-decoration: none;
-      font-size: 0.6875rem;
+      font-size: 0.75rem;
       font-weight: 500;
       transition: color 0.15s;
       min-width: 0;
@@ -37,7 +41,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
 
     .nav-link.active,
     .nav-link.more-open {
-      color: #2b6cb0;
+      color: #fff;
     }
 
     .label {
@@ -55,8 +59,8 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       justify-content: center;
       gap: 0.25rem;
       padding: 0.375rem 0.25rem;
-      color: #718096;
-      font-size: 0.6875rem;
+      color: #b9cbbd;
+      font-size: 0.75rem;
       font-weight: 500;
       background: none;
       border: none;
@@ -66,7 +70,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
     }
 
     .more-btn.more-open {
-      color: #2b6cb0;
+      color: #fff;
     }
 
     .overflow-panel {
@@ -74,8 +78,8 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       bottom: 100%;
       right: 0;
       min-width: 14rem;
-      background: #fff;
-      border: 1px solid #e2e8f0;
+      background: var(--card);
+      border: 1px solid var(--line);
       border-radius: 0.75rem 0.75rem 0 0;
       box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.12);
       padding: 0.5rem 0;
@@ -87,7 +91,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       align-items: center;
       gap: 0.75rem;
       padding: 0.75rem 1.25rem;
-      color: #4a5568;
+      color: var(--ink);
       text-decoration: none;
       font-size: 0.9375rem;
       font-weight: 500;
@@ -97,18 +101,18 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
     }
 
     .overflow-link:hover {
-      background: #f7fafc;
-      color: #2d3748;
+      background: var(--brand-soft);
+      color: var(--ink);
     }
 
     .overflow-link.active {
-      background: #ebf4ff;
-      color: #2b6cb0;
+      background: var(--brand-soft);
+      color: #fff;
     }
 
     .overflow-divider {
       height: 1px;
-      background: #e2e8f0;
+      background: var(--line);
       margin: 0.25rem 0;
     }
 
@@ -143,8 +147,8 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       min-width: 1rem;
       height: 1rem;
       padding: 0 0.1875rem;
-      background: #e53e3e;
-      color: #fff;
+      background: var(--amber-bright);
+      color: #3a2a05;
       border-radius: 9999px;
       font-size: 0.625rem;
       font-weight: 700;
@@ -163,6 +167,9 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       >
         <span class="icon-wrap">
           <ng-icon [name]="item.icon" size="20" />
+          @if (badgeFor(item); as count) {
+            <span class="badge">{{ count }}</span>
+          }
         </span>
         <span class="label">{{ item.label }}</span>
       </a>
@@ -209,6 +216,19 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
 export class BottomNavComponent {
   private readonly roles = inject(RoleService);
   private readonly auth = inject(AuthenticationService);
+  private readonly approvals = inject(ApprovalService);
+
+  private readonly pendingApprovals = toSignal(
+    this.approvals.getPendingCountForMe().pipe(catchError(() => of(0))),
+    { initialValue: 0 },
+  );
+
+  badgeFor(item: NavItem): number {
+    if (item.badge === 'approvals' && this.roles.isManagerOrAbove()) {
+      return this.pendingApprovals();
+    }
+    return 0;
+  }
 
   readonly menuOpen = signal(false);
 

@@ -26,6 +26,10 @@ export const routes: Routes = [
           import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage),
       },
       { path: 'properties', component: PropertiesPage },
+      {
+        path: 'inbox',
+        loadComponent: () => import('./features/inbox/inbox-page').then((m) => m.InboxPage),
+      },
       { path: 'properties/:id', component: PropertyDetailPage },
       {
         path: 'tenants',

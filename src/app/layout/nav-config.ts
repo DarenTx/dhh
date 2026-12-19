@@ -5,43 +5,74 @@ export interface NavItem {
   minRole: 'all' | 'manager' | 'admin';
   /** Pin this item directly in the mobile bottom nav bar */
   bottomNav?: boolean;
+  /** Primary items lead the sidebar; the rest live under "More". */
+  section: 'primary' | 'more';
+  /** Optional live badge, resolved by the nav components. */
+  badge?: 'approvals';
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { label: 'Dashboard', path: '/dashboard', icon: 'heroHome', minRole: 'all', bottomNav: true },
   {
-    label: 'Properties',
+    label: 'Home',
+    path: '/dashboard',
+    icon: 'heroHome',
+    minRole: 'all',
+    bottomNav: true,
+    section: 'primary',
+  },
+  {
+    label: 'Houses',
     path: '/properties',
     icon: 'heroBuildingOffice2',
     minRole: 'all',
     bottomNav: true,
+    section: 'primary',
   },
   {
-    label: 'Expenses',
+    label: 'Inbox',
+    path: '/inbox',
+    icon: 'heroInbox',
+    minRole: 'all',
+    bottomNav: true,
+    section: 'primary',
+  },
+  {
+    label: 'Money',
     path: '/expenses',
-    icon: 'heroCreditCard',
+    icon: 'heroBanknotes',
     minRole: 'manager',
     bottomNav: true,
+    section: 'primary',
+    badge: 'approvals',
   },
   {
     label: 'Guaranteed Payments',
     path: '/guaranteed-payments',
     icon: 'heroClock',
     minRole: 'manager',
-    bottomNav: true,
+    section: 'more',
   },
   {
     label: 'Documents',
     path: '/documents',
     icon: 'heroDocumentText',
     minRole: 'all',
+    section: 'more',
   },
-  { label: 'Admin', path: '/admin', icon: 'heroUserGroup', minRole: 'admin' },
+  {
+    label: 'Tenants',
+    path: '/tenants',
+    icon: 'heroUsers',
+    minRole: 'all',
+    section: 'more',
+  },
   {
     label: 'Audit',
     path: '/audit',
     icon: 'heroClipboardDocumentList',
     minRole: 'all',
+    section: 'more',
   },
-  { label: 'Settings', path: '/settings', icon: 'heroCog6Tooth', minRole: 'manager' },
+  { label: 'Settings', path: '/settings', icon: 'heroCog6Tooth', minRole: 'manager', section: 'more' },
+  { label: 'Admin', path: '/admin', icon: 'heroUserGroup', minRole: 'admin', section: 'more' },
 ];

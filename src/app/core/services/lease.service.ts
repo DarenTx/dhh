@@ -49,6 +49,21 @@ export class LeaseService {
     );
   }
 
+  /** All current (not soft-deleted) leases, active and inactive. */
+  getAllLeases(): Observable<Lease[]> {
+    return from(
+      this.supabase
+        .from('leases')
+        .select('*')
+        .eq('is_active', true)
+        .order('start_date', { ascending: false })
+        .then(({ data, error }) => {
+          if (error) throw error;
+          return (data ?? []) as Lease[];
+        }),
+    );
+  }
+
   getLeasesForProperty(propertyId: string): Observable<Lease[]> {
     return from(
       this.supabase

@@ -13,6 +13,11 @@ import {
   heroCog6Tooth,
   heroUserGroup,
   heroClipboardDocumentList,
+  heroInbox,
+  heroBanknotes,
+  heroUsers,
+  heroDocumentText,
+  heroArrowRightOnRectangle,
 } from '@ng-icons/heroicons/outline';
 import { ShellComponent } from './shell.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
@@ -57,6 +62,11 @@ async function createFixture(role: 'admin' | 'manager' | 'view_only' | null = nu
         heroCog6Tooth,
         heroUserGroup,
         heroClipboardDocumentList,
+        heroInbox,
+        heroBanknotes,
+        heroUsers,
+        heroDocumentText,
+        heroArrowRightOnRectangle,
       }),
     ],
   }).compileComponents();
@@ -118,6 +128,11 @@ describe('SidebarComponent nav items by role', () => {
           heroCog6Tooth,
           heroUserGroup,
           heroClipboardDocumentList,
+          heroInbox,
+          heroBanknotes,
+          heroUsers,
+          heroDocumentText,
+          heroArrowRightOnRectangle,
         }),
       ],
     }).compileComponents();
@@ -127,18 +142,18 @@ describe('SidebarComponent nav items by role', () => {
     return fixture.componentInstance;
   }
 
-  it('shows 4 items for view_only (Dashboard, Properties, Tenants, Audit)', async () => {
+  it('shows 6 items for view_only (Home, Houses, Inbox, Documents, Tenants, Audit)', async () => {
     const sidebar = await createSidebarFixture('view_only');
-    expect(sidebar.visibleItems().length).toBe(4);
+    expect(sidebar.visibleItems().length).toBe(6);
   });
 
-  it('shows 8 items for manager (all + manager items except Admin)', async () => {
+  it('shows 9 items for manager (all except Admin)', async () => {
     const sidebar = await createSidebarFixture('manager');
-    expect(sidebar.visibleItems().length).toBe(8);
+    expect(sidebar.visibleItems().length).toBe(9);
   });
 
-  it('shows all 9 items for admin', async () => {
+  it('shows all 10 items for admin', async () => {
     const sidebar = await createSidebarFixture('admin');
-    expect(sidebar.visibleItems().length).toBe(9);
+    expect(sidebar.visibleItems().length).toBe(10);
   });
 });
