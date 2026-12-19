@@ -332,47 +332,25 @@ interface MonthGroup {
     </div>
 
     <div class="section">
-      <h2>Waiting for your approval</h2>
-      @if (pendingApprovals().length === 0) {
+      <h2>Owed to family</h2>
+      @if (owedByPerson().length === 0) {
         <div class="dhh-card">
-          <p style="margin:0"><strong>Nothing waiting.</strong> <span style="color:var(--muted)">All expenses and hours have been decided.</span></p>
+          <p style="margin:0"><strong>All settled.</strong> <span style="color:var(--muted)">Nobody is waiting on a reimbursement.</span></p>
         </div>
       } @else {
         <div class="approval-list">
-          @for (item of pendingApprovals(); track item.requirement.id) {
+          @for (person of owedByPerson(); track person.name) {
             <div class="dhh-card approval-card">
-              <p class="dhh-kicker">{{ item.requirement.approvable_type === 'expense' ? 'Expense' : 'Hours' }}</p>
-              <p class="big">{{ item.amountLabel }} — {{ item.title }}</p>
-              <p style="color:var(--muted);margin:0">{{ item.detail }}</p>
+              <p class="dhh-kicker">Reimbursement owed</p>
+              <p class="big">{{ person.name }} — \${{ person.total.toFixed(2) }}</p>
+              <p style="color:var(--muted);margin:0">
+                {{ person.count }} purchase{{ person.count === 1 ? '' : 's' }}, oldest {{ person.oldest }}.
+                Pay by Relay ACH and it closes automatically, or mark paid below.
+              </p>
               <div class="approval-actions">
-                <button
-                  class="dhh-btn dhh-btn--primary"
-                  [disabled]="actioningId() === item.requirement.id"
-                  (click)="approve(item)"
-                >
-                  <ng-icon name="heroCheck" size="15" /> Approve
+                <button class="dhh-btn dhh-btn--primary" (click)="markPersonReimbursed(person)">
+                  <ng-icon name="heroCheck" size="15" /> Mark all reimbursed
                 </button>
-                @if (rejectingId() === item.requirement.id) {
-                  <input
-                    class="reject-reason"
-                    placeholder="Why not? (required)"
-                    [value]="rejectReason()"
-                    (input)="rejectReason.set($any($event.target).value)"
-                  />
-                  <button
-                    class="dhh-btn dhh-btn--danger"
-                    [disabled]="!rejectReason().trim() || actioningId() === item.requirement.id"
-                    (click)="confirmReject(item)"
-                  >
-                    Confirm reject
-                  </button>
-                  <button class="dhh-btn" (click)="rejectingId.set(null)">Cancel</button>
-                } @else {
-                  <button class="dhh-btn dhh-btn--danger" (click)="startReject(item)">
-                    Reject
-                  </button>
-                }
-                <a class="dhh-btn" [routerLink]="item.link">See details</a>
               </div>
             </div>
           }
@@ -482,8 +460,8 @@ interface MonthGroup {
                       </span>
                     </div>
                     <div class="expense-right">
-                      <span class="status-badge status-{{ expense.status }}">
-                        {{ expense.status }}
+                      <span class="status-badge status-{{ expense.reimbursed_at ? 'reimbursed' : 'owed' }}">
+                        {{ expense.reimbursed_at ? 'reimbursed' : 'owed' }}
                       </span>
                       <span class="expense-amount">\${{ expense.amount.toFixed(2) }}</span>
                     </div>
@@ -564,6 +542,40 @@ export class ExpensesPage implements OnInit {
       };
     }),
   );
+
+  readonly owedByPerson = computed(() => {
+    const map = new Map<string, { name: string; total: number; count: number; oldest: string; ids: string[] }>();
+    for (const e of this.raw()) {
+      if (e.status === 'rejected' || e.reimbursed_at) continue;
+      const name = (e.created_by && this.users().get(e.created_by)) || 'Family';
+      const entry = map.get(name) ?? { name, total: 0, count: 0, oldest: e.date, ids: [] };
+      entry.total += Number(e.amount);
+      entry.count += 1;
+      entry.oldest = entry.oldest < e.date ? entry.oldest : e.date;
+      entry.ids.push(e.id);
+      map.set(name, entry);
+    }
+    return [...map.values()].sort((a, b) => b.total - a.total);
+  });
+
+  markPersonReimbursed(person: { name: string; ids: string[] }): void {
+    from(
+      this.supabase
+        .from('expenses')
+        .update({ reimbursed_at: new Date().toISOString().slice(0, 10), reimbursed_via: 'manual' })
+        .in('id', person.ids)
+        .then(({ error }) => {
+          if (error) throw error;
+          return null;
+        }),
+    ).subscribe({
+      next: () => {
+        this.actionMessage.set(`Marked ${person.name} reimbursed.`);
+        this.loadAll();
+      },
+      error: () => this.actionMessage.set('Could not mark reimbursed. Try again.'),
+    });
+  }
 
   readonly yearExpenses = computed(() =>
     this.raw().filter((e) => new Date(e.date + 'T00:00:00').getFullYear() === this.currentYear),
