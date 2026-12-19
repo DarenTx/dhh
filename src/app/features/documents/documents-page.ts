@@ -14,6 +14,7 @@ import { DocumentStorageService } from '../../core/services/document-storage.ser
 import { RoleService } from '../../core/role/role.service';
 import { DocumentUploadWizardComponent } from './document-upload-wizard/document-upload-wizard.component';
 import { DocumentEditModalComponent } from './document-edit-modal/document-edit-modal.component';
+import { openAsyncUrl } from '../../shared/open-external';
 
 @Component({
   selector: 'app-documents-page',
@@ -122,14 +123,18 @@ import { DocumentEditModalComponent } from './document-edit-modal/document-edit-
     }
     .row-actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 0.5rem;
     }
     .btn-icon {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 2rem;
-      height: 2rem;
+      gap: 0.375rem;
+      min-height: 2.25rem;
+      padding: 0.375rem 0.75rem;
+      font-size: 0.875rem;
+      font-weight: 600;
       border: 1px solid #e2e8f0;
       border-radius: 0.375rem;
       background: #fff;
@@ -291,6 +296,7 @@ import { DocumentEditModalComponent } from './document-edit-modal/document-edit-
                     <div class="row-actions">
                       <button class="btn-icon btn-icon-primary" title="View" (click)="onView(doc)">
                         <ng-icon name="heroEye" size="16" />
+                        View
                       </button>
                       <button
                         class="btn-icon btn-icon-primary"
@@ -298,10 +304,12 @@ import { DocumentEditModalComponent } from './document-edit-modal/document-edit-
                         (click)="onDownload(doc)"
                       >
                         <ng-icon name="heroArrowDownTray" size="16" />
+                        Download
                       </button>
                       @if (canManage()) {
                         <button class="btn-icon" title="Edit" (click)="editingDocument.set(doc)">
                           <ng-icon name="heroPencil" size="16" />
+                          Edit
                         </button>
                         <button
                           class="btn-icon btn-icon-danger"
@@ -309,6 +317,7 @@ import { DocumentEditModalComponent } from './document-edit-modal/document-edit-
                           (click)="onDelete(doc)"
                         >
                           <ng-icon name="heroTrash" size="16" />
+                          Delete
                         </button>
                       }
                     </div>
@@ -395,16 +404,14 @@ export class DocumentsPage implements OnInit {
   }
 
   onView(doc: DocumentWithProperty): void {
-    this.storageService.getSignedUrl(doc.storage_path).subscribe({
-      next: (url) => window.open(url, '_blank', 'noopener,noreferrer'),
-      error: () => alert('Could not open document. Please try again.'),
-    });
+    openAsyncUrl(this.storageService.getSignedUrl(doc.storage_path), () =>
+      alert('Could not open document. Please try again.'),
+    );
   }
 
   onDownload(doc: DocumentWithProperty): void {
-    this.storageService.getSignedUrl(doc.storage_path).subscribe({
-      next: (url) => window.open(url, '_blank', 'noopener,noreferrer'),
-      error: () => alert('Could not generate download link. Please try again.'),
-    });
+    openAsyncUrl(this.storageService.getSignedUrl(doc.storage_path), () =>
+      alert('Could not generate download link. Please try again.'),
+    );
   }
 }
