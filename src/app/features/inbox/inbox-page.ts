@@ -2,6 +2,9 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import { RoleService } from '../../core/role/role.service';
+import { SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_CLIENT } from '../../core/auth/supabase.provider';
+import { from } from 'rxjs';
 
 interface PreviewItem {
   id: number;
@@ -95,19 +98,35 @@ interface PreviewItem {
 
       <div style="margin-top:1.5rem">
         @if (!previewOn()) {
-          <div class="dhh-card empty">
-            <ng-icon name="heroInbox" size="44" />
-            <h2>All caught up</h2>
-            <p>
-              Automatic filing isn't connected yet, so there's nothing waiting here. Once email
-              and group-text capture are turned on, anything we can't confidently match to a
-              house will appear here for a quick tap.
-            </p>
-            <button class="dhh-btn" (click)="previewOn.set(true)">
-              <ng-icon name="heroEye" size="16" />
-              Preview how it will work
-            </button>
-          </div>
+          @if (liveItems().length === 0) {
+            <div class="dhh-card empty">
+              <ng-icon name="heroInbox" size="44" />
+              <h2>All caught up</h2>
+              <p>
+                Nothing needs a decision. When email capture can't confidently match something
+                to a house, it will appear here for a quick tap.
+              </p>
+              <button class="dhh-btn" (click)="previewOn.set(true)">
+                <ng-icon name="heroEye" size="16" />
+                Preview how it will work
+              </button>
+            </div>
+          } @else {
+            <div class="queue">
+              @for (item of liveItems(); track item.id) {
+                <div class="dhh-card">
+                  <p class="dhh-kicker">Needs a decision — {{ item.kind }}</p>
+                  <p class="item-title">{{ item.title }}</p>
+                  <p class="guess">{{ item.detail }}</p>
+                  @if (canManage()) {
+                    <div class="actions">
+                      <button class="dhh-btn" (click)="dismissLive(item.id)">Dismiss</button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
         } @else {
           <div class="preview-note">
             <ng-icon name="heroExclamationTriangle" size="20" />
@@ -171,6 +190,8 @@ interface PreviewItem {
 })
 export class InboxPage implements OnInit {
   private readonly roles = inject(RoleService);
+  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  readonly liveItems = signal<any[]>([]);
   private readonly title = inject(Title);
 
   readonly previewOn = signal(false);
@@ -183,6 +204,32 @@ export class InboxPage implements OnInit {
 
   ngOnInit(): void {
     this.title.setTitle('Inbox – DHH');
+    from(
+      this.supabase
+        .from('inbox_items')
+        .select('*')
+        .eq('status', 'open')
+        .order('created_at', { ascending: false })
+        .then(({ data, error }) => {
+          if (error) throw error;
+          return data ?? [];
+        }),
+    ).subscribe({ next: (rows) => this.liveItems.set(rows), error: () => {} });
+  }
+
+  dismissLive(id: string): void {
+    from(
+      this.supabase
+        .from('inbox_items')
+        .update({ status: 'dismissed', resolved_at: new Date().toISOString() })
+        .eq('id', id)
+        .then(({ error }) => {
+          if (error) throw error;
+          return null;
+        }),
+    ).subscribe({
+      next: () => this.liveItems.update((items) => items.filter((i) => i.id !== id)),
+    });
   }
 
   filePreview(id: number, where: string): void {
