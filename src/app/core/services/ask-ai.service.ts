@@ -34,7 +34,13 @@ export class AskAiService {
 
   ask(messages: AskMessage[]): Observable<AskResult> {
     return from(
-      this.supabase.functions.invoke('ask-ai', { body: { messages } }).then(({ data, error }) => {
+      this.supabase.functions.invoke('ask-ai', {
+        body: {
+          messages,
+          question: messages[messages.length - 1]?.text ?? '',
+          history: messages.slice(0, -1),
+        },
+      }).then(({ data, error }) => {
         if (error) throw error;
         if (data?.error) throw new Error(data.error);
         return {
