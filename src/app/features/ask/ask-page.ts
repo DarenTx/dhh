@@ -356,7 +356,9 @@ export class AskPage implements OnInit {
     this.thinking.set(true);
     this.scrollDown();
 
-    const history = this.entries().map((e) => ({ role: e.role, text: e.text }));
+    const history = this.entries()
+      .filter((e) => e.text.trim().length > 0)
+      .map((e) => ({ role: e.role, text: e.text }));
     this.askAi.ask(history).subscribe({
       next: (result) => {
         this.thinking.set(false);

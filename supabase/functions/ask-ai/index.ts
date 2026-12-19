@@ -201,7 +201,20 @@ Deno.serve(async (req: Request) => {
   let messages: ChatMessage[];
   try {
     const body = await req.json();
-    messages = (body.messages ?? []).slice(-12);
+    messages = ((body.messages ?? []) as ChatMessage[])
+      .filter((m) => m && typeof m.text === 'string' && m.text.trim().length > 0)
+      .slice(-12);
+    // Gemini rejects histories ending with a model turn or with
+    // consecutive same-role turns; merge and trim to end on the user.
+    const merged: ChatMessage[] = [];
+    for (const m of messages) {
+      const last = merged[merged.length - 1];
+      if (last && last.role === m.role) last.text += '\n' + m.text;
+      else merged.push({ ...m });
+    }
+    while (merged.length && merged[merged.length - 1].role !== 'user') merged.pop();
+    while (merged.length && merged[0].role !== 'user') merged.shift();
+    messages = merged;
     if (!messages.length || messages[messages.length - 1].role !== 'user') {
       return json({ error: 'Last message must be from the user' }, 400);
     }
@@ -386,7 +399,23 @@ Guidance:
         .map((p: { text?: string }) => p.text ?? '')
         .join('')
         .trim();
-      return json({ answer: answer || 'I could not come up with an answer to that.', charts, documents });
+      if (!answer && !charts.length && !documents.length && round < 7) {
+        contents.push({ role: 'model', parts: [{ text: '(no answer yet)' }] });
+        contents.push({
+          role: 'user',
+          parts: [{ text: 'Please give your final answer now, based on the tool results above.' }],
+        });
+        continue;
+      }
+      return json({
+        answer:
+          answer ||
+          (charts.length || documents.length
+            ? 'Here is what I found:'
+            : 'I looked, but could not come up with an answer to that. Try rephrasing.'),
+        charts,
+        documents,
+      });
     }
 
     contents.push({ role: 'model', parts });
