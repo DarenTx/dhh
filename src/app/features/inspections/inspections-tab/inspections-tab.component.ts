@@ -15,369 +15,173 @@ import { InspectionService } from '../../../core/services/inspection.service';
 import { InspectionStorageService } from '../../../core/services/inspection-storage.service';
 import { RoleService } from '../../../core/role/role.service';
 import { Lease } from '../../../core/services/lease.service';
-import { INSPECTION_TYPE_LABELS, InspectionType, InspectionWithRollup } from '../inspection.types';
+import {
+  INSPECTION_TYPE_HINTS,
+  INSPECTION_TYPE_LABELS,
+  InspectionType,
+  InspectionWithRollup,
+} from '../inspection.types';
 
 @Component({
   selector: 'app-inspections-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DatePipe, TitleCasePipe, FormsModule, NgIconComponent],
   styles: `
-    :host {
-      display: block;
-    }
-
-    .action-bar {
-      display: flex;
-      justify-content: flex-end;
-      padding: 1rem 1.5rem 0.5rem;
-    }
-
-    .btn-primary {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: #2b6cb0;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 600;
-      cursor: pointer;
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-    }
-
-    .inspection-list {
-      padding: 0 1.5rem 1.5rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-
-    .inspection-card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.75rem;
-      padding: 1rem 1.25rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-
-    .inspection-card-layout {
-      display: flex;
-      gap: 1rem;
-      align-items: flex-start;
-    }
-
-    .inspection-cover {
-      width: 5.5rem;
-      height: 5.5rem;
-      object-fit: cover;
-      border-radius: 0.625rem;
-      border: 1px solid #e2e8f0;
-      background: #edf2f7;
-      flex-shrink: 0;
-    }
-
-    .inspection-card-body {
-      min-width: 0;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-    }
-
-    .card-title {
-      font-size: 1rem;
-      font-weight: 600;
-      color: #2d3748;
-      margin: 0;
-    }
-
-    .btn-card-actions {
-      display: flex;
-      gap: 0.375rem;
-      margin-top: 0.25rem;
-    }
-
-    .btn-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.375rem;
-      min-width: 2rem;
-      height: 2rem;
-      padding: 0 0.625rem;
-      font-size: 0.8125rem;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      background: #fff;
-      cursor: pointer;
-      color: #4a5568;
-      &:hover {
-        background: #f7fafc;
-      }
-    }
-
-    .btn-icon-primary {
-      color: #2b6cb0;
-      border-color: #bee3f8;
-      &:hover {
-        background: #ebf8ff;
-      }
-    }
-
-    .btn-icon-danger {
-      color: #e53e3e;
-      border-color: #fed7d7;
-      &:hover {
-        background: #fff5f5;
-      }
-    }
-
-    .card-meta {
-      font-size: 0.875rem;
-      color: #718096;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.375rem 1rem;
-    }
-
-    .card-stats {
-      font-size: 0.8125rem;
-      color: #a0aec0;
-      display: flex;
-      gap: 1rem;
-    }
-
-    .empty-state {
-      padding: 3rem 1.5rem;
-      text-align: center;
-      color: #a0aec0;
-      font-size: 0.9375rem;
-    }
-
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.4);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 300;
-      padding: 1rem;
-    }
-
-    .modal {
-      background: #fff;
-      border-radius: 0.875rem;
-      padding: 1.75rem;
-      width: 100%;
-      max-width: 28rem;
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .modal h2 {
-      margin: 0;
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: #2d3748;
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
-    }
-
-    label {
-      font-size: 0.875rem;
-      font-weight: 600;
-      color: #4a5568;
-    }
-
-    select,
-    input[type='text'] {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid #cbd5e0;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      color: #2d3748;
-      background: #fff;
-      outline: none;
-      &:focus {
-        border-color: #4299e1;
-        box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2);
-      }
-    }
-
-    .type-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 0.625rem;
-    }
-
-    .type-option {
-      border: 1px solid #e2e8f0;
-      border-radius: 0.5rem;
-      padding: 0.75rem 0.5rem;
-      background: #fff;
-      cursor: pointer;
-      text-align: center;
-      transition:
-        border-color 0.15s,
-        box-shadow 0.15s,
-        background 0.15s;
-
-      &.active {
-        border-color: #2b6cb0;
-        background: #ebf8ff;
-        box-shadow: 0 0 0 1px rgba(43, 108, 176, 0.15);
-      }
-    }
-
-    .type-option-label {
-      display: block;
-      font-size: 0.875rem;
-      font-weight: 600;
-      color: #2d3748;
-    }
-
-    .modal-actions {
-      display: flex;
-      gap: 0.625rem;
-      justify-content: flex-end;
-    }
-
-    .btn-ghost {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: #edf2f7;
-      color: #4a5568;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-    }
-
-    .error-msg {
-      color: #c53030;
-      font-size: 0.875rem;
-    }
+    :host { display: block; }
+    .wrap { padding: 1rem 1.5rem 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+    @media (max-width: 767px) { .wrap { padding: 1rem; } }
+    .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .head h2 { font-family: inherit; font-size: 1.375rem; font-weight: 750; margin: 0 0 0.25rem; color: var(--ink); }
+    .head p { margin: 0; color: var(--muted); max-width: 36rem; }
+    .list { display: flex; flex-direction: column; gap: 0.875rem; }
+    .card { display: flex; gap: 1rem; align-items: flex-start; }
+    .cover { width: 6.5rem; height: 6.5rem; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--brand-soft); flex-shrink: 0; }
+    .cover-empty { width: 6.5rem; height: 6.5rem; border-radius: var(--radius-sm); border: 1px dashed var(--line); background: var(--brand-soft); color: var(--brand-700); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; font-size: 0.75rem; font-weight: 650; flex-shrink: 0; text-align: center; padding: 0.5rem; }
+    @media (max-width: 560px) { .cover, .cover-empty { width: 4.5rem; height: 4.5rem; } }
+    .body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 0.5rem; }
+    .title { font-size: 1.125rem; font-weight: 750; color: var(--ink); margin: 0; }
+    .meta { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; }
+    .stats { display: flex; flex-wrap: wrap; gap: 0.375rem 1rem; color: var(--muted); font-size: 0.9375rem; }
+    .stats span { display: inline-flex; align-items: center; gap: 0.375rem; }
+    .concerns { color: var(--red); font-weight: 700; }
+    .all-clear { color: var(--brand-700); font-weight: 650; }
+    .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.25rem; }
+    .actions .dhh-btn { min-height: 2.75rem; }
+    .empty { text-align: center; padding: 2.5rem 1.5rem; }
+    .empty ng-icon { color: var(--brand-700); }
+    .empty h3 { font-family: inherit; font-size: 1.25rem; margin: 0.625rem 0 0.375rem; color: var(--ink); }
+    .empty p { color: var(--muted); max-width: 32rem; margin: 0 auto 1rem; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(34, 57, 45, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 300; padding: 1rem; }
+    @media (min-width: 640px) { .modal-backdrop { align-items: center; } }
+    .modal { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.5rem; width: 100%; max-width: 30rem; display: flex; flex-direction: column; gap: 1rem; max-height: 90dvh; overflow-y: auto; }
+    .modal h2 { font-family: inherit; margin: 0; font-size: 1.375rem; font-weight: 750; color: var(--ink); }
+    .modal .sub { margin: -0.5rem 0 0; color: var(--muted); }
+    .form-group { display: flex; flex-direction: column; gap: 0.375rem; }
+    label { font-size: 0.9375rem; font-weight: 650; color: var(--ink); }
+    select, input[type='text'] { padding: 0.6875rem 0.875rem; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 1rem; color: var(--ink); background: #fff; outline: none; min-height: 2.875rem; }
+    select:focus, input[type='text']:focus { border-color: var(--brand-700); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.625rem; }
+    @media (max-width: 480px) { .type-grid { grid-template-columns: 1fr; } }
+    .type-option { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.875rem 0.625rem; background: #fff; cursor: pointer; text-align: center; min-height: 3.5rem; }
+    .type-option.active { border-color: var(--brand-700); background: var(--brand-soft); box-shadow: 0 0 0 1px var(--brand-700); }
+    .type-option-label { display: block; font-size: 0.9375rem; font-weight: 700; color: var(--ink); }
+    .type-option-hint { display: block; font-size: 0.8125rem; color: var(--muted); margin-top: 0.125rem; }
+    .modal-actions { display: flex; gap: 0.625rem; justify-content: flex-end; flex-wrap: wrap; }
+    .modal-actions .dhh-btn { min-height: 2.875rem; }
+    .error-msg { color: var(--red); background: var(--red-soft); border-radius: var(--radius-sm); padding: 0.625rem 0.875rem; margin: 0; }
   `,
   template: `
-    @if (canManage()) {
-      <div class="action-bar">
-        <button class="btn-primary" (click)="openStartModal()">
-          <ng-icon name="heroPlus" size="16" />
-          Start Inspection
-        </button>
+    <div class="wrap">
+      <div class="head">
+        <div>
+          <h2>Inspections</h2>
+          <p>Room-by-room photo records of this house — handy at move-in, move-out, and once a year.</p>
+        </div>
+        @if (canManage()) {
+          <button class="dhh-btn dhh-btn--primary" (click)="openStartModal()">
+            <ng-icon name="heroPlus" size="18" />
+            Start inspection
+          </button>
+        }
       </div>
-    }
 
-    @if (loading()) {
-      <p class="empty-state">Loading inspections…</p>
-    } @else if (inspections().length === 0) {
-      <p class="empty-state">No inspections recorded for this property.</p>
-    } @else {
-      <div class="inspection-list">
-        @for (insp of inspections(); track insp.id) {
-          <div class="inspection-card">
-            <div class="inspection-card-layout">
+      @if (loading()) {
+        <div class="dhh-card empty"><p>Loading inspections…</p></div>
+      } @else if (inspections().length === 0) {
+        <div class="dhh-card empty">
+          <ng-icon name="heroClipboardDocumentList" size="44" />
+          <h3>No inspections yet</h3>
+          <p>
+            An inspection is a walk through the house, room by room, taking photos and flagging
+            anything that needs attention. It takes a few minutes and settles questions later.
+          </p>
+          @if (canManage()) {
+            <button class="dhh-btn dhh-btn--primary" (click)="openStartModal()">
+              <ng-icon name="heroCamera" size="18" />
+              Start the first inspection
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="list">
+          @for (insp of inspections(); track insp.id) {
+            <div class="dhh-card card">
               @if (insp.coverPhotoUrl) {
-                <img
-                  class="inspection-cover"
-                  [src]="insp.coverPhotoUrl"
-                  [alt]="insp.title + ' cover photo'"
-                  loading="lazy"
-                />
+                <img class="cover" [src]="insp.coverPhotoUrl" [alt]="insp.title + ' cover photo'" loading="lazy" />
+              } @else {
+                <div class="cover-empty">
+                  <ng-icon name="heroPhoto" size="24" />
+                  No cover photo
+                </div>
               }
-              <div class="inspection-card-body">
-                <div class="card-header">
-                  <p class="card-title">{{ insp.title }}</p>
+              <div class="body">
+                <p class="title">{{ insp.title }}</p>
+                <div class="meta">
+                  <span class="dhh-pill dhh-pill--info">{{ typeLabel(insp.inspection_type) }}</span>
+                  <span class="dhh-pill dhh-pill--rented">
+                    <ng-icon name="heroCalendarDays" size="14" />
+                    {{ insp.created_at | date: 'mediumDate' }}
+                  </span>
+                  @if (insp.flaggedCount > 0) {
+                    <span class="dhh-pill dhh-pill--warn">
+                      <ng-icon name="heroFlag" size="14" />
+                      {{ insp.flaggedCount }} concern{{ insp.flaggedCount === 1 ? '' : 's' }} flagged
+                    </span>
+                  }
                 </div>
-                <div class="card-meta">
-                  <span>{{ typeLabel(insp.inspection_type) }}</span>
-                  <span>{{ insp.created_at | date: 'mediumDate' }}</span>
+                <div class="stats">
+                  <span>
+                    <ng-icon name="heroPhoto" size="16" />
+                    {{ insp.photoCount }} photo{{ insp.photoCount === 1 ? '' : 's' }}
+                  </span>
+                  @if (insp.flaggedCount === 0 && insp.photoCount > 0) {
+                    <span class="all-clear">
+                      <ng-icon name="heroCheckCircle" size="16" />
+                      No concerns flagged
+                    </span>
+                  }
                 </div>
-                <div class="card-stats">
-                  <span>{{ insp.photoCount }} photo{{ insp.photoCount === 1 ? '' : 's' }}</span>
-                </div>
-                <div class="btn-card-actions">
+                <div class="actions">
+                  <button class="dhh-btn dhh-btn--primary" (click)="viewInspection(insp)">
+                    <ng-icon name="heroEye" size="16" />
+                    View report
+                  </button>
                   @if (canManage()) {
-                    <button
-                      class="btn-icon btn-icon-primary"
-                      title="Edit"
-                      (click)="editInspection(insp)"
-                    >
-                      <ng-icon name="heroPencilSquare" size="15" />
+                    <button class="dhh-btn" (click)="editInspection(insp)">
+                      <ng-icon name="heroPencilSquare" size="16" />
                       Edit
                     </button>
-                    <button
-                      class="btn-icon btn-icon-danger"
-                      title="Delete"
-                      [disabled]="deleting() === insp.id"
-                      (click)="deleteInspection(insp)"
-                    >
-                      <ng-icon name="heroTrash" size="15" />
-                      Delete
+                    <button class="dhh-btn dhh-btn--danger" [disabled]="deleting() === insp.id" (click)="deleteInspection(insp)">
+                      <ng-icon name="heroTrash" size="16" />
+                      {{ deleting() === insp.id ? 'Deleting…' : 'Delete' }}
                     </button>
                   }
-                  <button class="btn-icon" title="View" (click)="viewInspection(insp)">
-                    <ng-icon name="heroEye" size="15" />
-                    View
-                  </button>
                 </div>
               </div>
             </div>
-          </div>
-        }
-      </div>
-    }
+          }
+        </div>
+      }
+    </div>
 
     @if (showStartModal()) {
       <div class="modal-backdrop" (click)="closeStartModal()">
         <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Start Inspection</h2>
+          <h2>Start an inspection</h2>
+          <p class="sub">You'll walk room by room taking photos. You can stop and come back within 48 hours.</p>
 
           <div class="form-group">
-            <label for="insp-title">Title</label>
-            <input
-              id="insp-title"
-              type="text"
-              [(ngModel)]="newTitle"
-              placeholder="Auto-generated if blank"
-            />
+            <label for="insp-title">Name</label>
+            <input id="insp-title" type="text" [(ngModel)]="newTitle" placeholder="We'll name it for you if blank" />
           </div>
 
           <div class="form-group">
-            <label>Type</label>
+            <label>What kind of inspection?</label>
             <div class="type-grid">
               @for (t of inspectionTypes; track t.value) {
-                <button
-                  type="button"
-                  class="type-option"
-                  [class.active]="newType === t.value"
-                  (click)="newType = t.value"
-                >
+                <button type="button" class="type-option" [class.active]="newType === t.value" (click)="newType = t.value">
                   <span class="type-option-label">{{ t.label }}</span>
+                  <span class="type-option-hint">{{ t.hint }}</span>
                 </button>
               }
             </div>
@@ -385,13 +189,12 @@ import { INSPECTION_TYPE_LABELS, InspectionType, InspectionWithRollup } from '..
 
           @if (activeLeases().length > 0) {
             <div class="form-group">
-              <label for="insp-lease">Link to Lease (optional)</label>
+              <label for="insp-lease">Link to lease (optional)</label>
               <select id="insp-lease" [(ngModel)]="newLeaseId">
-                <option value="">None</option>
+                <option value="">Not linked</option>
                 @for (lease of activeLeases(); track lease.id) {
                   <option [value]="lease.id">
-                    {{ lease.status | titlecase }} — started
-                    {{ lease.start_date | date: 'mediumDate' }}
+                    {{ lease.status | titlecase }} — started {{ lease.start_date | date: 'mediumDate' }}
                   </option>
                 }
               </select>
@@ -403,9 +206,10 @@ import { INSPECTION_TYPE_LABELS, InspectionType, InspectionWithRollup } from '..
           }
 
           <div class="modal-actions">
-            <button class="btn-ghost" (click)="closeStartModal()">Cancel</button>
-            <button class="btn-primary" [disabled]="starting()" (click)="startInspection()">
-              {{ starting() ? 'Starting…' : 'Start' }}
+            <button class="dhh-btn" (click)="closeStartModal()">Cancel</button>
+            <button class="dhh-btn dhh-btn--primary" [disabled]="starting()" (click)="startInspection()">
+              <ng-icon name="heroCamera" size="16" />
+              {{ starting() ? 'Starting…' : 'Start walkthrough' }}
             </button>
           </div>
         </div>
@@ -435,11 +239,13 @@ export class InspectionsTabComponent implements OnInit {
   newTitle = '';
   newLeaseId = '';
 
-  readonly inspectionTypes: { value: InspectionType; label: string }[] = [
-    { value: 'move_in', label: 'Move-In' },
-    { value: 'move_out', label: 'Move-Out' },
-    { value: 'other', label: 'Other' },
-  ];
+  readonly inspectionTypes: { value: InspectionType; label: string; hint: string }[] = (
+    ['move_in', 'move_out', 'other'] as InspectionType[]
+  ).map((value) => ({
+    value,
+    label: INSPECTION_TYPE_LABELS[value],
+    hint: INSPECTION_TYPE_HINTS[value],
+  }));
 
   readonly activeLeases = computed(() => this.leases().filter((l) => l.status === 'active'));
 

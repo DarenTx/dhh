@@ -24,208 +24,104 @@ import { InspectionPhoto } from '../../inspection.types';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, NgIconComponent],
   styles: `
-    :host {
-      display: block;
-      padding: 1rem;
-    }
-
-    .capture-btn {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      width: 100%;
-      padding: 0.875rem;
-      background: #2b6cb0;
-      color: #fff;
-      border: none;
-      border-radius: 0.75rem;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-      margin-bottom: 1.25rem;
-      &:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-    }
-
-    .uploading-bar {
-      text-align: center;
-      color: #718096;
-      font-size: 0.875rem;
-      margin-bottom: 1rem;
-    }
-
-    .photo-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-      gap: 1rem;
-    }
-
-    .photo-card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.75rem;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .photo-img {
-      width: 100%;
-      aspect-ratio: 4/3;
-      object-fit: cover;
-      background: #edf2f7;
-    }
-
-    .photo-img-placeholder {
-      width: 100%;
-      aspect-ratio: 4/3;
-      background: #edf2f7;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #a0aec0;
-      font-size: 0.875rem;
-    }
-
-    .photo-body {
-      padding: 0.75rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-
-    .photo-actions {
-      display: flex;
-      gap: 0.5rem;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-
-    .action-btn {
-      display: flex;
-      align-items: center;
-      gap: 0.25rem;
-      padding: 0.25rem 0.625rem;
-      border: 1px solid #cbd5e0;
-      border-radius: 0.375rem;
-      background: #fff;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      color: #4a5568;
-      cursor: pointer;
-
-      &.active {
-        background: #ebf8ff;
-        border-color: #63b3ed;
-        color: #2b6cb0;
-      }
-
-      &.danger {
-        color: #c53030;
-        border-color: #fed7d7;
-
-        &:hover {
-          background: #fff5f5;
-        }
-      }
-    }
-
-    textarea {
-      resize: none;
-      border: 1px solid #cbd5e0;
-      border-radius: 0.375rem;
-      padding: 0.5rem 0.625rem;
-      font-size: 0.875rem;
-      color: #2d3748;
-      width: 100%;
-      box-sizing: border-box;
-      outline: none;
-      rows: 2;
-      &:focus {
-        border-color: #4299e1;
-      }
-    }
-
-    .empty-state {
-      text-align: center;
-      color: #a0aec0;
-      font-size: 0.9375rem;
-      padding: 2rem 0;
-    }
+    :host { display: block; padding: 1rem; }
+    .capture-btn { display: flex; align-items: center; justify-content: center; gap: 0.625rem; width: 100%; min-height: 4rem; padding: 1rem; background: var(--brand-700); color: #fff; border: none; border-radius: var(--radius); font-size: 1.125rem; font-weight: 750; cursor: pointer; box-shadow: var(--shadow); }
+    .capture-btn:active { background: var(--brand-600); }
+    .capture-btn:disabled { opacity: 0.55; cursor: default; }
+    .capture-hint { text-align: center; color: var(--muted); margin: 0.625rem 0 1.25rem; font-size: 0.9375rem; }
+    .uploading-bar { display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: var(--amber-soft); color: var(--amber); font-weight: 650; border-radius: var(--radius-sm); padding: 0.75rem 1rem; margin: 0 0 1rem; }
+    .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 1rem; }
+    .photo-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow); }
+    .photo-card.flagged { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+    .photo-wrap { position: relative; }
+    .photo-img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; background: var(--brand-soft); }
+    .photo-img-placeholder { width: 100%; aspect-ratio: 4/3; background: var(--brand-soft); display: flex; align-items: center; justify-content: center; color: var(--muted); }
+    .flag-badge { position: absolute; top: 0.625rem; left: 0.625rem; display: inline-flex; align-items: center; gap: 0.25rem; background: var(--red); color: #fff; font-size: 0.875rem; font-weight: 700; padding: 0.3125rem 0.75rem; border-radius: 999px; }
+    .cover-badge { position: absolute; top: 0.625rem; right: 0.625rem; display: inline-flex; align-items: center; gap: 0.25rem; background: var(--brand-900); color: #fff; font-size: 0.875rem; font-weight: 700; padding: 0.3125rem 0.75rem; border-radius: 999px; }
+    .photo-body { padding: 0.875rem; display: flex; flex-direction: column; gap: 0.75rem; }
+    .photo-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .photo-actions .dhh-btn { min-height: 2.875rem; flex: 1 1 auto; justify-content: center; }
+    .photo-actions .is-on { background: var(--brand-soft); border-color: var(--brand-700); color: var(--brand-700); }
+    .photo-actions .flag-on { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+    label.note-label { font-size: 0.9375rem; font-weight: 650; color: var(--ink); }
+    textarea { resize: vertical; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.625rem 0.75rem; font-size: 1rem; font-family: inherit; color: var(--ink); width: 100%; box-sizing: border-box; outline: none; background: #fff; }
+    textarea:focus { border-color: var(--brand-700); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .empty { text-align: center; padding: 2rem 1.5rem; }
+    .empty ng-icon { color: var(--brand-700); }
+    .empty h3 { font-family: inherit; font-size: 1.1875rem; margin: 0.5rem 0 0.375rem; color: var(--ink); }
+    .empty p { color: var(--muted); margin: 0 auto; max-width: 30rem; }
   `,
   template: `
-    <input
-      #fileInput
-      type="file"
-      accept="image/*"
-      capture="environment"
-      style="display:none"
-      (change)="onFileSelected($event)"
-    />
+    <input #fileInput type="file" accept="image/*" capture="environment" style="display:none" (change)="onFileSelected($event)" />
 
     <button class="capture-btn" [disabled]="uploading()" (click)="fileInput.click()">
-      <ng-icon name="heroCamera" size="20" />
-      {{ uploading() ? 'Uploading…' : 'Take Photo' }}
+      <ng-icon name="heroCamera" size="24" />
+      {{ uploading() ? 'Uploading photo…' : 'Add a photo' }}
     </button>
+    <p class="capture-hint">Opens your camera. One wide shot, then close-ups of anything that concerns you.</p>
 
     @if (uploading()) {
-      <p class="uploading-bar">Processing and uploading photo…</p>
+      <p class="uploading-bar">
+        <ng-icon name="heroArrowPath" size="18" />
+        Processing and uploading — hang tight…
+      </p>
     }
 
     @if (loading()) {
-      <p class="empty-state">Loading photos…</p>
+      <div class="dhh-card empty"><p>Loading this room's photos…</p></div>
     } @else if (photos().length === 0) {
-      <p class="empty-state">No photos for this room yet. Tap above to add one.</p>
+      <div class="dhh-card empty">
+        <ng-icon name="heroPhoto" size="40" />
+        <h3>No photos in this room yet</h3>
+        <p>Tap "Add a photo" above. Flag any damage or wear so it stands out in the report.</p>
+      </div>
     } @else {
       <div class="photo-grid">
         @for (photo of photos(); track photo.id) {
-          <div class="photo-card">
-            @if (photo.signedUrl) {
-              <img
-                class="photo-img"
-                [src]="photo.signedUrl"
-                [alt]="photo.file_name"
-                loading="lazy"
-              />
-            } @else {
-              <div class="photo-img-placeholder">Loading…</div>
-            }
+          <div class="photo-card" [class.flagged]="photo.is_flagged">
+            <div class="photo-wrap">
+              @if (photo.signedUrl) {
+                <img class="photo-img" [src]="photo.signedUrl" [alt]="photo.description || photo.file_name" loading="lazy" />
+              } @else {
+                <div class="photo-img-placeholder">Loading photo…</div>
+              }
+              @if (photo.is_flagged) {
+                <span class="flag-badge">
+                  <ng-icon name="heroFlag" size="14" />
+                  Concern
+                </span>
+              }
+              @if (isCover(photo)) {
+                <span class="cover-badge">
+                  <ng-icon name="heroStar" size="14" />
+                  Cover photo
+                </span>
+              }
+            </div>
 
             <div class="photo-body">
               <div class="photo-actions">
-                <button
-                  class="action-btn"
-                  [class.active]="isCover(photo)"
-                  (click)="setCover(photo)"
-                  title="Set as cover photo"
-                >
-                  <ng-icon name="heroStar" size="13" />
-                  Cover
+                <button class="dhh-btn" [class.flag-on]="photo.is_flagged" (click)="toggleFlag(photo)">
+                  <ng-icon name="heroFlag" size="16" />
+                  {{ photo.is_flagged ? 'Concern flagged' : 'Flag concern' }}
                 </button>
-
-                <button
-                  class="action-btn"
-                  [class.active]="photo.is_flagged"
-                  (click)="toggleFlag(photo)"
-                >
-                  <ng-icon name="heroFlag" size="13" />
-                  Flag
+                <button class="dhh-btn" [class.is-on]="isCover(photo)" (click)="setCover(photo)">
+                  <ng-icon name="heroStar" size="16" />
+                  {{ isCover(photo) ? 'Cover photo' : 'Make cover' }}
                 </button>
-
                 @if (canDelete(photo)) {
-                  <button class="action-btn danger" (click)="deletePhoto(photo)">
-                    <ng-icon name="heroTrash" size="13" />
+                  <button class="dhh-btn dhh-btn--danger" (click)="deletePhoto(photo)">
+                    <ng-icon name="heroTrash" size="16" />
                     Delete
                   </button>
                 }
               </div>
 
+              <label class="note-label" [attr.for]="'note-' + photo.id">Note about this photo</label>
               <textarea
+                [id]="'note-' + photo.id"
                 rows="2"
-                placeholder="Description (optional)…"
+                placeholder="e.g. Water stain above the tub, about a foot wide…"
                 [value]="photo.description ?? ''"
                 (input)="onDescriptionInput(photo, $event)"
                 (blur)="flushDescription(photo)"

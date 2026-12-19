@@ -25,12 +25,12 @@ import { InspectionDetailComponent } from '../inspection-detail/inspection-detai
     .loading {
       padding: 4rem;
       text-align: center;
-      color: #a0aec0;
+      color: var(--muted);
       font-size: 0.9375rem;
     }
     .error {
       padding: 2rem;
-      color: #c53030;
+      color: var(--red);
       font-size: 0.9375rem;
     }
   `,
@@ -54,6 +54,7 @@ import { InspectionDetailComponent } from '../inspection-detail/inspection-detai
           [rooms]="rooms()"
           [propertyId]="propertyId"
           [canManage]="canManage()"
+          [propertyAddress]="propertyAddress()"
           (back)="goBack()"
           (reopened)="onReopened()"
         />
