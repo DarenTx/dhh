@@ -75,9 +75,15 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Audit',
     path: '/audit',
     icon: 'heroClipboardDocumentList',
-    minRole: 'all',
+    minRole: 'manager',
     section: 'more',
   },
-  { label: 'Settings', path: '/settings', icon: 'heroCog6Tooth', minRole: 'manager', section: 'more' },
+  {
+    label: 'Settings',
+    path: '/settings',
+    icon: 'heroCog6Tooth',
+    minRole: 'manager',
+    section: 'more',
+  },
   { label: 'Admin', path: '/admin', icon: 'heroUserGroup', minRole: 'admin', section: 'more' },
 ];

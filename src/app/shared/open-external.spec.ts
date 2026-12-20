@@ -31,7 +31,10 @@ describe('openAsyncUrl', () => {
     vi.spyOn(window, 'open').mockImplementation(() => tab as unknown as Window);
     const onError = vi.fn();
 
-    openAsyncUrl(throwError(() => new Error('nope')), onError);
+    openAsyncUrl(
+      throwError(() => new Error('nope')),
+      onError,
+    );
 
     expect(tab.close).toHaveBeenCalled();
     expect(onError).toHaveBeenCalled();

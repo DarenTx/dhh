@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { fetchAllRows } from './fetch-all';
 
 export interface GuaranteedPayment {
   id: string;
@@ -129,15 +130,14 @@ export class GuaranteedPaymentService {
 
   getAllPaymentsHistory(): Observable<GuaranteedPayment[]> {
     return from(
-      this.supabase
-        .from('guaranteed_payments')
-        .select('*')
-        .eq('is_active', true)
-        .order('work_date', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as GuaranteedPayment[];
-        }),
+      fetchAllRows<GuaranteedPayment>((fromRow, toRow) =>
+        this.supabase
+          .from('guaranteed_payments')
+          .select('*')
+          .eq('is_active', true)
+          .order('work_date', { ascending: false })
+          .range(fromRow, toRow),
+      ),
     );
   }
 
@@ -145,14 +145,15 @@ export class GuaranteedPaymentService {
     return from(
       this.supabase.auth.getUser().then(async ({ data: { user } }) => {
         if (!user) return [];
-        const { data, error } = await this.supabase
-          .from('guaranteed_payments')
-          .select('*')
-          .eq('is_active', true)
-          .eq('created_by', user.id)
-          .order('work_date', { ascending: false });
-        if (error) throw error;
-        return (data ?? []) as GuaranteedPayment[];
+        return fetchAllRows<GuaranteedPayment>((fromRow, toRow) =>
+          this.supabase
+            .from('guaranteed_payments')
+            .select('*')
+            .eq('is_active', true)
+            .eq('created_by', user.id)
+            .order('work_date', { ascending: false })
+            .range(fromRow, toRow),
+        );
       }),
     );
   }
@@ -178,16 +179,18 @@ export class GuaranteedPaymentService {
     return from(
       this.supabase.auth.getUser().then(async ({ data: { user } }) => {
         if (!user) return 0;
-        const { data, error } = await this.supabase
-          .from('guaranteed_payments')
-          .select('hours_billed')
-          .eq('is_active', true)
-          .eq('created_by', user.id)
-          .neq('status', 'rejected')
-          .gte('work_date', start)
-          .lte('work_date', end);
-        if (error) throw error;
-        return (data ?? []).reduce((sum, row) => sum + Number(row.hours_billed), 0);
+        const rows = await fetchAllRows<{ hours_billed: number }>((fromRow, toRow) =>
+          this.supabase
+            .from('guaranteed_payments')
+            .select('hours_billed')
+            .eq('is_active', true)
+            .eq('created_by', user.id)
+            .neq('status', 'rejected')
+            .gte('work_date', start)
+            .lte('work_date', end)
+            .range(fromRow, toRow),
+        );
+        return rows.reduce((sum, row) => sum + Number(row.hours_billed), 0);
       }),
     );
   }

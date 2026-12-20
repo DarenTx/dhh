@@ -9,15 +9,14 @@ import {
 import { Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
-import { from } from 'rxjs';
-import { SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_CLIENT } from '../../core/auth/supabase.provider';
 import {
   GuaranteedPaymentService,
   GuaranteedPayment,
 } from '../../core/services/guaranteed-payment.service';
 import { GuaranteedPaymentFormComponent } from './guaranteed-payment-form/guaranteed-payment-form.component';
 import { RoleService } from '../../core/role/role.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
+import { AdminService } from '../../core/services/admin.service';
 
 interface MonthGroup {
   year: number;
@@ -31,7 +30,7 @@ interface MonthGroup {
 @Component({
   selector: 'app-guaranteed-payments-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIconComponent, GuaranteedPaymentFormComponent],
+  imports: [LoadErrorComponent, NgIconComponent, GuaranteedPaymentFormComponent],
   styles: `
     .page-header {
       display: flex;
@@ -167,7 +166,7 @@ interface MonthGroup {
     .empty-state {
       padding: 3rem 1.5rem;
       text-align: center;
-      color: #a0aec0;
+      color: #5a6b7a;
     }
     .loading {
       padding: 2rem 1.5rem;
@@ -215,6 +214,9 @@ interface MonthGroup {
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="guaranteed payments" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <div class="page-header">
       <h1>Guaranteed Payments</h1>
       @if (canManage()) {
@@ -287,12 +289,13 @@ interface MonthGroup {
 })
 export class GuaranteedPaymentsPage implements OnInit {
   private readonly gpService = inject(GuaranteedPaymentService);
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly adminService = inject(AdminService);
   private readonly roles = inject(RoleService);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
 
   readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
   readonly showForm = signal(false);
   private readonly raw = signal<GuaranteedPayment[]>([]);
   private readonly openMonths = signal<Set<string>>(new Set<string>());
@@ -328,6 +331,12 @@ export class GuaranteedPaymentsPage implements OnInit {
     return this.roles.isManagerOrAbove();
   }
 
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.loadEntries();
+    this.loadUsers();
+  }
+
   ngOnInit(): void {
     this.title.setTitle('Guaranteed Payments – DHH');
     this.loadUsers();
@@ -346,24 +355,18 @@ export class GuaranteedPaymentsPage implements OnInit {
         }
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 
   private loadUsers(): void {
-    from(
-      this.supabase
-        .from('user_roles')
-        .select('user_id, first_name, last_name, email')
-        .then(({ data }) => {
-          const map = new Map<string, string>();
-          for (const u of data ?? []) {
-            const name = [u.first_name, u.last_name].filter(Boolean).join(' ');
-            map.set(u.user_id, name || u.email);
-          }
-          return map;
-        }),
-    ).subscribe((m) => this.users.set(m));
+    this.adminService.getUserNameMap().subscribe({
+      next: (m) => this.users.set(m),
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
+    });
   }
 
   toggleMonth(grp: MonthGroup): void {

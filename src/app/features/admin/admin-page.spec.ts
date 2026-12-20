@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { provideRouter } from '@angular/router';
 import { provideLocationMocks } from '@angular/common/testing';
 import { of } from 'rxjs';
@@ -78,7 +78,12 @@ describe('AdminPage', () => {
 
   it('marks form touched and skips submit when invite form is invalid', async () => {
     const { component, adminService } = await createFixture();
-    component.inviteForm.setValue({ firstName: '', lastName: '', email: '', role: 'view_only' as UserRole });
+    component.inviteForm.setValue({
+      firstName: '',
+      lastName: '',
+      email: '',
+      role: 'view_only' as UserRole,
+    });
     component.invite();
     expect(adminService.inviteUser).not.toHaveBeenCalled();
     expect(component.inviteForm.touched).toBe(true);
@@ -93,7 +98,12 @@ describe('AdminPage', () => {
       role: 'manager' as UserRole,
     });
     component.invite();
-    expect(adminService.inviteUser).toHaveBeenCalledWith('new@dahlheritagehomes.com', 'manager', 'New', 'Person');
+    expect(adminService.inviteUser).toHaveBeenCalledWith(
+      'new@dahlheritagehomes.com',
+      'manager',
+      'New',
+      'Person',
+    );
   });
 
   it('calls deactivateUser and reloads users', async () => {

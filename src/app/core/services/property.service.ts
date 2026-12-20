@@ -4,6 +4,7 @@ import { forkJoin, from, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { PropertyMarketValue } from './property-market-value.service';
+import { fetchAllRows } from './fetch-all';
 
 export interface Property {
   id: string;
@@ -77,24 +78,25 @@ export class PropertyService {
     );
 
     const latestValues$ = from(
-      this.supabase
-        .from('property_market_values')
-        .select('*')
-        .order('value_date', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          const map = new Map<string, PropertyMarketValue>();
-          // Headline value prefers market estimates (Zillow/appraisal) over
-          // county assessor tax values, which run low; assessor is fallback.
-          for (const row of (data ?? []) as PropertyMarketValue[]) {
-            if (row.source === 'county_assessor') continue;
-            if (!map.has(row.property_id)) map.set(row.property_id, row);
-          }
-          for (const row of (data ?? []) as PropertyMarketValue[]) {
-            if (!map.has(row.property_id)) map.set(row.property_id, row);
-          }
-          return map;
-        }),
+      fetchAllRows<PropertyMarketValue>((fromRow, toRow) =>
+        this.supabase
+          .from('property_market_values')
+          .select('*')
+          .order('value_date', { ascending: false })
+          .range(fromRow, toRow),
+      ).then((data) => {
+        const map = new Map<string, PropertyMarketValue>();
+        // Headline value prefers market estimates (Zillow/appraisal) over
+        // county assessor tax values, which run low; assessor is fallback.
+        for (const row of (data ?? []) as PropertyMarketValue[]) {
+          if (row.source === 'county_assessor') continue;
+          if (!map.has(row.property_id)) map.set(row.property_id, row);
+        }
+        for (const row of (data ?? []) as PropertyMarketValue[]) {
+          if (!map.has(row.property_id)) map.set(row.property_id, row);
+        }
+        return map;
+      }),
     );
 
     return forkJoin([properties$, occupiedIds$, latestValues$]).pipe(

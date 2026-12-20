@@ -106,6 +106,26 @@ export class TenantService {
     );
   }
 
+  /** One query for many leases (was one query per lease in property-detail). */
+  getTenantsForLeases(leaseIds: string[]): Observable<Record<string, Tenant[]>> {
+    if (leaseIds.length === 0) return from(Promise.resolve({}));
+    return from(
+      this.supabase
+        .from('lease_tenants')
+        .select('lease_id, tenant:tenant_id(*)')
+        .in('lease_id', leaseIds)
+        .then(({ data, error }) => {
+          if (error) throw error;
+          const byLease: Record<string, Tenant[]> = {};
+          for (const id of leaseIds) byLease[id] = [];
+          for (const row of (data ?? []) as unknown as { lease_id: string; tenant: Tenant }[]) {
+            (byLease[row.lease_id] ??= []).push(row.tenant);
+          }
+          return byLease;
+        }),
+    );
+  }
+
   linkTenantToLease(leaseId: string, tenantId: string): Observable<void> {
     return from(
       this.supabase

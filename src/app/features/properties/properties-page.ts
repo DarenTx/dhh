@@ -11,11 +11,12 @@ import {
 } from '../../core/services/property.service';
 import { RoleService } from '../../core/role/role.service';
 import { StorageService } from '../../core/services/storage.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'app-properties-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIconComponent, PropertyCardComponent, PropertyFormComponent],
+  imports: [LoadErrorComponent, NgIconComponent, PropertyCardComponent, PropertyFormComponent],
   styles: `
     .page-header {
       display: flex;
@@ -136,6 +137,9 @@ import { StorageService } from '../../core/services/storage.service';
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="your houses" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <div class="page-header">
       <div>
         <h1 class="dhh-page-title">Our houses</h1>
@@ -173,11 +177,7 @@ import { StorageService } from '../../core/services/storage.service';
         Vacant
       </button>
       @for (city of cities(); track city) {
-        <button
-          class="filter-btn"
-          [class.active]="filter() === city"
-          (click)="filter.set(city)"
-        >
+        <button class="filter-btn" [class.active]="filter() === city" (click)="filter.set(city)">
           {{ city }}
         </button>
       }
@@ -217,6 +217,7 @@ export class PropertiesPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
   readonly filter = signal<string>('all');
   readonly allProperties = signal<PropertyWithOccupancy[]>([]);
   readonly signedUrls = signal<Record<string, string>>({});
@@ -228,7 +229,13 @@ export class PropertiesPage implements OnInit {
   }
 
   cities(): string[] {
-    return [...new Set(this.allProperties().map((p) => p.city).filter((c): c is string => !!c))].sort();
+    return [
+      ...new Set(
+        this.allProperties()
+          .map((p) => p.city)
+          .filter((c): c is string => !!c),
+      ),
+    ].sort();
   }
 
   visible(): PropertyWithOccupancy[] {
@@ -238,6 +245,11 @@ export class PropertiesPage implements OnInit {
     if (f === 'vacant') return all.filter((p) => !p.isOccupied);
     if (f !== 'all') return all.filter((p) => p.city === f);
     return all;
+  }
+
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.load();
   }
 
   ngOnInit(): void {
@@ -255,17 +267,27 @@ export class PropertiesPage implements OnInit {
       next: (props) => {
         this.allProperties.set(props);
         this.loading.set(false);
-        props
-          .filter((p) => p.cover_photo_url)
-          .forEach((p) => {
-            this.storageService
-              .getSignedUrl('property-photos', p.cover_photo_url!)
-              .subscribe((url) => {
-                this.signedUrls.update((prev) => ({ ...prev, [p.id]: url }));
-              });
-          });
+        const withCovers = props.filter((p) => p.cover_photo_url);
+        if (withCovers.length > 0) {
+          this.storageService
+            .getSignedUrls(
+              'property-photos',
+              withCovers.map((p) => p.cover_photo_url!),
+            )
+            .subscribe({
+              next: (urls) => {
+                const map: Record<string, string> = {};
+                withCovers.forEach((p, i) => (map[p.id] = urls[i]));
+                this.signedUrls.set(map);
+              },
+              error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
+            });
+        }
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 

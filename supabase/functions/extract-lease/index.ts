@@ -1,4 +1,14 @@
-﻿import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+import {
+  CORS_HEADERS,
+  errorResponse,
+  extractResponseText,
+  normalizeConfidenceFields,
+  normalizeDate,
+  normalizeNumber,
+  normalizeString,
+  toBase64,
+} from '../_shared/extract-common.ts';
 
 interface ExtractLeaseRequest {
   extraction_draft_id?: string;
@@ -37,11 +47,6 @@ interface LeaseExtractionResponse {
   };
   extraction_status: 'completed' | 'partial';
 }
-
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
 
 const ALLOWED_BUCKET = 'lease-documents';
 
@@ -242,14 +247,18 @@ Deno.serve(async (req: Request) => {
       let waitMs = Math.min(5_000 * 2 ** attempt, 60_000);
       try {
         const rateLimitBody = await geminiResponse.clone().json();
-        const retryDelaySec: number | undefined = rateLimitBody?.error?.details?.find(
-          (d: { '@type': string; retryDelay?: string }) =>
-            d['@type'] === 'type.googleapis.com/google.rpc.RetryInfo',
-        )?.retryDelay?.replace('s', '');
+        const retryDelaySec: number | undefined = rateLimitBody?.error?.details
+          ?.find(
+            (d: { '@type': string; retryDelay?: string }) =>
+              d['@type'] === 'type.googleapis.com/google.rpc.RetryInfo',
+          )
+          ?.retryDelay?.replace('s', '');
         if (retryDelaySec) {
           waitMs = Math.min(parseFloat(retryDelaySec) * 1_000 + 500, 65_000);
         }
-      } catch { /* ignore parse errors */ }
+      } catch {
+        /* ignore parse errors */
+      }
 
       console.warn(`Gemini 429 on attempt ${attempt + 1}; retrying in ${waitMs}ms`);
       await new Promise((resolve) => setTimeout(resolve, waitMs));
@@ -483,27 +492,6 @@ function validatePayload(payload: Partial<ExtractLeaseRequest>): string | null {
   return null;
 }
 
-function normalizeNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return Math.round(value * 100) / 100;
-  }
-  if (typeof value === 'string') {
-    const parsed = Number(value.replace(/[^0-9.-]/g, ''));
-    if (Number.isFinite(parsed)) {
-      return Math.round(parsed * 100) / 100;
-    }
-  }
-  return null;
-}
-
-function normalizeDate(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const match = trimmed.match(/^\d{4}-\d{2}-\d{2}$/);
-  return match ? trimmed : null;
-}
-
 function normalizeStatus(value: unknown): 'active' | 'expired' | 'terminated' | null {
   if (value === 'active' || value === 'expired' || value === 'terminated') {
     return value;
@@ -512,30 +500,20 @@ function normalizeStatus(value: unknown): 'active' | 'expired' | 'terminated' | 
 }
 
 function normalizeConfidence(input: Record<string, number>): Record<string, number> {
-  const fields = [
-    'start_date',
-    'end_date',
-    'monthly_rent',
-    'security_deposit',
-    'status',
-    'property_address',
-    'tenant_name',
-    'tenant_phone',
-    'tenant_email',
-  ];
-  const output: Record<string, number> = {};
-  for (const field of fields) {
-    const raw = input[field];
-    output[field] =
-      typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
-  }
-  return output;
-}
-
-function normalizeString(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return trimmed.length ? trimmed : null;
+  return normalizeConfidenceFields(
+    [
+      'start_date',
+      'end_date',
+      'monthly_rent',
+      'security_deposit',
+      'status',
+      'property_address',
+      'tenant_name',
+      'tenant_phone',
+      'tenant_email',
+    ],
+    input,
+  );
 }
 
 function normalizeTenants(value: unknown): Array<{
@@ -562,28 +540,4 @@ function normalizeTenants(value: unknown): Array<{
       };
     })
     .filter((tenant) => tenant.first_name || tenant.last_name || tenant.phone || tenant.email);
-}
-
-function extractResponseText(geminiResponse: unknown): string | null {
-  const candidate = geminiResponse as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  return candidate.candidates?.[0]?.content?.parts?.[0]?.text ?? null;
-}
-
-function toBase64(bytes: Uint8Array): string {
-  // Process in chunks to avoid slow per-byte string concatenation
-  const chunkSize = 8192;
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...(bytes.subarray(i, i + chunkSize) as unknown as number[]));
-  }
-  return btoa(binary);
-}
-
-function errorResponse(status: number, message: string): Response {
-  return new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
-  });
 }

@@ -111,6 +111,18 @@ export class ExpenseEvidenceService {
         }),
     );
   }
+  getSignedUrls(storagePaths: string[], expirySeconds = 3600): Observable<string[]> {
+    if (storagePaths.length === 0) return from(Promise.resolve([]));
+    return from(
+      this.supabase.storage
+        .from(this.bucket)
+        .createSignedUrls(storagePaths, expirySeconds)
+        .then(({ data, error }) => {
+          if (error) throw error;
+          return (data ?? []).map((item: any) => item.signedUrl as string);
+        }),
+    );
+  }
 }
 
 function mimeFromExt(ext: string): string {
