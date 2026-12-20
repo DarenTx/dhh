@@ -20,22 +20,21 @@ the `telegram-bot` Supabase Edge Function, same pattern as email capture.
   chat it only answers `/chatid` (which reveals that chat's own id), so
   someone else adding the bot cannot query the database.
 
-## Setup (remaining steps)
+## Setup status (2026-12-19)
 
-1. Daren creates the bot with @BotFather (`/newbot`), disables privacy
-   mode (`/setprivacy` → Disable, so it can read along silently), and
-   provides the token through secure entry — never in chat.
-2. Set Edge Function secrets: `TELEGRAM_BOT_TOKEN`,
-   `TELEGRAM_WEBHOOK_SECRET` (any long random string we choose),
-   optionally `TELEGRAM_BOT_USERNAME`.
-3. Point Telegram at the function:
-   `setWebhook` with url
-   `https://vmzmwdqnnnojzrjpdlnj.supabase.co/functions/v1/telegram-bot`,
-   `secret_token` = the webhook secret, `allowed_updates: ["message"]`.
-4. Create the Telegram group with both sisters, add the bot, send
-   `/chatid`, add the returned id to `TELEGRAM_ALLOWED_CHAT_IDS`.
-5. Test: ordinary chat (silence), `@BotName which houses are vacant?`
-   (answer), `/catchup` (summary), a house note (filed, no reply).
+Done: bot created as @Dahl_Heritage_Homes_Bot (Daren decided the name is
+too long to type and will use `/ask` instead of renaming), token saved as
+the `TELEGRAM_BOT_TOKEN` Edge Function secret, function deployed, webhook
+registered with Telegram, and the siblings' group chat id (-5326052912)
+allowlisted in `TELEGRAM_ALLOWED_CHAT_IDS`.
+
+Still to confirm: BotFather privacy mode disabled (`/setprivacy` →
+Disable) — without it the bot only sees mentions/commands and silent
+note-filing from ordinary discussion will not happen. Quick test: send an
+ordinary (non-command, non-mention) message in the group, then `/catchup`;
+if the ordinary message is reflected, privacy mode is off. If he disables it only after the bot already joined, the bot must be removed from the group and re-added for the change to take effect. Also test
+`/ask which houses are vacant?` (expect 512 S 3rd) and a house note
+(filed silently, no reply).
 
 Everyone in the group should know the bot reads along — that is the
 deliberate trade for silent filing and catch-ups.

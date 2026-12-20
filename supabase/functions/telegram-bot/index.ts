@@ -228,6 +228,21 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
       return json({ ok: true, filed: 'note' });
     }
     if ((classified.confidence ?? 0) >= 0.85 && propertyId && classified.kind === 'expense' && classified.amount > 0) {
+      // Known person (mapped Telegram id) -> log straight to Owed to family.
+      const { data: person } = msg.from?.id
+        ? await supabase.from('telegram_people').select('user_id, display_name').eq('sender_id', msg.from.id).maybeSingle()
+        : { data: null };
+      if (person?.user_id) {
+        await supabase.from('expenses').insert({
+          date: new Date().toISOString().slice(0, 10),
+          amount: classified.amount,
+          description: `${classified.title ?? text} (via Telegram)`,
+          property_id: propertyId,
+          status: 'approved',
+          created_by: person.user_id,
+        });
+        return json({ ok: true, filed: 'expense-direct', person: person.display_name });
+      }
       await supabase.from('inbox_items').insert({
         kind: 'telegram_expense',
         title: classified.title ?? `Possible expense — ${classified.property_address}`,
