@@ -406,6 +406,10 @@ interface MonthGroup {
     @if (bankAccounts().length > 0) {
       <div class="section">
         <h2>Relay bank</h2>
+        <div class="dhh-card" style="margin-bottom:1rem">
+          <p class="dhh-kicker">Total across all Relay accounts</p>
+          <p class="big">\${{ bankTotal().toLocaleString('en-US', {minimumFractionDigits: 2}) }}</p>
+        </div>
         <div class="bank-grid">
           @for (acct of bankAccounts(); track acct.account_id) {
             <div class="dhh-card">
@@ -530,6 +534,9 @@ export class ExpensesPage implements OnInit {
   readonly expandedOwed = signal<string | null>(null);
   readonly bankAccounts = signal<BankAccount[]>([]);
   readonly bankTxns = signal<BankTransaction[]>([]);
+  readonly bankTotal = computed(() =>
+    this.bankAccounts().reduce((sum, a) => sum + Number(a.current ?? 0), 0),
+  );
   readonly Number = Number;
 
   shortAccount(name: string): string {
