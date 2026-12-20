@@ -1,9 +1,16 @@
 export type InspectionType = 'move_in' | 'move_out' | 'other';
 
 export const INSPECTION_TYPE_LABELS: Record<InspectionType, string> = {
-  move_in: 'Move-In',
-  move_out: 'Move-Out',
-  other: 'Other',
+  move_in: 'Move-in check',
+  move_out: 'Move-out check',
+  other: 'Walkthrough',
+};
+
+/** Plain-language summary of what each inspection type is for. */
+export const INSPECTION_TYPE_HINTS: Record<InspectionType, string> = {
+  move_in: 'Before renters move in',
+  move_out: 'After renters move out',
+  other: 'Annual or anytime check',
 };
 
 export interface Inspection {
@@ -48,6 +55,7 @@ export interface InspectionPhoto {
 
 export interface InspectionWithRollup extends Inspection {
   photoCount: number;
+  flaggedCount: number;
   coverPhotoUrl: string | null;
   rooms?: InspectionRoom[];
 }

@@ -18,6 +18,7 @@ import {
 const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint: string }[] = [
   { value: 'zillow', label: 'Zillow estimate', hint: 'Default for quick estimate entry' },
   { value: 'appraisal', label: 'Appraisal', hint: 'Formal valuation from an appraisal' },
+  { value: 'county_assessor', label: 'County assessor', hint: 'Tax assessor market value' },
   { value: 'other', label: 'Other source', hint: 'Any other estimate source' },
 ];
 

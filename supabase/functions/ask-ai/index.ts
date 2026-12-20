@@ -113,20 +113,6 @@ const TOOLS = [
     },
   },
   {
-    name: 'query_bank_transactions',
-    description:
-      'Actual bank transactions from Relay (synced nightly). Amount sign: positive = money out, negative = money in (deposits). Use for cash position questions, whether a payment/deposit actually happened, distributions, and reconciling Momentum disbursements against deposits. Managers/admins only.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        search: { type: 'STRING', description: 'Search in transaction/merchant name' },
-        year: { type: 'INTEGER' },
-        month: { type: 'INTEGER', description: '1-12' },
-        direction: { type: 'STRING', enum: ['in', 'out', 'all'] },
-      },
-    },
-  },
-  {
     name: 'present_chart',
     description:
       'Show the user a chart built from data you already queried. Use whenever a comparison or trend over time would help. Values must come from tool results, never invented.',
@@ -382,42 +368,6 @@ Deno.serve(async (req: Request) => {
         if (args.search) q = q.ilike('content', `%${args.search}%`);
         const { data, error } = await q;
         return error ? { error: error.message } : { notes: data };
-      }
-      case 'query_bank_transactions': {
-        let q = db
-          .from('bank_transactions')
-          .select('date, name, merchant_name, amount, pending, category, account_name')
-          .eq('is_active', true)
-          .order('date', { ascending: false })
-          .limit(300);
-        if (args.search) q = q.or(`name.ilike.%${args.search}%,merchant_name.ilike.%${args.search}%`);
-        if (args.year) {
-          const y = Number(args.year);
-          q = q.gte('date', `${y}-01-01`).lte('date', `${y}-12-31`);
-        }
-        if (args.month) {
-          const m = String(Number(args.month)).padStart(2, '0');
-          const y = Number(args.year ?? new Date().getFullYear());
-          q = q.gte('date', `${y}-${m}-01`).lte('date', `${y}-${m}-28`);
-        }
-        if (args.direction === 'in') q = q.lt('amount', 0);
-        if (args.direction === 'out') q = q.gt('amount', 0);
-        const { data, error } = await q;
-        if (error) return { error: error.message, hint: 'Bank data may require manager/admin role.' };
-        let moneyIn = 0, moneyOut = 0;
-        for (const t of data ?? []) {
-          const v = Number(t.amount);
-          if (v < 0) moneyIn += -v; else moneyOut += v;
-        }
-        return {
-          transactions: data,
-          totals: {
-            money_in: Math.round(moneyIn * 100) / 100,
-            money_out: Math.round(moneyOut * 100) / 100,
-            count: (data ?? []).length,
-          },
-          note: 'Use totals for sums. Amounts: negative in rows = deposit, positive = payment out. Present deposits as positive dollars to the user.',
-        };
       }
       case 'present_chart': {
         charts.push(args as unknown as Chart);

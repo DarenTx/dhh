@@ -242,6 +242,37 @@ Deno.serve(async (req: Request) => {
             }, { onConflict: 'property_id,period_start' });
           }
           results.push({ file: att.filename, filed: 'statement', period: stmt.period_start, houses: rows.length });
+          // Proactive Telegram heads-up to the siblings group.
+          try {
+            const tgToken = Deno.env.get('TELEGRAM_BOT_TOKEN');
+            const tgChats = (Deno.env.get('TELEGRAM_ALLOWED_CHAT_IDS') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+            if (tgToken && tgChats.length) {
+              const total = (k: string) => rows.reduce((a: number, r: any) => a + Number(r[k] ?? 0), 0);
+              const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+              const monthName = new Date(stmt.period_start + 'T12:00:00').toLocaleString('en-US', { month: 'long', year: 'numeric' });
+              const zeroIncome = rows.filter((r: any) => Number(r.total_income) === 0).map((r: any) => r.property_address);
+              const negative = rows.filter((r: any) => Number(r.disbursement) < 0)
+                .map((r: any) => `${r.property_address} (${money(Number(r.disbursement))})`);
+              const bigExpenses = rows.filter((r: any) => Number(r.total_expenses) > 500)
+                .map((r: any) => `${r.property_address} (${money(Number(r.total_expenses))} expenses)`);
+              const lines = [
+                `📊 ${monthName} statement from Momentum is in and filed.`,
+                `Revenue ${money(total('total_income'))} · Expenses ${money(total('total_expenses'))} · Disbursement ${money(total('disbursement'))} across ${rows.length} houses.`,
+              ];
+              if (zeroIncome.length) lines.push(`No income: ${zeroIncome.join(', ')}.`);
+              if (negative.length) lines.push(`Negative disbursement: ${negative.join(', ')}.`);
+              if (bigExpenses.length) lines.push(`Larger expenses: ${bigExpenses.join(', ')}.`);
+              lines.push('Ask me anything about it with /ask.');
+              for (const chatId of tgChats) {
+                await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ chat_id: chatId, text: lines.join('\n') }),
+                });
+              }
+            }
+          } catch (err) {
+            console.error('telegram notify failed', String(err).slice(0, 200));
+          }
         } else {
           await supabase.from('inbox_items').insert({
             kind: 'statement',

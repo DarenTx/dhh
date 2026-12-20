@@ -1,0 +1,684 @@
+// Telegram group assistant for Dahl Heritage Homes.
+//
+// Behaviour (agreed 2026-12-19): the bot sits in the siblings' Telegram
+// group, reads along silently, and only speaks when called on — an
+// @mention, a reply to one of its messages, or /ask, /catchup, /help.
+// Everything it can see is stored in telegram_messages first, so nothing
+// is lost even if classification/answering fails. Clear house notes are
+// filed to the house; possible expenses go to the app Inbox for one-tap
+// review (the owed-to-family list needs a known person, which a Telegram
+// display name is not).
+//
+// Secrets (Supabase Edge Function secrets):
+//   TELEGRAM_BOT_TOKEN        from @BotFather
+//   TELEGRAM_WEBHOOK_SECRET   chosen by us; passed to setWebhook as
+//                             secret_token and checked on every update
+//   TELEGRAM_ALLOWED_CHAT_IDS comma-separated group chat ids allowed to
+//                             get answers/filing. Until a chat is listed,
+//                             the bot only answers /chatid there, so a
+//                             stranger adding the bot elsewhere cannot
+//                             query the database.
+//   TELEGRAM_BOT_USERNAME     optional; otherwise resolved via getMe
+//   GEMINI_API_KEY / GEMINI_MODEL  same as the other functions
+//
+// Deploy with JWT verification OFF (Telegram cannot send a Supabase JWT);
+// the webhook secret is the authentication. See docs/telegram-bot.md.
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+async function telegram(token: string, method: string, payload: unknown) {
+  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`Telegram ${method} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  return res.json();
+}
+
+async function geminiText(apiKey: string, model: string, prompt: string, jsonMode = false) {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: jsonMode ? 0.1 : 0.3,
+          ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
+        },
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = await res.json();
+  return data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? '').join('') ?? '';
+}
+
+// --- Answering via Gemini tool calling (ported from ask-ai) ---
+// The model never touches the database directly; it calls these read-only
+// tools, which query with the service-role client. The chat is allowlisted
+// siblings only (checked before this runs), so no per-caller RLS scoping.
+// Totals are precomputed server-side: models sum long row lists unreliably.
+const ANSWER_TOOLS = [
+  {
+    name: 'query_properties',
+    description: 'List rental properties (address, beds/baths, sqft, year built). Combine with query_leases for rented/vacant.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING', description: 'Part of address, e.g. "3rd" or "Greenwood"' },
+    } },
+  },
+  {
+    name: 'query_leases',
+    description: 'Leases with property, rent, deposit, start/end dates, status, tenant names. Use for rent, expirations, who rents a house, occupancy (active lease = rented).',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+      status: { type: 'STRING', description: 'active or inactive' },
+    } },
+  },
+  {
+    name: 'query_monthly_statements',
+    description: 'Management-company monthly statements per house: rent collected, other income, total income (revenue), management fee, expenses, disbursement. Use for revenue/income totals, who paid or did not pay, trends. Returns precomputed totals_by_property and grand_totals — use those for sums.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+      year: { type: 'INTEGER', description: 'e.g. 2026' },
+      month: { type: 'INTEGER', description: '1-12' },
+    } },
+  },
+  {
+    name: 'query_expenses',
+    description: 'Recorded family expenses: date, amount, description, IRS category, property, who paid, reimbursed or still owed. Returns precomputed totals including unreimbursed (owed to family) total.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+      year: { type: 'INTEGER' },
+      search: { type: 'STRING', description: 'Search in description' },
+      unreimbursed_only: { type: 'BOOLEAN', description: 'Only expenses still owed to family' },
+    } },
+  },
+  {
+    name: 'query_bank_transactions',
+    description: 'Relay bank transactions (Profit First accounts). Amount sign: positive = money out, negative = money in. Returns precomputed money_in / money_out totals. Use for deposits, balances activity, whether a payment landed.',
+    parameters: { type: 'OBJECT', properties: {
+      search: { type: 'STRING', description: 'Search name/merchant' },
+      year: { type: 'INTEGER' },
+      month: { type: 'INTEGER', description: '1-12' },
+    } },
+  },
+  {
+    name: 'query_market_values',
+    description: 'Zillow market value history per house with latest value per house and portfolio total precomputed.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+    } },
+  },
+  {
+    name: 'query_documents',
+    description: 'Filed documents (leases, invoices, inspections, insurance...): title, property, date. Mention titles in the answer; Telegram cannot show the files.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+      search: { type: 'STRING' },
+    } },
+  },
+  {
+    name: 'query_notes',
+    description: 'Family notes attached to properties, newest first.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+      search: { type: 'STRING' },
+    } },
+  },
+  {
+    name: 'query_inspections',
+    description: 'Property inspections: house, type, date, rooms, flagged concerns with descriptions.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+    } },
+  },
+];
+
+// deno-lint-ignore no-explicit-any
+async function runAnswerTool(supabase: any, name: string, args: Record<string, unknown>): Promise<unknown> {
+  const addr = args.address_contains as string | undefined;
+  const propertyIds = async (): Promise<string[] | null> => {
+    if (!addr) return null;
+    const { data } = await supabase.from('properties').select('id').ilike('address_line1', `%${addr}%`);
+    return (data ?? []).map((p: { id: string }) => p.id);
+  };
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  switch (name) {
+    case 'query_properties': {
+      let q = supabase.from('properties')
+        .select('address_line1, city, state, zip, bedrooms, bathrooms, square_footage, year_built')
+        .eq('is_active', true).order('address_line1');
+      if (addr) q = q.ilike('address_line1', `%${addr}%`);
+      const { data, error } = await q;
+      return error ? { error: error.message } : { properties: data, count: data?.length ?? 0 };
+    }
+    case 'query_leases': {
+      const ids = await propertyIds();
+      let q = supabase.from('leases')
+        .select('start_date, end_date, monthly_rent, security_deposit, status, property:properties(address_line1), lease_tenants(tenant:tenants(first_name, last_name))')
+        .eq('is_active', true).order('start_date', { ascending: false }).limit(60);
+      if (ids) q = q.in('property_id', ids);
+      if (args.status) q = q.eq('status', args.status as string);
+      const { data, error } = await q;
+      return error ? { error: error.message } : { leases: data };
+    }
+    case 'query_monthly_statements': {
+      const ids = await propertyIds();
+      let q = supabase.from('monthly_statements')
+        .select('period_start, rent_collected, other_income, total_income, management_fee, other_expenses, total_expenses, disbursement, property:properties(address_line1)')
+        .eq('is_active', true).order('period_start').limit(300);
+      if (ids) q = q.in('property_id', ids);
+      if (args.year) {
+        const y = Number(args.year);
+        q = q.gte('period_start', `${y}-01-01`).lte('period_start', `${y}-12-31`);
+      }
+      if (args.month) {
+        const m = String(Number(args.month)).padStart(2, '0');
+        const y = Number(args.year ?? new Date().getFullYear());
+        q = q.gte('period_start', `${y}-${m}-01`).lte('period_start', `${y}-${m}-28`);
+      }
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+      const byProperty = new Map<string, Record<string, number>>();
+      const grand: Record<string, number> = { rent_collected: 0, other_income: 0, total_income: 0, total_expenses: 0, disbursement: 0, statement_rows: 0 };
+      for (const row of data ?? []) {
+        const pname = (row as any).property?.address_line1 ?? 'Unknown';
+        const t = byProperty.get(pname) ?? { rent_collected: 0, other_income: 0, total_income: 0, total_expenses: 0, disbursement: 0, months: 0 };
+        for (const k of ['rent_collected', 'other_income', 'total_income', 'total_expenses', 'disbursement']) {
+          const v = Number((row as any)[k] ?? 0);
+          t[k] = round2(t[k] + v); grand[k] = round2(grand[k] + v);
+        }
+        t.months += 1; grand.statement_rows += 1;
+        byProperty.set(pname, t);
+      }
+      return { statements: data, totals_by_property: Object.fromEntries(byProperty), grand_totals: grand,
+        note: 'Use totals_by_property and grand_totals for any sums. Do not add up statement rows yourself.' };
+    }
+    case 'query_expenses': {
+      const ids = await propertyIds();
+      let q = supabase.from('expenses')
+        .select('date, amount, description, status, reimbursed_at, created_by, property:properties(address_line1), category:irs_expense_categories(name)')
+        .eq('is_active', true).order('date', { ascending: false }).limit(200);
+      if (ids) q = q.in('property_id', ids);
+      if (args.year) {
+        const y = Number(args.year);
+        q = q.gte('date', `${y}-01-01`).lte('date', `${y}-12-31`);
+      }
+      if (args.search) q = q.ilike('description', `%${args.search}%`);
+      if (args.unreimbursed_only) q = q.is('reimbursed_at', null);
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+      const { data: roles } = await supabase.from('user_roles').select('user_id, email');
+      const emailById = new Map((roles ?? []).map((r: any) => [r.user_id, r.email]));
+      let total = 0, owedTotal = 0, owedCount = 0;
+      const owedByPerson = new Map<string, number>();
+      const expenses = (data ?? []).map((e: any) => {
+        const amt = Number(e.amount ?? 0);
+        total = round2(total + amt);
+        if (!e.reimbursed_at) {
+          owedTotal = round2(owedTotal + amt); owedCount += 1;
+          const who = emailById.get(e.created_by) ?? 'unknown';
+          owedByPerson.set(who, round2((owedByPerson.get(who) ?? 0) + amt));
+        }
+        return { ...e, paid_by: emailById.get(e.created_by) ?? null, created_by: undefined };
+      });
+      return { expenses, totals: { total, count: expenses.length, unreimbursed_total: owedTotal, unreimbursed_count: owedCount, owed_by_person_email: Object.fromEntries(owedByPerson) },
+        note: 'Use totals for sums; do not add up expense rows yourself.' };
+    }
+    case 'query_bank_transactions': {
+      let q = supabase.from('bank_transactions')
+        .select('date, name, merchant_name, amount, pending, account_name, account_mask, category')
+        .eq('is_active', true).order('date', { ascending: false }).limit(300);
+      if (args.search) q = q.or(`name.ilike.%${args.search}%,merchant_name.ilike.%${args.search}%`);
+      if (args.year) {
+        const y = Number(args.year);
+        q = q.gte('date', `${y}-01-01`).lte('date', `${y}-12-31`);
+      }
+      if (args.month) {
+        const m = String(Number(args.month)).padStart(2, '0');
+        const y = Number(args.year ?? new Date().getFullYear());
+        q = q.gte('date', `${y}-${m}-01`).lte('date', `${y}-${m}-28`);
+      }
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+      let moneyIn = 0, moneyOut = 0;
+      for (const t of data ?? []) {
+        const amt = Number((t as any).amount ?? 0);
+        if (amt < 0) moneyIn = round2(moneyIn - amt); else moneyOut = round2(moneyOut + amt);
+      }
+      return { transactions: data, totals: { money_in: moneyIn, money_out: moneyOut, count: data?.length ?? 0 },
+        note: 'Amount sign: positive = money out, negative = money in. Use totals for sums.' };
+    }
+    case 'query_market_values': {
+      const ids = await propertyIds();
+      let q = supabase.from('property_market_values')
+        .select('value_date, market_value, source, property:properties(address_line1, is_active)')
+        .order('value_date', { ascending: false }).limit(200);
+      if (ids) q = q.in('property_id', ids);
+      const { data: allRows, error } = await q;
+      if (error) return { error: error.message };
+      // Deactivated houses (e.g. 1002 Elm, no longer owned) stay out of
+      // portfolio totals unless the question named that house.
+      const data = (allRows ?? []).filter((row: any) => ids || row.property?.is_active);
+      const latest = new Map<string, any>();
+      for (const row of data ?? []) {
+        const pname = (row as any).property?.address_line1 ?? 'Unknown';
+        if (!latest.has(pname)) latest.set(pname, row);
+      }
+      let portfolio = 0;
+      for (const row of latest.values()) portfolio = round2(portfolio + Number(row.market_value ?? 0));
+      return { history: data, latest_by_property: Object.fromEntries(latest), latest_portfolio_total: portfolio,
+        note: 'Use latest_portfolio_total for the portfolio sum.' };
+    }
+    case 'query_documents': {
+      const ids = await propertyIds();
+      let q = supabase.from('documents')
+        .select('title, description, created_at, property:properties(address_line1)')
+        .eq('is_active', true).order('created_at', { ascending: false }).limit(40);
+      if (ids) q = q.in('property_id', ids);
+      if (args.search) q = q.or(`title.ilike.%${args.search}%,description.ilike.%${args.search}%`);
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+      return { documents: (data ?? []).map((d: any) => ({
+        title: d.title, description: d.description, created_at: d.created_at,
+        property: d.property?.address_line1 ?? null,
+      })) };
+    }
+    case 'query_notes': {
+      const ids = await propertyIds();
+      let q = supabase.from('notes')
+        .select('content, created_at, property:properties(address_line1)')
+        .eq('is_active', true).order('created_at', { ascending: false }).limit(40);
+      if (ids) q = q.in('property_id', ids);
+      if (args.search) q = q.ilike('content', `%${args.search}%`);
+      const { data, error } = await q;
+      return error ? { error: error.message } : { notes: data };
+    }
+    case 'query_inspections': {
+      const ids = await propertyIds();
+      let q = supabase.from('inspections')
+        .select('title, inspection_type, created_at, property:properties(address_line1), inspection_rooms(display_name), inspection_photos!inspection_photos_inspection_id_fkey(description, is_flagged)')
+        .eq('is_active', true).order('created_at', { ascending: false }).limit(20);
+      if (ids) q = q.in('property_id', ids);
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+      return { inspections: (data ?? []).map((i: any) => ({
+        title: i.title, type: i.inspection_type, date: i.created_at,
+        property: i.property?.address_line1 ?? null,
+        rooms: (i.inspection_rooms ?? []).map((r: any) => r.display_name),
+        photo_count: (i.inspection_photos ?? []).length,
+        flagged_concerns: (i.inspection_photos ?? []).filter((p: any) => p.is_flagged).map((p: any) => p.description),
+      })) };
+    }
+    default:
+      return { error: `Unknown tool ${name}` };
+  }
+}
+
+async function answerWithTools(
+  // deno-lint-ignore no-explicit-any
+  supabase: any, apiKey: string, model: string,
+  question: string, history: string, senderName: string,
+): Promise<string> {
+  const today = new Date().toISOString().slice(0, 10);
+  const system = `You are the Dahl Heritage Homes assistant in a Telegram group of the three siblings who own about 12 rental houses in Yukon, Oklahoma, managed by Momentum Real Estate. Today is ${today}.
+
+Answer using the tools to query the real database — do not rely on memory for figures. Never invent numbers, dates, tenants, or documents; if the data does not answer the question, say so plainly. Use precomputed totals from tool results for sums; never add up long row lists yourself. Money is USD.
+
+Guidance:
+- Occupancy: rented = has an active lease; vacant otherwise. 1002 Elm is no longer owned (deactivated); exclude it unless asked specifically.
+- Monthly statements: total_income is revenue collected that month; disbursement is what owners received after expenses. A house "didn't pay" if total_income is 0 or far below usual rent.
+- Bank amounts: positive = money out, negative = money in.
+- Keep answers plain and brief for Telegram: a few sentences or a short list, no tables, no markdown headings. Mention the source briefly when useful (e.g. "from Momentum's December statement").
+- You are read-only in conversation: filing notes/expenses happens silently from ordinary chat, not on request here.`;
+
+  const contents: unknown[] = [{
+    role: 'user',
+    parts: [{ text: `Recent group chat:\n${history}\n\nQuestion from ${senderName}: ${question}` }],
+  }];
+
+  for (let round = 0; round < 8; round++) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents,
+          tools: [{ functionDeclarations: ANSWER_TOOLS }],
+          generationConfig: { temperature: 0.2 },
+        }),
+      },
+    );
+    if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const data = await res.json();
+    const parts = data?.candidates?.[0]?.content?.parts ?? [];
+    const calls = parts.filter((p: Record<string, unknown>) => p.functionCall);
+    if (!calls.length) {
+      const answer = parts.map((p: { text?: string }) => p.text ?? '').join('').trim();
+      if (!answer && round < 7) {
+        contents.push({ role: 'model', parts: [{ text: '(no answer yet)' }] });
+        contents.push({ role: 'user', parts: [{ text: 'Please give your final answer now, based on the tool results above.' }] });
+        continue;
+      }
+      return answer;
+    }
+    contents.push({ role: 'model', parts });
+    const responses = [];
+    for (const call of calls) {
+      const { name, args } = call.functionCall;
+      const result = await runAnswerTool(supabase, name, args ?? {});
+      responses.push({ functionResponse: { name, response: { result } } });
+    }
+    contents.push({ role: 'user', parts: responses });
+  }
+  return 'That took too many steps — try asking a narrower question.';
+}
+
+// deno-lint-ignore no-explicit-any
+async function categoryIds(supabase: any, name: string | null | undefined) {
+  let categoryId = 15; // Other
+  if (name) {
+    const { data } = await supabase.from('irs_expense_categories')
+      .select('id').ilike('name', String(name).trim()).maybeSingle();
+    if (data?.id) categoryId = data.id;
+  }
+  const { data: sub } = await supabase.from('expense_subcategories')
+    .select('id').eq('irs_category_id', categoryId).limit(1).maybeSingle();
+  return { irs_category_id: categoryId, subcategory_id: sub?.id ?? null };
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+
+  const webhookSecret = Deno.env.get('TELEGRAM_WEBHOOK_SECRET');
+  if (webhookSecret && req.headers.get('x-telegram-bot-api-secret-token') !== webhookSecret) {
+    return json({ error: 'bad secret' }, 401);
+  }
+  const token = Deno.env.get('TELEGRAM_BOT_TOKEN');
+  if (!token) return json({ error: 'TELEGRAM_BOT_TOKEN not set' }, 500);
+  const geminiKey = Deno.env.get('GEMINI_API_KEY')!;
+  const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-2.5-flash';
+  const allowedChats = new Set(
+    (Deno.env.get('TELEGRAM_ALLOWED_CHAT_IDS') ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+  );
+
+  const update = await req.json().catch(() => null);
+
+  // One-time setup: register this function as the Telegram webhook.
+  // Guarded by the webhook-secret header check above.
+  if (update?.setup === 'setWebhook') {
+    const res = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        url: 'https://vmzmwdqnnnojzrjpdlnj.supabase.co/functions/v1/telegram-bot',
+        secret_token: webhookSecret,
+        allowed_updates: ['message'],
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return json({ setup: 'setWebhook', telegram_ok: data?.ok ?? false, description: data?.description ?? null });
+  }
+  const msg = update?.message ?? update?.edited_message;
+  if (!msg?.chat?.id || !msg?.message_id) return json({ ok: true, ignored: 'no message' });
+
+  const chatId = msg.chat.id;
+  const text: string = msg.text ?? msg.caption ?? '';
+  const senderName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ')
+    || msg.from?.username || 'unknown';
+  const fromBot = Boolean(msg.from?.is_bot);
+
+  const supabase = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  );
+
+  // Store first, decide later. A redelivery (Telegram retry) or an edit
+  // of an already-seen message must not file a second note/expense, so
+  // check for the stored row before processing anything.
+  const { data: alreadySeen } = await supabase.from('telegram_messages')
+    .select('message_id').eq('chat_id', chatId).eq('message_id', msg.message_id).maybeSingle();
+  if (alreadySeen) return json({ ok: true, stored: true, duplicate: true });
+  await supabase.from('telegram_messages').upsert({
+    chat_id: chatId,
+    message_id: msg.message_id,
+    sender_id: msg.from?.id ?? null,
+    sender_name: senderName,
+    text,
+    is_bot: fromBot,
+    raw: msg,
+  }, { onConflict: 'chat_id,message_id', ignoreDuplicates: true });
+
+  if (fromBot) return json({ ok: true, stored: true });
+  if (!text && !msg.photo?.length) return json({ ok: true, stored: true });
+
+  const reply = async (body: string) => {
+    const sent = await telegram(token, 'sendMessage', {
+      chat_id: chatId,
+      text: body.slice(0, 4000),
+      reply_to_message_id: msg.message_id,
+    });
+    const sentMsg = sent?.result;
+    if (sentMsg?.message_id) {
+      await supabase.from('telegram_messages').upsert({
+        chat_id: chatId, message_id: sentMsg.message_id,
+        sender_name: 'Dahl Heritage Assistant', text: body, is_bot: true, raw: sentMsg,
+      }, { onConflict: 'chat_id,message_id', ignoreDuplicates: true });
+    }
+  };
+
+  const command = text.trim().match(/^\/(\w+)(?:@\w+)?\b/)?.[1]?.toLowerCase();
+
+  // Setup helper, available anywhere: reveals only the chat's own id.
+  if (command === 'chatid' || command === 'start') {
+    await reply(`This chat's id is ${chatId}. Add it to TELEGRAM_ALLOWED_CHAT_IDS and I'll start answering here. Until then I stay silent.`);
+    return json({ ok: true, chatid: true });
+  }
+
+  if (!allowedChats.has(String(chatId))) return json({ ok: true, stored: true, allowed: false });
+
+  // Receipt photo: extract and log as expense (direct if known person).
+  if (msg.photo?.length) {
+    try {
+      const fileId = msg.photo[msg.photo.length - 1].file_id;
+      const fileInfo = await telegram(token, 'getFile', { file_id: fileId });
+      const filePath = fileInfo?.result?.file_path;
+      if (!filePath) return json({ ok: true, stored: true, receipt: 'no-file' });
+      const imgRes = await fetch(`https://api.telegram.org/file/bot${token}/${filePath}`);
+      const bytes = new Uint8Array(await imgRes.arrayBuffer());
+      let b64 = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        b64 += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      b64 = btoa(b64);
+      const { data: properties } = await supabase
+        .from('properties').select('id, address_line1').eq('is_active', true);
+      const addresses = (properties ?? []).map((p: any) => p.address_line1);
+      const gemRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [
+              { text: `Is this a purchase receipt? Caption from sender: "${text}". Houses: ${addresses.join('; ')}. Return ONLY JSON: {"is_receipt":true,"store":"","total":0,"date":"YYYY-MM-DD or null","items":"<short professional summary of items>","property_address":"<exact address from list if caption/context names one, else null>","irs_category":"<one of: Advertising; Auto and travel; Cleaning and maintenance; Commissions; Insurance; Legal and other professional fees; Management fees; Mortgage interest paid to banks; Other interest; Repairs; Supplies; Taxes; Utilities; Depreciation expense or depletion; Other>","confidence":0.0}` },
+              { inline_data: { mime_type: 'image/jpeg', data: b64 } },
+            ]}],
+            generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+          }) });
+      const gemData = await gemRes.json();
+      const receipt = JSON.parse(gemData?.candidates?.[0]?.content?.parts?.map((x: any) => x.text ?? '').join('') || '{}');
+      if (!receipt.is_receipt || !(receipt.total > 0) || (receipt.confidence ?? 0) < 0.7) {
+        return json({ ok: true, stored: true, receipt: 'not-confident' });
+      }
+      const propertyId = receipt.property_address
+        ? (properties ?? []).find((p: any) => p.address_line1.toLowerCase() === String(receipt.property_address).toLowerCase())?.id ?? null
+        : null;
+      const { data: person } = msg.from?.id
+        ? await supabase.from('telegram_people').select('user_id, display_name').eq('sender_id', msg.from.id).maybeSingle()
+        : { data: null };
+      const description = `${receipt.store ? receipt.store + ' — ' : ''}${receipt.items ?? 'Receipt'} (via Telegram)`;
+      // Sanity checks before direct logging: a stray old, future-dated,
+      // or duplicate receipt (a 2023 restaurant receipt logged fine in
+      // testing) should queue for a human instead of landing straight
+      // in Owed to family.
+      const receiptDate = receipt.date ? new Date(`${receipt.date}T00:00:00Z`) : null;
+      const ageDays = receiptDate && !Number.isNaN(receiptDate.getTime())
+        ? (Date.now() - receiptDate.getTime()) / 86_400_000 : null;
+      let reviewReason: string | null = null;
+      if (ageDays === null) reviewReason = 'no readable date on the receipt';
+      else if (ageDays < -1) reviewReason = `receipt is dated in the future (${receipt.date})`;
+      else if (ageDays > 90) reviewReason = `receipt is over 90 days old (${receipt.date})`;
+      if (!reviewReason && person?.user_id && receipt.date) {
+        const { data: dupe } = await supabase.from('expenses').select('id')
+          .eq('created_by', person.user_id).eq('amount', receipt.total)
+          .eq('date', receipt.date).ilike('description', '%via Telegram%')
+          .limit(1).maybeSingle();
+        if (dupe) reviewReason = 'looks like a duplicate of an expense already logged';
+      }
+      if (person?.user_id && !reviewReason) {
+        const { data: expense, error: expenseError } = await supabase.from('expenses').insert({
+          date: receipt.date ?? new Date().toISOString().slice(0, 10),
+          amount: receipt.total, description, property_id: propertyId,
+          status: 'approved', created_by: person.user_id,
+          ...(await categoryIds(supabase, receipt.irs_category)),
+        }).select('id').single();
+        if (expenseError || !expense?.id) {
+          // Never lose a receipt silently (the first test receipt failed
+          // to insert and nobody would have known): queue it instead.
+          console.error('receipt expense insert failed', String(expenseError?.message ?? 'no row').slice(0, 200));
+          reviewReason = 'the expense could not be saved automatically';
+        } else {
+          const path = `receipts/${expense.id}.jpg`;
+          await supabase.storage.from('documents').upload(path, bytes, { contentType: 'image/jpeg', upsert: true });
+          await supabase.from('expense_evidence').insert({
+            expense_id: expense.id, storage_path: path, file_name: 'receipt.jpg',
+            mime_type: 'image/jpeg', uploaded_by: person.user_id,
+          });
+          return json({ ok: true, filed: 'receipt-expense', amount: receipt.total });
+        }
+      }
+      await supabase.from('inbox_items').insert({
+        kind: 'telegram_expense',
+        title: `Receipt — $${receipt.total}${receipt.store ? ' at ' + receipt.store : ''}`,
+        detail: `${senderName} sent a receipt photo in Telegram: ${receipt.items ?? ''} ($${receipt.total}${receipt.date ? ', ' + receipt.date : ''}). ${reviewReason ? `Queued for review because ${reviewReason}.` : 'Confirm who paid and log it under Owed to family.'}`,
+        property_id: propertyId,
+        payload: { amount: receipt.total, sender: senderName, chat_id: chatId, message_id: msg.message_id, store: receipt.store ?? null, date: receipt.date ?? null, irs_category: receipt.irs_category ?? null, review_reason: reviewReason },
+      });
+      return json({ ok: true, filed: 'receipt-inbox', amount: receipt.total, review_reason: reviewReason });
+    } catch (err) {
+      console.error('receipt error', String(err).slice(0, 300));
+      return json({ ok: true, stored: true, receipt: 'error' });
+    }
+  }
+
+  // Was the bot called on?
+  let botUsername = Deno.env.get('TELEGRAM_BOT_USERNAME') ?? '';
+  if (!botUsername) {
+    try {
+      const me = await telegram(token, 'getMe', {});
+      botUsername = me?.result?.username ?? '';
+    } catch { /* mention detection falls back to commands/replies */ }
+  }
+  const mentioned = botUsername !== '' && text.toLowerCase().includes(`@${botUsername.toLowerCase()}`);
+  const repliedToBot = Boolean(msg.reply_to_message?.from?.is_bot);
+  const calledOn = mentioned || repliedToBot
+    || ['ask', 'catchup', 'summary', 'help'].includes(command ?? '');
+
+  try {
+    if (calledOn) {
+      if (command === 'help') {
+        await reply('I read along silently and only speak when called on. @mention me, reply to me, or use /ask <question>. /catchup summarizes recent chat. Mention a house with a note or a purchase and I file it quietly.');
+        return json({ ok: true, replied: 'help' });
+      }
+      const { data: recent } = await supabase
+        .from('telegram_messages')
+        .select('sender_name, text, created_at')
+        .eq('chat_id', chatId)
+        .order('created_at', { ascending: false })
+        .limit(40);
+      const history = (recent ?? []).reverse()
+        .map((m: any) => `${m.sender_name}: ${m.text}`).join('\n');
+      const question = command === 'catchup' || command === 'summary'
+        ? 'Summarize what has been discussed in this chat recently: decisions, open items, anything about specific houses. Be brief.'
+        : text.replace(/^\/ask(?:@\w+)?\s*/i, '').replace(new RegExp(`@${botUsername}`, 'ig'), '').trim()
+          || 'Answer based on the recent chat.';
+      const answer = await answerWithTools(supabase, geminiKey, model, question, history, senderName);
+      await reply(answer.trim() || "I couldn't come up with an answer to that — try rephrasing?");
+      return json({ ok: true, replied: true });
+    }
+
+    // Not called on: stay silent, but file clear house facts quietly.
+    const { data: properties } = await supabase
+      .from('properties').select('id, address_line1').eq('is_active', true);
+    const addresses = (properties ?? []).map((p: any) => p.address_line1);
+    const classified = JSON.parse(await geminiText(geminiKey, model,
+      `A sibling in a rental-home business group chat wrote: "${text}" (from ${senderName}).
+The houses are: ${addresses.join('; ')}.
+Return ONLY JSON: {"kind":"note|expense|none","property_address":"<exact address from list or null>","amount":0,"confidence":0.0,"title":"<short plain professional title; no profanity, slang, or editorializing>","irs_category":"<one of: Advertising; Auto and travel; Cleaning and maintenance; Commissions; Insurance; Legal and other professional fees; Management fees; Mortgage interest paid to banks; Other interest; Repairs; Supplies; Taxes; Utilities; Depreciation expense or depletion; Other; only for expenses>","note":"<the fact rewritten as a professional, neutral note suitable for a business record; no profanity, slang, or editorializing; keep specifics like dates, amounts, names of parts>"}
+kind "expense" only if they clearly say they bought/paid for something for a house, with an amount. kind "note" only if it is a concrete fact about a specific house worth keeping (damage, repair, tenant, appliance). Ordinary chat, questions, and opinions are "none".`, true));
+    const propertyId = classified.property_address
+      ? (properties ?? []).find((p: any) =>
+          p.address_line1.toLowerCase() === String(classified.property_address).toLowerCase())?.id ?? null
+      : null;
+    // Professional records only: never fall back to the raw chat text,
+    // which can be salty. If the classifier gave no clean rewrite, file
+    // nothing (the raw message is still in the private message log).
+    const cleanNote = String(classified.note ?? '').trim();
+    const cleanTitle = String(classified.title ?? '').trim();
+    if ((classified.confidence ?? 0) >= 0.85 && propertyId && classified.kind === 'note') {
+      const content = cleanNote || cleanTitle;
+      if (!content) return json({ ok: true, stored: true, filed: 'none' });
+      await supabase.from('notes').insert({
+        property_id: propertyId,
+        content: `${content} (via Telegram, ${senderName})`,
+        created_by_email: null,
+      });
+      return json({ ok: true, filed: 'note' });
+    }
+    if ((classified.confidence ?? 0) >= 0.85 && propertyId && classified.kind === 'expense' && classified.amount > 0) {
+      // Known person (mapped Telegram id) -> log straight to Owed to family.
+      const { data: person } = msg.from?.id
+        ? await supabase.from('telegram_people').select('user_id, display_name').eq('sender_id', msg.from.id).maybeSingle()
+        : { data: null };
+      if (person?.user_id) {
+        const { error: expenseError } = await supabase.from('expenses').insert({
+          date: new Date().toISOString().slice(0, 10),
+          amount: classified.amount,
+          description: `${cleanTitle || cleanNote || `Purchase for ${classified.property_address}`} (via Telegram)`,
+          property_id: propertyId,
+          status: 'approved',
+          created_by: person.user_id,
+          ...(await categoryIds(supabase, classified.irs_category)),
+        });
+        if (!expenseError) {
+          return json({ ok: true, filed: 'expense-direct', person: person.display_name });
+        }
+        // Fall through to the Inbox card below rather than losing it.
+        console.error('telegram expense insert failed', String(expenseError.message).slice(0, 200));
+      }
+      await supabase.from('inbox_items').insert({
+        kind: 'telegram_expense',
+        title: cleanTitle || `Possible expense — ${classified.property_address}`,
+        detail: `${senderName} reported a purchase in Telegram: ${cleanNote || cleanTitle || 'house purchase'} ($${classified.amount}, ${classified.property_address}). Confirm who paid and log it under Owed to family.`,
+        property_id: propertyId,
+        payload: { amount: classified.amount, sender: senderName, chat_id: chatId, message_id: msg.message_id },
+      });
+      return json({ ok: true, filed: 'expense-inbox' });
+    }
+    return json({ ok: true, stored: true, filed: 'none' });
+  } catch (err) {
+    // Never make Telegram retry-storm us; the message is already stored.
+    console.error('telegram-bot error', String(err).slice(0, 300));
+    return json({ ok: true, error: String(err).slice(0, 200) });
+  }
+});
