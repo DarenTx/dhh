@@ -308,6 +308,7 @@ interface MonthGroup {
       .bank-grid { grid-template-columns: 1fr; }
     }
     .bank-grid .big { font-size: 1.375rem; font-weight: 760; margin: 0.125rem 0 0.25rem; }
+    .bank-total .big { font-size: 2.25rem; font-weight: 800; margin: 0.125rem 0 0.25rem; }
     .bank-row {
       display: flex; justify-content: space-between; gap: 1rem;
       padding: 0.625rem 0; border-bottom: 1px solid var(--line);
@@ -406,7 +407,7 @@ interface MonthGroup {
     @if (bankAccounts().length > 0) {
       <div class="section">
         <h2>Relay bank</h2>
-        <div class="dhh-card" style="margin-bottom:1rem">
+        <div class="dhh-card bank-total" style="margin-bottom:1rem">
           <p class="dhh-kicker">Total across all Relay accounts</p>
           <p class="big">\${{ bankTotal().toLocaleString('en-US', {minimumFractionDigits: 2}) }}</p>
         </div>
