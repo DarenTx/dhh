@@ -2,7 +2,7 @@
 
 A property management PWA for tracking properties, tenants, leases, expenses, and guaranteed payments. Uses Supabase for backend/auth and Gemini AI (via Edge Functions) for document extraction.
 
-See [docs/overview.md](docs/overview.md) for full project description and [docs/roadmap.md](docs/roadmap.md) for the feature roadmap.
+See [docs/staging.md](docs/staging.md) for the staging setup and [docs/telegram-bot.md](docs/telegram-bot.md) for the Telegram group assistant.
 
 ## Build & Test
 
