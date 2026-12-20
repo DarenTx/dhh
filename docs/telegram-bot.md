@@ -11,10 +11,15 @@ the `telegram-bot` Supabase Edge Function, same pattern as email capture.
   `/catchup` and answers have context and nothing is lost on errors.
 - Answers questions with house/lease/latest-statement context from the
   database (read-only; it never moves money or edits leases).
-- Files clear house notes to that house's notes, silently.
-- Possible expenses go to the app Inbox for one-tap review instead of
-  straight to Owed to family, because that list needs a known person and
-  a Telegram display name is not one.
+- Files clear house notes to that house's notes, silently. Filed notes,
+  expense descriptions, and Inbox cards use a professional rewrite (no
+  profanity/slang/editorializing, specifics kept) and never fall back to
+  the raw chat text; if no clean rewrite is produced, nothing is filed.
+  Raw text stays only in the private `telegram_messages` log.
+- Possible expenses from a mapped person (Telegram id -> app account in
+  `telegram_people`; Daren mapped 2026-12-19) log straight to Owed to
+  family. From an unmapped person they go to the app Inbox for one-tap
+  review, because that list needs a known person.
 - Security: webhook secret header checked on every update, and only chat
   ids in `TELEGRAM_ALLOWED_CHAT_IDS` get answers or filing. In any other
   chat it only answers `/chatid` (which reveals that chat's own id), so
@@ -28,13 +33,12 @@ the `TELEGRAM_BOT_TOKEN` Edge Function secret, function deployed, webhook
 registered with Telegram, and the siblings' group chat id (-5326052912)
 allowlisted in `TELEGRAM_ALLOWED_CHAT_IDS`.
 
-Still to confirm: BotFather privacy mode disabled (`/setprivacy` →
-Disable) — without it the bot only sees mentions/commands and silent
-note-filing from ordinary discussion will not happen. Quick test: send an
-ordinary (non-command, non-mention) message in the group, then `/catchup`;
-if the ordinary message is reflected, privacy mode is off. If he disables it only after the bot already joined, the bot must be removed from the group and re-added for the change to take effect. Also test
-`/ask which houses are vacant?` (expect 512 S 3rd) and a house note
-(filed silently, no reply).
+Confirmed 2026-12-19 evening: BotFather privacy mode is off (ordinary
+messages appear in the stored log), so silent filing works. Vacancy
+answers use "no active lease" (`leases.is_active`), after a bug where
+512 S 3rd still answered as rented. Professional-rewrite filing was
+added the same evening at Daren's request that database notes stay
+professional even when group chat gets salty.
 
 Everyone in the group should know the bot reads along — that is the
 deliberate trade for silent filing and catch-ups.
