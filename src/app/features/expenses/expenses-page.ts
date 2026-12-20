@@ -16,19 +16,6 @@ import { ExpenseService, ExpenseWithCategory } from '../../core/services/expense
 import { ExpenseFormComponent } from './expense-form/expense-form.component';
 import { RoleService } from '../../core/role/role.service';
 import { BankService, BankAccount, BankTransaction } from '../../core/services/bank.service';
-import { ApprovalService, ApprovalRequirement } from '../../core/services/approval.service';
-import {
-  GuaranteedPaymentService,
-  GuaranteedPayment,
-} from '../../core/services/guaranteed-payment.service';
-
-interface PendingApproval {
-  requirement: ApprovalRequirement;
-  title: string;
-  detail: string;
-  amountLabel: string;
-  link: string[];
-}
 
 interface MonthGroup {
   year: number;
@@ -253,11 +240,11 @@ interface MonthGroup {
       font-size: 1.3125rem;
       margin: 0 0 0.75rem;
     }
-    .approval-list {
+    .owed-list {
       display: grid;
       gap: 1rem;
     }
-    .approval-card .big {
+    .owed-card .big {
       font-size: 1.3125rem;
       font-weight: 740;
       margin: 0 0 0.25rem;
@@ -267,7 +254,7 @@ interface MonthGroup {
     .owed-item:last-child { border-bottom:none; }
     .owed-item-main { display:flex; flex-direction:column; gap:0.15rem; min-width:0; }
     .owed-item-main span { color:var(--muted); font-size:0.875rem; }
-    .approval-actions {
+    .owed-actions {
       display: flex;
       gap: 0.5rem;
       flex-wrap: wrap;
@@ -344,16 +331,16 @@ interface MonthGroup {
           <p style="margin:0"><strong>All settled.</strong> <span style="color:var(--muted)">Nobody is waiting on a reimbursement.</span></p>
         </div>
       } @else {
-        <div class="approval-list">
+        <div class="owed-list">
           @for (person of owedByPerson(); track person.name) {
-            <div class="dhh-card approval-card">
+            <div class="dhh-card owed-card">
               <p class="dhh-kicker">Reimbursement owed</p>
               <p class="big">{{ person.name }} — \${{ person.total.toFixed(2) }}</p>
               <p style="color:var(--muted);margin:0">
                 {{ person.count }} purchase{{ person.count === 1 ? '' : 's' }}, oldest {{ person.oldest }}.
                 Pay by Relay ACH and it closes automatically, or mark paid below.
               </p>
-              <div class="approval-actions">
+              <div class="owed-actions">
                 <button class="dhh-btn" (click)="expandedOwed.set(expandedOwed() === person.name ? null : person.name)">
                   {{ expandedOwed() === person.name ? 'Hide purchases' : 'See purchases' }}
                 </button>
@@ -515,8 +502,6 @@ export class ExpensesPage implements OnInit {
   private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
   private readonly roles = inject(RoleService);
   private readonly router = inject(Router);
-  private readonly approvalService = inject(ApprovalService);
-  private readonly gpService = inject(GuaranteedPaymentService);
   private readonly title = inject(Title);
   private readonly bankService = inject(BankService);
 
@@ -526,11 +511,6 @@ export class ExpensesPage implements OnInit {
   private readonly openMonths = signal<Set<string>>(new Set<string>());
   readonly users = signal<Map<string, string>>(new Map());
   readonly currentYear = new Date().getFullYear();
-  private readonly requirements = signal<ApprovalRequirement[]>([]);
-  private readonly payments = signal<GuaranteedPayment[]>([]);
-  readonly actioningId = signal<string | null>(null);
-  readonly rejectingId = signal<string | null>(null);
-  readonly rejectReason = signal('');
   readonly actionMessage = signal<string | null>(null);
   readonly expandedOwed = signal<string | null>(null);
   readonly bankAccounts = signal<BankAccount[]>([]);
@@ -547,31 +527,6 @@ export class ExpensesPage implements OnInit {
   abs(amount: number): string {
     return Math.abs(Number(amount)).toLocaleString('en-US', { minimumFractionDigits: 2 });
   }
-
-  readonly pendingApprovals = computed<PendingApproval[]>(() =>
-    this.requirements().map((requirement) => {
-      if (requirement.approvable_type === 'expense') {
-        const exp = this.raw().find((e) => e.id === requirement.approvable_id);
-        return {
-          requirement,
-          title: exp?.description ?? 'Expense',
-          detail: exp
-            ? `${exp.date}${exp.properties?.address_line1 ? ' · ' + exp.properties.address_line1 : ' · LLC-wide'}${exp.irs_expense_categories?.name ? ' · ' + exp.irs_expense_categories.name : ''}`
-            : 'Open the details to see this expense.',
-          amountLabel: exp ? `$${Number(exp.amount).toFixed(2)}` : 'Expense',
-          link: ['/expenses', requirement.approvable_id],
-        };
-      }
-      const gp = this.payments().find((g) => g.id === requirement.approvable_id);
-      return {
-        requirement,
-        title: gp?.work_description ?? 'Guaranteed payment',
-        detail: gp ? `${gp.work_date} · family hours` : 'Open the details to see these hours.',
-        amountLabel: gp ? `${gp.hours_billed} hrs` : 'Hours',
-        link: ['/guaranteed-payments', requirement.approvable_id],
-      };
-    }),
-  );
 
   readonly owedByPerson = computed(() => {
     const map = new Map<string, { name: string; total: number; count: number; oldest: string; ids: string[]; items: ExpenseWithCategory[] }>();
@@ -659,7 +614,6 @@ export class ExpensesPage implements OnInit {
     this.title.setTitle('Money – DHH');
     this.loadUsers();
     this.loadAll();
-    this.loadApprovals();
     this.bankService.getAccounts().subscribe({
       next: (rows) => this.bankAccounts.set(rows),
       error: () => this.bankAccounts.set([]),
@@ -700,54 +654,6 @@ export class ExpensesPage implements OnInit {
       },
       error: () => this.loading.set(false),
     });
-  }
-
-  private loadApprovals(): void {
-    this.approvalService.getPendingForMe().subscribe({
-      next: (rows) => this.requirements.set(rows),
-      error: () => {},
-    });
-    this.gpService.getAllPaymentsHistory().subscribe({
-      next: (rows) => this.payments.set(rows),
-      error: () => {},
-    });
-  }
-
-  approve(item: PendingApproval): void {
-    this.actioningId.set(item.requirement.id);
-    this.approvalService.approve(item.requirement.id).subscribe({
-      next: () => this.afterDecision(item, 'Approved. We’ll let everyone know.'),
-      error: () => {
-        this.actioningId.set(null);
-        this.actionMessage.set('That approval didn’t go through. Please try again.');
-      },
-    });
-  }
-
-  startReject(item: PendingApproval): void {
-    this.rejectingId.set(item.requirement.id);
-    this.rejectReason.set('');
-  }
-
-  confirmReject(item: PendingApproval): void {
-    if (!this.rejectReason().trim()) return;
-    this.actioningId.set(item.requirement.id);
-    this.approvalService.reject(item.requirement.id, this.rejectReason().trim()).subscribe({
-      next: () => this.afterDecision(item, 'Rejected. We’ll let everyone know.'),
-      error: () => {
-        this.actioningId.set(null);
-        this.actionMessage.set('That rejection didn’t go through. Please try again.');
-      },
-    });
-  }
-
-  private afterDecision(item: PendingApproval, message: string): void {
-    this.requirements.update((rows) => rows.filter((r) => r.id !== item.requirement.id));
-    this.actioningId.set(null);
-    this.rejectingId.set(null);
-    this.rejectReason.set('');
-    this.actionMessage.set(message);
-    this.loadAll();
   }
 
   toggleMonth(grp: MonthGroup): void {

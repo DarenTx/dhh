@@ -7,8 +7,6 @@ export interface NavItem {
   bottomNav?: boolean;
   /** Primary items lead the sidebar; the rest live under "More". */
   section: 'primary' | 'more';
-  /** Optional live badge, resolved by the nav components. */
-  badge?: 'approvals';
 }
 
 export const NAV_ITEMS: NavItem[] = [
