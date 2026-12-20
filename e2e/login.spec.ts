@@ -72,11 +72,19 @@ test.describe('Auth Callback page', () => {
     // Intercept the token exchange so the spinner stays visible during assertion.
     // Without this, handleAuthCallback() would throw immediately (no code) and
     // redirect to /login before the assertion can run.
+    // Seed a PKCE code verifier, otherwise supabase-js throws immediately
+    // (verifier not in storage) and redirects before any token exchange.
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'sb-vmzmwdqnnnojzrjpdlnj-auth-token-code-verifier',
+        'test-code-verifier',
+      );
+    });
     await page.route('**/auth/v1/token*', async (route) => {
-      await new Promise((r) => setTimeout(r, 1000));
+      await new Promise((r) => setTimeout(r, 5000));
       await route.abort();
     });
-    await page.goto(`${BASE_URL}/login/callback?code=test-code`);
+    await page.goto(`${BASE_URL}/login/callback?code=test-code`, { waitUntil: 'commit' });
     // The page should at minimum render without crashing
     await expect(page.locator('.spinner')).toBeVisible();
   });

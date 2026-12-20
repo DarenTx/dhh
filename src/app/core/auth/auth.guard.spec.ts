@@ -59,7 +59,7 @@ describe('authGuard', () => {
     expect(result).toBe(true);
   });
 
-  it('redirects to /login?error=account_deactivated when is_active is false', async () => {
+  it('redirects to /login?error=Login not allowed when is_active is false', async () => {
     const session = { access_token: makeJwt({ is_active: false }), user: { id: '123' } };
     setup(session);
     const result = await TestBed.runInInjectionContext(() => {
@@ -69,7 +69,7 @@ describe('authGuard', () => {
     });
     const router = TestBed.inject(Router);
     expect(result).toEqual(
-      router.createUrlTree(['/login'], { queryParams: { error: 'account_deactivated' } }),
+      router.createUrlTree(['/login'], { queryParams: { error: 'Login not allowed' } }),
     );
   });
 

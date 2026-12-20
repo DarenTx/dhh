@@ -34,17 +34,26 @@ describe('DocumentsPage', () => {
     component = TestBed.createComponent(DocumentsPage).componentInstance;
   });
 
-  it('opens a signed URL in a new tab when viewing a document', () => {
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+  it('opens a blank tab synchronously, then points it at the signed URL', () => {
+    // openAsyncUrl opens the tab inside the tap handler (iOS Safari blocks
+    // window.open after an async gap), then navigates it when the URL arrives.
+    const fakeTab = {
+      opener: {} as unknown,
+      closed: false,
+      document: { write: vi.fn() },
+      location: { href: '' },
+      close: vi.fn(),
+    };
+    const openSpy = vi
+      .spyOn(window, 'open')
+      .mockImplementation(() => fakeTab as unknown as Window);
     const doc = { id: '1', title: 'Lease', storage_path: 'documents/1/lease.pdf' } as any;
 
     component.onView(doc);
 
     expect(storageService.getSignedUrl).toHaveBeenCalledWith(doc.storage_path);
-    expect(openSpy).toHaveBeenCalledWith(
-      'https://example.com/view',
-      '_blank',
-      'noopener,noreferrer',
-    );
+    expect(openSpy).toHaveBeenCalledWith('', '_blank');
+    expect(fakeTab.opener).toBeNull();
+    expect(fakeTab.location.href).toBe('https://example.com/view');
   });
 });
