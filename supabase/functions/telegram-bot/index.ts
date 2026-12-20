@@ -86,11 +86,16 @@ async function businessContext(supabase: any): Promise<string> {
 }
 
 // deno-lint-ignore no-explicit-any
-async function categoryId(supabase: any, name: string | null | undefined) {
-  if (!name) return null;
-  const { data } = await supabase.from('irs_expense_categories')
-    .select('id').ilike('name', String(name).trim()).maybeSingle();
-  return data?.id ?? null;
+async function categoryIds(supabase: any, name: string | null | undefined) {
+  let categoryId = 15; // Other
+  if (name) {
+    const { data } = await supabase.from('irs_expense_categories')
+      .select('id').ilike('name', String(name).trim()).maybeSingle();
+    if (data?.id) categoryId = data.id;
+  }
+  const { data: sub } = await supabase.from('expense_subcategories')
+    .select('id').eq('irs_category_id', categoryId).limit(1).maybeSingle();
+  return { irs_category_id: categoryId, subcategory_id: sub?.id ?? null };
 }
 
 Deno.serve(async (req: Request) => {
@@ -222,7 +227,7 @@ Deno.serve(async (req: Request) => {
           date: receipt.date ?? new Date().toISOString().slice(0, 10),
           amount: receipt.total, description, property_id: propertyId,
           status: 'approved', created_by: person.user_id,
-          irs_category_id: await categoryId(supabase, receipt.irs_category),
+          ...(await categoryIds(supabase, receipt.irs_category)),
         }).select('id').single();
         if (expense?.id) {
           const path = `receipts/${expense.id}.jpg`;
@@ -326,7 +331,7 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
           property_id: propertyId,
           status: 'approved',
           created_by: person.user_id,
-          irs_category_id: await categoryId(supabase, classified.irs_category),
+          ...(await categoryIds(supabase, classified.irs_category)),
         });
         return json({ ok: true, filed: 'expense-direct', person: person.display_name });
       }
