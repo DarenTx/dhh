@@ -12,11 +12,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
-import {
-  AskAiService,
-  AskChart,
-  AskDocument,
-} from '../../core/services/ask-ai.service';
+import { AskAiService, AskChart, AskDocument } from '../../core/services/ask-ai.service';
 import { DocumentStorageService } from '../../core/services/document-storage.service';
 import { openAsyncUrl } from '../../shared/open-external';
 
@@ -210,8 +206,8 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
         @if (entries().length === 0) {
           <div class="msg assistant">
             <p style="margin:0">
-              Ask me anything about the houses — who paid, what a repair cost, when a lease ends,
-              or to find a document. I can also chart the numbers. Try one of these:
+              Ask me anything about the houses — who paid, what a repair cost, when a lease ends, or
+              to find a document. I can also chart the numbers. Try one of these:
             </p>
             <div class="ideas">
               @for (idea of ideas; track idea) {
@@ -221,7 +217,11 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
           </div>
         }
         @for (entry of entries(); track $index) {
-          <div class="msg" [class.user]="entry.role === 'user'" [class.assistant]="entry.role === 'assistant'">
+          <div
+            class="msg"
+            [class.user]="entry.role === 'user'"
+            [class.assistant]="entry.role === 'assistant'"
+          >
             @for (seg of segments(entry.text); track $index) {
               @if (seg.bold) {
                 <strong>{{ seg.text }}</strong>
@@ -232,10 +232,21 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
             @for (chart of entry.charts ?? []; track chart.title) {
               <div class="chart">
                 <h3>{{ chart.title }}</h3>
-                <svg [attr.viewBox]="'0 0 640 300'" width="100%" role="img" [attr.aria-label]="chart.title">
+                <svg
+                  [attr.viewBox]="'0 0 640 300'"
+                  width="100%"
+                  role="img"
+                  [attr.aria-label]="chart.title"
+                >
                   @for (tick of ticks(chart); track tick.y) {
                     <line x1="64" [attr.y1]="tick.y" x2="628" [attr.y2]="tick.y" stroke="#e5e0d5" />
-                    <text x="58" [attr.y]="tick.y + 4" text-anchor="end" font-size="11" fill="#718096">
+                    <text
+                      x="58"
+                      [attr.y]="tick.y + 4"
+                      text-anchor="end"
+                      font-size="11"
+                      fill="#718096"
+                    >
                       {{ tick.label }}
                     </text>
                   }
@@ -296,8 +307,8 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
                     <span>
                       <span class="doc-title">{{ doc.title }}</span><br />
                       <span class="doc-meta">
-                        {{ doc.property ?? 'LLC' }} · {{ doc.created_at | date: 'mediumDate' }} · tap
-                        to open
+                        {{ doc.property ?? 'LLC' }} · {{ doc.created_at | date: 'mediumDate' }} ·
+                        tap to open
                       </span>
                     </span>
                   </button>

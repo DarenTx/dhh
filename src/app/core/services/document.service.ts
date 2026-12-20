@@ -3,6 +3,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable, switchMap } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { DocumentStorageService } from './document-storage.service';
+import { fetchAllRows } from './fetch-all';
 
 export interface Document {
   id: string;
@@ -46,30 +47,28 @@ export class DocumentService {
 
   getAll(): Observable<DocumentWithProperty[]> {
     return from(
-      this.supabase
-        .from('documents')
-        .select('*, property:properties(id, address_line1)')
-        .eq('is_active', true)
-        .order('created_at', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as DocumentWithProperty[];
-        }),
+      fetchAllRows<DocumentWithProperty>((fromRow, toRow) =>
+        this.supabase
+          .from('documents')
+          .select('*, property:properties(id, address_line1)')
+          .eq('is_active', true)
+          .order('created_at', { ascending: false })
+          .range(fromRow, toRow),
+      ),
     );
   }
 
   getByProperty(propertyId: string): Observable<DocumentWithProperty[]> {
     return from(
-      this.supabase
-        .from('documents')
-        .select('*, property:properties(id, address_line1)')
-        .eq('is_active', true)
-        .eq('property_id', propertyId)
-        .order('created_at', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as DocumentWithProperty[];
-        }),
+      fetchAllRows<DocumentWithProperty>((fromRow, toRow) =>
+        this.supabase
+          .from('documents')
+          .select('*, property:properties(id, address_line1)')
+          .eq('is_active', true)
+          .eq('property_id', propertyId)
+          .order('created_at', { ascending: false })
+          .range(fromRow, toRow),
+      ),
     );
   }
 

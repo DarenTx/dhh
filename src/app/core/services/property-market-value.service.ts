@@ -1,8 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { fetchAllRows } from './fetch-all';
 
 export interface PropertyMarketValue {
   id: string;
@@ -34,15 +34,14 @@ export class PropertyMarketValueService {
 
   getForProperty(propertyId: string): Observable<PropertyMarketValue[]> {
     return from(
-      this.supabase
-        .from('property_market_values')
-        .select('*')
-        .eq('property_id', propertyId)
-        .order('value_date', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as PropertyMarketValue[];
-        }),
+      fetchAllRows<PropertyMarketValue>((fromRow, toRow) =>
+        this.supabase
+          .from('property_market_values')
+          .select('*')
+          .eq('property_id', propertyId)
+          .order('value_date', { ascending: false })
+          .range(fromRow, toRow),
+      ),
     );
   }
 
@@ -64,20 +63,21 @@ export class PropertyMarketValueService {
   /** Returns a Map of property_id → latest PropertyMarketValue for efficient lookups. */
   getLatestForAllProperties(): Observable<Map<string, PropertyMarketValue>> {
     return from(
-      this.supabase
-        .from('property_market_values')
-        .select('*')
-        .order('value_date', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          const map = new Map<string, PropertyMarketValue>();
-          for (const row of (data ?? []) as PropertyMarketValue[]) {
-            if (!map.has(row.property_id)) {
-              map.set(row.property_id, row);
-            }
+      fetchAllRows<PropertyMarketValue>((fromRow, toRow) =>
+        this.supabase
+          .from('property_market_values')
+          .select('*')
+          .order('value_date', { ascending: false })
+          .range(fromRow, toRow),
+      ).then((rows) => {
+        const map = new Map<string, PropertyMarketValue>();
+        for (const row of rows) {
+          if (!map.has(row.property_id)) {
+            map.set(row.property_id, row);
           }
-          return map;
-        }),
+        }
+        return map;
+      }),
     );
   }
 

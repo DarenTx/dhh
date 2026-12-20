@@ -15,11 +15,18 @@ import { RoleService } from '../../core/role/role.service';
 import { DocumentUploadWizardComponent } from './document-upload-wizard/document-upload-wizard.component';
 import { DocumentEditModalComponent } from './document-edit-modal/document-edit-modal.component';
 import { openAsyncUrl } from '../../shared/open-external';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'app-documents-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, NgIconComponent, DocumentUploadWizardComponent, DocumentEditModalComponent],
+  imports: [
+    LoadErrorComponent,
+    DatePipe,
+    NgIconComponent,
+    DocumentUploadWizardComponent,
+    DocumentEditModalComponent,
+  ],
   styles: `
     .page-header {
       display: flex;
@@ -56,7 +63,7 @@ import { openAsyncUrl } from '../../shared/open-external';
     }
     .empty-state {
       text-align: center;
-      color: #a0aec0;
+      color: #5a6b7a;
       padding: 3rem 1.5rem;
       font-size: 0.9375rem;
     }
@@ -249,6 +256,9 @@ import { openAsyncUrl } from '../../shared/open-external';
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="documents" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <div class="page-header">
       <h1>Documents</h1>
       @if (canManage()) {
@@ -361,11 +371,17 @@ export class DocumentsPage implements OnInit {
   private readonly titleService = inject(Title);
 
   readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
   readonly documents = signal<DocumentWithProperty[]>([]);
   readonly showWizard = signal(false);
   readonly editingDocument = signal<DocumentWithProperty | null>(null);
 
   readonly canManage = computed(() => this.roles.isManagerOrAbove());
+
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.loadDocuments();
+  }
 
   ngOnInit(): void {
     this.titleService.setTitle('Documents — DHH');
@@ -379,7 +395,10 @@ export class DocumentsPage implements OnInit {
         this.documents.set(docs);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 

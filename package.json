@@ -9,7 +9,10 @@
     "test": "ng test",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "build:staging": "ng build --configuration staging"
+    "build:staging": "ng build --configuration staging",
+    "lint": "eslint src e2e",
+    "format": "prettier --write \"src/**/*.{ts,html,scss}\" \"e2e/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.{ts,html,scss}\" \"e2e/**/*.ts\""
   },
   "prettier": {
     "printWidth": 100,
@@ -44,8 +47,12 @@
     "@angular/cli": "^21.1.4",
     "@angular/compiler-cli": "^21.1.0",
     "@playwright/test": "^1.59.1",
+    "angular-eslint": "^21.4.0",
+    "eslint": "^9.39.5",
     "jsdom": "^27.1.0",
+    "prettier": "^3.10.3",
     "typescript": "~5.9.2",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^4.0.8"
   }
 }

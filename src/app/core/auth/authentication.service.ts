@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { Session, SupabaseClient } from '@supabase/supabase-js';
-import { from, Observable, ReplaySubject } from 'rxjs';
+import { Observable, ReplaySubject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SUPABASE_CLIENT } from './supabase.provider';
 

@@ -82,7 +82,7 @@ type View = 'list' | 'add' | 'edit';
     }
 
     .empty {
-      color: #a0aec0;
+      color: #5a6b7a;
       font-size: 0.9375rem;
       margin: 0.5rem 0 0.75rem;
     }
@@ -258,7 +258,10 @@ export class LeaseTenantFormComponent implements OnInit {
         this.tenants.set(tenants);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.linkError.set(err?.message ?? 'Could not load tenants.');
+      },
     });
   }
 

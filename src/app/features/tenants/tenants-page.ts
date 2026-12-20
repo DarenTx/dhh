@@ -13,11 +13,12 @@ import { NgIconComponent } from '@ng-icons/core';
 import { Tenant, TenantService } from '../../core/services/tenant.service';
 import { RoleService } from '../../core/role/role.service';
 import { TenantFormComponent } from '../properties/tenant-form/tenant-form.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'app-tenants-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FormsModule, NgIconComponent, TenantFormComponent],
+  imports: [LoadErrorComponent, RouterLink, FormsModule, NgIconComponent, TenantFormComponent],
   styles: `
     .page-header {
       padding: 1.25rem 1.5rem 0;
@@ -118,7 +119,7 @@ import { TenantFormComponent } from '../properties/tenant-form/tenant-form.compo
 
     .empty {
       padding: 2rem 1.5rem;
-      color: #a0aec0;
+      color: #5a6b7a;
     }
     .loading {
       padding: 2rem 1.5rem;
@@ -154,6 +155,9 @@ import { TenantFormComponent } from '../properties/tenant-form/tenant-form.compo
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="tenants" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <div class="page-header">
       <h1>Tenants</h1>
       @if (canManage()) {
@@ -190,7 +194,7 @@ import { TenantFormComponent } from '../properties/tenant-form/tenant-form.compo
                 <p class="tenant-email">{{ tenant.email }}</p>
               }
             </div>
-            <ng-icon name="heroChevronRight" size="18" style="color:#a0aec0" />
+            <ng-icon name="heroChevronRight" size="18" style="color:#5a6b7a" />
           </a>
         }
       </div>
@@ -212,6 +216,7 @@ export class TenantsPage implements OnInit {
   private readonly title = inject(Title);
 
   readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
   readonly tenants = signal<Tenant[]>([]);
   readonly searchQuery = signal('');
   readonly showForm = signal(false);
@@ -234,6 +239,11 @@ export class TenantsPage implements OnInit {
     return this.roles.isManagerOrAbove();
   }
 
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.ngOnInit();
+  }
+
   ngOnInit(): void {
     this.title.setTitle('Tenants – DHH');
     this.tenantService.getTenants().subscribe({
@@ -241,7 +251,10 @@ export class TenantsPage implements OnInit {
         this.tenants.set(tenants);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 

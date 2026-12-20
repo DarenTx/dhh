@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { AppUpdateService } from './core/services/app-update.service';
 import { PwaInstallService } from './core/services/pwa-install.service';
@@ -6,6 +6,7 @@ import { PwaInstallBannerComponent } from './shared/components/pwa-install-banne
 
 @Component({
   selector: 'app-root',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterOutlet, PwaInstallBannerComponent],
   template: `
     <router-outlet />

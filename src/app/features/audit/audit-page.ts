@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { DatePipe, JsonPipe } from '@angular/common';
 import { NgIconComponent } from '@ng-icons/core';
 import { AuditRow, AuditService, AuditLoadParams } from '../../core/services/audit.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 const PAGE_SIZE = 150;
 
@@ -192,7 +193,7 @@ function describeAuditRow(row: AuditRow): string {
 @Component({
   selector: 'app-audit-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DatePipe, JsonPipe, NgIconComponent],
+  imports: [LoadErrorComponent, FormsModule, DatePipe, JsonPipe, NgIconComponent],
   styles: `
     :host {
       display: block;
@@ -374,6 +375,9 @@ function describeAuditRow(row: AuditRow): string {
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="the audit log" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <div class="page-header">
       <h1>Audit Log</h1>
     </div>
@@ -466,6 +470,7 @@ export class AuditPage {
   readonly totalCount = signal(0);
   readonly currentPage = signal(1);
   readonly loading = signal(false);
+  readonly loadError = signal<string | null>(null);
   readonly expandedRowId = signal<string | null>(null);
 
   filters: { from: string; to: string } = AuditPage.defaultDateRange();
@@ -482,6 +487,11 @@ export class AuditPage {
 
   totalPages(): number {
     return Math.max(1, Math.ceil(this.totalCount() / PAGE_SIZE));
+  }
+
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.load();
   }
 
   constructor() {
@@ -506,7 +516,10 @@ export class AuditPage {
         this.totalCount.set(result.totalCount);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 

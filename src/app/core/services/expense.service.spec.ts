@@ -1,18 +1,25 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, vi } from 'vitest';
 import { firstValueFrom } from 'rxjs';
-import { ExpenseService, markExpenseReimbursed } from './expense.service';
+import { ExpenseService } from './expense.service';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 
 /** Chainable Supabase query-builder stub that records insert/update payloads. */
 function makeSupabase(result: { data: unknown; error: unknown }) {
-  const calls: { insert?: unknown; update?: unknown; eq: unknown[][] } = { eq: [] };
+  const calls: { insert?: unknown; update?: unknown; eq: unknown[][]; in: unknown[][] } = {
+    eq: [],
+    in: [],
+  };
   const builder: Record<string, unknown> = {};
   for (const method of ['select', 'order', 'gte', 'lte', 'limit']) {
     builder[method] = vi.fn(() => builder);
   }
   builder['eq'] = vi.fn((...args: unknown[]) => {
     calls.eq.push(args);
+    return builder;
+  });
+  builder['in'] = vi.fn((...args: unknown[]) => {
+    calls.in.push(args);
     return builder;
   });
   builder['insert'] = vi.fn((payload: unknown) => {
@@ -72,15 +79,19 @@ describe('ExpenseService (honor system)', () => {
     ).rejects.toThrow('insert failed');
   });
 
-  it('markExpenseReimbursed stamps date and manual method', async () => {
+  it('markReimbursed stamps date and manual method for a batch of ids', async () => {
     const { client, calls } = makeSupabase({ data: null, error: null });
+    TestBed.configureTestingModule({
+      providers: [{ provide: SUPABASE_CLIENT, useValue: client }],
+    });
+    const service = TestBed.inject(ExpenseService);
 
-    await firstValueFrom(markExpenseReimbursed(client as never, 'exp-9'));
+    await firstValueFrom(service.markReimbursed(['exp-9', 'exp-10']));
 
     expect(calls.update).toMatchObject({ reimbursed_via: 'manual' });
     expect((calls.update as { reimbursed_at: string }).reimbursed_at).toMatch(
       /^\d{4}-\d{2}-\d{2}$/,
     );
-    expect(calls.eq).toContainEqual(['id', 'exp-9']);
+    expect(calls.in).toContainEqual(['id', ['exp-9', 'exp-10']]);
   });
 });

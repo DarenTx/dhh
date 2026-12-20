@@ -1,4 +1,12 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import {
+  CORS_HEADERS,
+  errorResponse,
+  extractResponseText,
+  normalizeConfidence,
+  normalizeString,
+  toBase64,
+} from '../_shared/extract-common.ts';
 
 interface PropertyOption {
   id: string | null;
@@ -30,11 +38,6 @@ interface DocumentExtractionResponse {
   };
   extraction_status: 'completed' | 'partial';
 }
-
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
 
 const ALLOWED_BUCKET = 'documents';
 
@@ -459,51 +462,4 @@ function validatePayload(payload: Partial<ExtractDocumentRequest>): string | nul
     return 'properties must be a non-empty array';
   }
   return null;
-}
-
-function normalizeString(value: unknown): string | null {
-  if (typeof value === 'string' && value.trim().length > 0) {
-    return value.trim();
-  }
-  return null;
-}
-
-function normalizeConfidence(raw: Record<string, unknown>): Record<string, number> {
-  const result: Record<string, number> = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      result[key] = Math.max(0, Math.min(1, value));
-    } else {
-      result[key] = 0;
-    }
-  }
-  return result;
-}
-
-function extractResponseText(geminiJson: unknown): string | null {
-  try {
-    const json = geminiJson as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-    return json?.candidates?.[0]?.content?.parts?.[0]?.text ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function errorResponse(status: number, message: string): Response {
-  return new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
-  });
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
 }

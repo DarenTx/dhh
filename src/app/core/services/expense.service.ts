@@ -3,6 +3,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { fetchAllRows } from './fetch-all';
 
 export interface Expense {
   id: string;
@@ -51,17 +52,16 @@ export class ExpenseService {
 
   getAllExpenses(): Observable<ExpenseWithCategory[]> {
     return from(
-      this.supabase
-        .from('expenses')
-        .select(
-          '*, irs_expense_categories(id, name), expense_subcategories(id, name), properties(id, address_line1)',
-        )
-        .eq('is_active', true)
-        .order('date', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as ExpenseWithCategory[];
-        }),
+      fetchAllRows<ExpenseWithCategory>((fromRow, toRow) =>
+        this.supabase
+          .from('expenses')
+          .select(
+            '*, irs_expense_categories(id, name), expense_subcategories(id, name), properties(id, address_line1)',
+          )
+          .eq('is_active', true)
+          .order('date', { ascending: false })
+          .range(fromRow, toRow),
+      ),
     );
   }
 
@@ -69,19 +69,18 @@ export class ExpenseService {
     const start = new Date(year, month - 1, 1).toISOString().slice(0, 10);
     const end = new Date(year, month, 0).toISOString().slice(0, 10);
     return from(
-      this.supabase
-        .from('expenses')
-        .select(
-          '*, irs_expense_categories(id, name), expense_subcategories(id, name), properties(id, address_line1)',
-        )
-        .eq('is_active', true)
-        .gte('date', start)
-        .lte('date', end)
-        .order('date', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as ExpenseWithCategory[];
-        }),
+      fetchAllRows<ExpenseWithCategory>((fromRow, toRow) =>
+        this.supabase
+          .from('expenses')
+          .select(
+            '*, irs_expense_categories(id, name), expense_subcategories(id, name), properties(id, address_line1)',
+          )
+          .eq('is_active', true)
+          .gte('date', start)
+          .lte('date', end)
+          .order('date', { ascending: false })
+          .range(fromRow, toRow),
+      ),
     );
   }
 
@@ -174,19 +173,30 @@ export class ExpenseService {
     const start = `${year}-01-01`;
     const end = `${year}-12-31`;
     return from(
+      fetchAllRows<ExpenseWithCategory>((fromRow, toRow) =>
+        this.supabase
+          .from('expenses')
+          .select(
+            '*, irs_expense_categories(id, name), expense_subcategories(id, name), properties(id, address_line1)',
+          )
+          .eq('is_active', true)
+          .eq('property_id', propertyId)
+          .gte('date', start)
+          .lte('date', end)
+          .order('date', { ascending: false })
+          .range(fromRow, toRow),
+      ),
+    );
+  }
+
+  markReimbursed(ids: string[]): Observable<void> {
+    return from(
       this.supabase
         .from('expenses')
-        .select(
-          '*, irs_expense_categories(id, name), expense_subcategories(id, name), properties(id, address_line1)',
-        )
-        .eq('is_active', true)
-        .eq('property_id', propertyId)
-        .gte('date', start)
-        .lte('date', end)
-        .order('date', { ascending: false })
-        .then(({ data, error }) => {
+        .update({ reimbursed_at: new Date().toISOString().slice(0, 10), reimbursed_via: 'manual' })
+        .in('id', ids)
+        .then(({ error }) => {
           if (error) throw error;
-          return (data ?? []) as ExpenseWithCategory[];
         }),
     );
   }
@@ -207,20 +217,4 @@ export class ExpenseService {
         }),
     );
   }
-}
-
-export function markExpenseReimbursed(
-  supabase: SupabaseClient,
-  id: string,
-): Observable<unknown> {
-  return from(
-    supabase
-      .from('expenses')
-      .update({ reimbursed_at: new Date().toISOString().slice(0, 10), reimbursed_via: 'manual' })
-      .eq('id', id)
-      .then(({ error }) => {
-        if (error) throw error;
-        return null;
-      }),
-  );
 }

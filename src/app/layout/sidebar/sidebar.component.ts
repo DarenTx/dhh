@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
- import { NgIconComponent } from '@ng-icons/core';
+import { NgIconComponent } from '@ng-icons/core';
 import { RoleService } from '../../core/role/role.service';
 import { NAV_ITEMS, NavItem } from '../nav-config';
 import { AuthenticationService } from '../../core/auth/authentication.service';

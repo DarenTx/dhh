@@ -44,9 +44,7 @@ describe('DocumentsPage', () => {
       location: { href: '' },
       close: vi.fn(),
     };
-    const openSpy = vi
-      .spyOn(window, 'open')
-      .mockImplementation(() => fakeTab as unknown as Window);
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => fakeTab as unknown as Window);
     const doc = { id: '1', title: 'Lease', storage_path: 'documents/1/lease.pdf' } as any;
 
     component.onView(doc);

@@ -24,41 +24,201 @@ import { InspectionPhoto } from '../../inspection.types';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, NgIconComponent],
   styles: `
-    :host { display: block; padding: 1rem; }
-    .capture-btn { display: flex; align-items: center; justify-content: center; gap: 0.625rem; width: 100%; min-height: 4rem; padding: 1rem; background: var(--brand-700); color: #fff; border: none; border-radius: var(--radius); font-size: 1.125rem; font-weight: 750; cursor: pointer; box-shadow: var(--shadow); }
-    .capture-btn:active { background: var(--brand-600); }
-    .capture-btn:disabled { opacity: 0.55; cursor: default; }
-    .capture-hint { text-align: center; color: var(--muted); margin: 0.625rem 0 1.25rem; font-size: 0.9375rem; }
-    .uploading-bar { display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: var(--amber-soft); color: var(--amber); font-weight: 650; border-radius: var(--radius-sm); padding: 0.75rem 1rem; margin: 0 0 1rem; }
-    .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 1rem; }
-    .photo-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow); }
-    .photo-card.flagged { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
-    .photo-wrap { position: relative; }
-    .photo-img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; background: var(--brand-soft); }
-    .photo-img-placeholder { width: 100%; aspect-ratio: 4/3; background: var(--brand-soft); display: flex; align-items: center; justify-content: center; color: var(--muted); }
-    .flag-badge { position: absolute; top: 0.625rem; left: 0.625rem; display: inline-flex; align-items: center; gap: 0.25rem; background: var(--red); color: #fff; font-size: 0.875rem; font-weight: 700; padding: 0.3125rem 0.75rem; border-radius: 999px; }
-    .cover-badge { position: absolute; top: 0.625rem; right: 0.625rem; display: inline-flex; align-items: center; gap: 0.25rem; background: var(--brand-900); color: #fff; font-size: 0.875rem; font-weight: 700; padding: 0.3125rem 0.75rem; border-radius: 999px; }
-    .photo-body { padding: 0.875rem; display: flex; flex-direction: column; gap: 0.75rem; }
-    .photo-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-    .photo-actions .dhh-btn { min-height: 2.875rem; flex: 1 1 auto; justify-content: center; }
-    .photo-actions .is-on { background: var(--brand-soft); border-color: var(--brand-700); color: var(--brand-700); }
-    .photo-actions .flag-on { background: var(--red-soft); border-color: var(--red); color: var(--red); }
-    label.note-label { font-size: 0.9375rem; font-weight: 650; color: var(--ink); }
-    textarea { resize: vertical; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.625rem 0.75rem; font-size: 1rem; font-family: inherit; color: var(--ink); width: 100%; box-sizing: border-box; outline: none; background: #fff; }
-    textarea:focus { border-color: var(--brand-700); box-shadow: 0 0 0 3px var(--brand-soft); }
-    .empty { text-align: center; padding: 2rem 1.5rem; }
-    .empty ng-icon { color: var(--brand-700); }
-    .empty h3 { font-family: inherit; font-size: 1.1875rem; margin: 0.5rem 0 0.375rem; color: var(--ink); }
-    .empty p { color: var(--muted); margin: 0 auto; max-width: 30rem; }
+    :host {
+      display: block;
+      padding: 1rem;
+    }
+    .capture-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.625rem;
+      width: 100%;
+      min-height: 4rem;
+      padding: 1rem;
+      background: var(--brand-700);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 1.125rem;
+      font-weight: 750;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+    .capture-btn:active {
+      background: var(--brand-600);
+    }
+    .capture-btn:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    .capture-hint {
+      text-align: center;
+      color: var(--muted);
+      margin: 0.625rem 0 1.25rem;
+      font-size: 0.9375rem;
+    }
+    .uploading-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background: var(--amber-soft);
+      color: var(--amber);
+      font-weight: 650;
+      border-radius: var(--radius-sm);
+      padding: 0.75rem 1rem;
+      margin: 0 0 1rem;
+    }
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+      gap: 1rem;
+    }
+    .photo-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow);
+    }
+    .photo-card.flagged {
+      border-color: var(--red);
+      box-shadow: 0 0 0 1px var(--red);
+    }
+    .photo-wrap {
+      position: relative;
+    }
+    .photo-img {
+      width: 100%;
+      aspect-ratio: 4/3;
+      object-fit: cover;
+      display: block;
+      background: var(--brand-soft);
+    }
+    .photo-img-placeholder {
+      width: 100%;
+      aspect-ratio: 4/3;
+      background: var(--brand-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+    }
+    .flag-badge {
+      position: absolute;
+      top: 0.625rem;
+      left: 0.625rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      background: var(--red);
+      color: #fff;
+      font-size: 0.875rem;
+      font-weight: 700;
+      padding: 0.3125rem 0.75rem;
+      border-radius: 999px;
+    }
+    .cover-badge {
+      position: absolute;
+      top: 0.625rem;
+      right: 0.625rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      background: var(--brand-900);
+      color: #fff;
+      font-size: 0.875rem;
+      font-weight: 700;
+      padding: 0.3125rem 0.75rem;
+      border-radius: 999px;
+    }
+    .photo-body {
+      padding: 0.875rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .photo-actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .photo-actions .dhh-btn {
+      min-height: 2.875rem;
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+    .photo-actions .is-on {
+      background: var(--brand-soft);
+      border-color: var(--brand-700);
+      color: var(--brand-700);
+    }
+    .photo-actions .flag-on {
+      background: var(--red-soft);
+      border-color: var(--red);
+      color: var(--red);
+    }
+    label.note-label {
+      font-size: 0.9375rem;
+      font-weight: 650;
+      color: var(--ink);
+    }
+    textarea {
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 0.625rem 0.75rem;
+      font-size: 1rem;
+      font-family: inherit;
+      color: var(--ink);
+      width: 100%;
+      box-sizing: border-box;
+      outline: none;
+      background: #fff;
+    }
+    textarea:focus {
+      border-color: var(--brand-700);
+      box-shadow: 0 0 0 3px var(--brand-soft);
+    }
+    .empty {
+      text-align: center;
+      padding: 2rem 1.5rem;
+    }
+    .empty ng-icon {
+      color: var(--brand-700);
+    }
+    .empty h3 {
+      font-family: inherit;
+      font-size: 1.1875rem;
+      margin: 0.5rem 0 0.375rem;
+      color: var(--ink);
+    }
+    .empty p {
+      color: var(--muted);
+      margin: 0 auto;
+      max-width: 30rem;
+    }
   `,
   template: `
-    <input #fileInput type="file" accept="image/*" capture="environment" style="display:none" (change)="onFileSelected($event)" />
+    <input
+      #fileInput
+      type="file"
+      accept="image/*"
+      capture="environment"
+      style="display:none"
+      (change)="onFileSelected($event)"
+    />
 
     <button class="capture-btn" [disabled]="uploading()" (click)="fileInput.click()">
       <ng-icon name="heroCamera" size="24" />
       {{ uploading() ? 'Uploading photo…' : 'Add a photo' }}
     </button>
-    <p class="capture-hint">Opens your camera. One wide shot, then close-ups of anything that concerns you.</p>
+    <p class="capture-hint">
+      Opens your camera. One wide shot, then close-ups of anything that concerns you.
+    </p>
 
     @if (uploading()) {
       <p class="uploading-bar">
@@ -81,7 +241,12 @@ import { InspectionPhoto } from '../../inspection.types';
           <div class="photo-card" [class.flagged]="photo.is_flagged">
             <div class="photo-wrap">
               @if (photo.signedUrl) {
-                <img class="photo-img" [src]="photo.signedUrl" [alt]="photo.description || photo.file_name" loading="lazy" />
+                <img
+                  class="photo-img"
+                  [src]="photo.signedUrl"
+                  [alt]="photo.description || photo.file_name"
+                  loading="lazy"
+                />
               } @else {
                 <div class="photo-img-placeholder">Loading photo…</div>
               }
@@ -101,7 +266,11 @@ import { InspectionPhoto } from '../../inspection.types';
 
             <div class="photo-body">
               <div class="photo-actions">
-                <button class="dhh-btn" [class.flag-on]="photo.is_flagged" (click)="toggleFlag(photo)">
+                <button
+                  class="dhh-btn"
+                  [class.flag-on]="photo.is_flagged"
+                  (click)="toggleFlag(photo)"
+                >
                   <ng-icon name="heroFlag" size="16" />
                   {{ photo.is_flagged ? 'Concern flagged' : 'Flag concern' }}
                 </button>
@@ -117,7 +286,9 @@ import { InspectionPhoto } from '../../inspection.types';
                 }
               </div>
 
-              <label class="note-label" [attr.for]="'note-' + photo.id">Note about this photo</label>
+              <label class="note-label" [attr.for]="'note-' + photo.id"
+                >Note about this photo</label
+              >
               <textarea
                 [id]="'note-' + photo.id"
                 rows="2"
@@ -270,9 +441,6 @@ export class PhotoCaptureComponent {
     if (!timer) return;
     clearTimeout(timer);
     this.descriptionTimers.delete(photo.id);
-    const textarea = document.querySelector(
-      `textarea[data-photo-id="${photo.id}"]`,
-    ) as HTMLTextAreaElement | null;
     // Just let the debounce fire — blur ensures it was already dispatched
   }
 

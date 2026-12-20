@@ -9,9 +9,6 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import { PropertyService, PropertyWithOccupancy } from '../../core/services/property.service';
@@ -22,6 +19,7 @@ import {
   GuaranteedPaymentService,
   GuaranteedPayment,
 } from '../../core/services/guaranteed-payment.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 interface AttentionItem {
   kind: 'expiring' | 'mismatch' | 'vacant';
@@ -46,7 +44,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 @Component({
   selector: 'app-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, NgIconComponent, CurrencyPipe, DatePipe, FormsModule],
+  imports: [LoadErrorComponent, RouterLink, NgIconComponent, CurrencyPipe, DatePipe, FormsModule],
   styles: `
     .top {
       display: flex;
@@ -164,6 +162,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="your home page" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <div class="dhh-page">
       <header class="top">
         <div>
@@ -194,14 +195,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
         </form>
       </header>
 
-
       @if (loading()) {
         <p class="loading">Loading our houses…</p>
       } @else {
         @if (attention().length > 0) {
           <div class="grid">
             @for (item of attention(); track item.title + item.kind) {
-              <div class="dhh-card attention" [class.red]="item.tone === 'red'" [class.green]="item.tone === 'green'">
+              <div
+                class="dhh-card attention"
+                [class.red]="item.tone === 'red'"
+                [class.green]="item.tone === 'green'"
+              >
                 <p class="dhh-kicker">{{ item.kicker }}</p>
                 <p class="big">{{ item.title }}</p>
                 <p class="muted">{{ item.body }}</p>
@@ -248,7 +252,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
                 <a class="event" [routerLink]="event.link">
                   <span class="dot"><ng-icon [name]="event.icon" size="17" /></span>
                   <span>
-                    <p><strong>{{ event.title }}</strong></p>
+                    <p>
+                      <strong>{{ event.title }}</strong>
+                    </p>
                     <p>{{ event.body }}</p>
                     <p class="source">{{ event.date | date: 'mediumDate' }}</p>
                   </span>
@@ -271,6 +277,7 @@ export class DashboardPage implements OnInit {
   private readonly router = inject(Router);
 
   readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
   readonly properties = signal<PropertyWithOccupancy[]>([]);
   readonly leases = signal<Lease[]>([]);
   readonly recentExpenses = signal<ExpenseWithCategory[]>([]);
@@ -333,9 +340,7 @@ export class DashboardPage implements OnInit {
     }
 
     const vacant = this.properties().filter((p) => !p.isOccupied);
-    const mismatchIds = new Set(
-      items.filter((i) => i.kind === 'mismatch').map((i) => i.title),
-    );
+    const mismatchIds = new Set(items.filter((i) => i.kind === 'mismatch').map((i) => i.title));
     for (const property of vacant) {
       if (mismatchIds.has(property.address_line1)) continue;
       items.push({
@@ -348,7 +353,6 @@ export class DashboardPage implements OnInit {
         tone: 'amber',
       });
     }
-
 
     return items;
   });
@@ -385,6 +389,11 @@ export class DashboardPage implements OnInit {
     return 'Good evening';
   }
 
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.ngOnInit();
+  }
+
   ngOnInit(): void {
     this.title.setTitle('Home – DHH');
     this.propertyService.getProperties().subscribe({
@@ -392,21 +401,24 @@ export class DashboardPage implements OnInit {
         this.properties.set(properties);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
     this.leaseService.getAllLeases().subscribe({
       next: (leases) => this.leases.set(leases),
-      error: () => {},
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
     });
 
     if (this.canManage()) {
       this.expenseService.getRecentExpenses(5).subscribe({
         next: (expenses) => this.recentExpenses.set(expenses),
-        error: () => {},
+        error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
       });
       this.gpService.getRecentPayments(5).subscribe({
         next: (gps) => this.recentGPs.set(gps),
-        error: () => {},
+        error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
       });
     }
   }

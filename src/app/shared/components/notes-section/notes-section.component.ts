@@ -1,15 +1,15 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { map } from 'rxjs/operators';
 import { AuthenticationService } from '../../../core/auth/authentication.service';
 import { NotesService, NoteEntityType, Note } from '../../../core/services/notes.service';
 import { RoleService } from '../../../core/role/role.service';
+import { LoadErrorComponent } from '../load-error/load-error.component';
 
 @Component({
   selector: 'app-notes-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [LoadErrorComponent, FormsModule],
   styles: `
     :host {
       display: block;
@@ -54,7 +54,7 @@ import { RoleService } from '../../../core/role/role.service';
 
     .note-time {
       font-size: 0.75rem;
-      color: #a0aec0;
+      color: #5a6b7a;
       white-space: nowrap;
     }
 
@@ -70,7 +70,7 @@ import { RoleService } from '../../../core/role/role.service';
       border: none;
       cursor: pointer;
       font-size: 0.75rem;
-      color: #a0aec0;
+      color: #5a6b7a;
       padding: 0;
       line-height: 1;
 
@@ -80,7 +80,7 @@ import { RoleService } from '../../../core/role/role.service';
     }
 
     .empty-state {
-      color: #a0aec0;
+      color: #5a6b7a;
       font-size: 0.9375rem;
       margin: 0 0 1.5rem;
     }
@@ -137,6 +137,9 @@ import { RoleService } from '../../../core/role/role.service';
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="notes" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <h3 class="notes-header">Notes</h3>
 
     @if (loading()) {
@@ -189,11 +192,17 @@ export class NotesSectionComponent {
 
   readonly notes = signal<Note[]>([]);
   readonly loading = signal(false);
+  readonly loadError = signal<string | null>(null);
   readonly saving = signal(false);
   newContent = '';
 
   canManage(): boolean {
     return this.roles.isManagerOrAbove();
+  }
+
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.loadNotes();
   }
 
   constructor() {
@@ -211,7 +220,10 @@ export class NotesSectionComponent {
         this.notes.set(notes);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 
@@ -227,7 +239,10 @@ export class NotesSectionComponent {
         this.newContent = '';
         this.saving.set(false);
       },
-      error: () => this.saving.set(false),
+      error: (err) => {
+        this.saving.set(false);
+        this.loadError.set(err?.message ?? 'Could not save note.');
+      },
     });
   }
 
@@ -239,7 +254,10 @@ export class NotesSectionComponent {
         this.notes.update((prev) => prev.filter((n) => n.id !== note.id));
         this.saving.set(false);
       },
-      error: () => this.saving.set(false),
+      error: (err) => {
+        this.saving.set(false);
+        this.loadError.set(err?.message ?? 'Could not save note.');
+      },
     });
   }
 

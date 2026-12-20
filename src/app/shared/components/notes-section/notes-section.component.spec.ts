@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { of, Subject } from 'rxjs';
+import { describe, it, expect, vi } from 'vitest';
+import { of } from 'rxjs';
 import { NotesSectionComponent } from './notes-section.component';
 import { NotesService, Note } from '../../../core/services/notes.service';
 import { RoleService } from '../../../core/role/role.service';

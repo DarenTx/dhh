@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { extractFunctionErrorMessage } from './function-error';
 
 export interface LeaseExtractionRequest {
   extraction_draft_id?: string;
@@ -136,14 +137,4 @@ export class AiExtractionService {
         }),
     );
   }
-}
-
-async function extractFunctionErrorMessage(error: unknown): Promise<string> {
-  try {
-    const body = await (error as { context?: Response }).context?.json();
-    if (typeof body?.error === 'string') return body.error;
-  } catch {
-    // fall through to generic message
-  }
-  return (error as Error)?.message ?? 'Unknown error';
 }

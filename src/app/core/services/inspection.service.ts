@@ -257,7 +257,7 @@ export class InspectionService {
     );
   }
 
-  endInspection(id: string): Observable<void> {
+  endInspection(_id: string): Observable<void> {
     return from(Promise.resolve());
   }
 
