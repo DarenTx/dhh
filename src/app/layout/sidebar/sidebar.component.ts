@@ -1,13 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
-import { NgIconComponent } from '@ng-icons/core';
+ import { NgIconComponent } from '@ng-icons/core';
 import { RoleService } from '../../core/role/role.service';
 import { NAV_ITEMS, NavItem } from '../nav-config';
 import { AuthenticationService } from '../../core/auth/authentication.service';
-import { ApprovalService } from '../../core/services/approval.service';
 
 @Component({
   selector: 'app-sidebar',
@@ -83,21 +79,6 @@ import { ApprovalService } from '../../core/services/approval.service';
       color: #fff;
     }
 
-    .badge {
-      margin-left: auto;
-      min-width: 1.25rem;
-      height: 1.25rem;
-      padding: 0 0.375rem;
-      background: var(--amber-bright);
-      color: #3a2a05;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
     .nav-footer {
       padding-top: 0.75rem;
       border-top: 1px solid rgba(255, 255, 255, 0.14);
@@ -142,9 +123,6 @@ import { ApprovalService } from '../../core/services/approval.service';
         >
           <ng-icon [name]="item.icon" size="20" />
           <span>{{ item.label }}</span>
-          @if (badgeFor(item); as count) {
-            <span class="badge">{{ count }}</span>
-          }
         </a>
       }
       @if (moreItems().length > 0) {
@@ -153,9 +131,6 @@ import { ApprovalService } from '../../core/services/approval.service';
           <a class="nav-link" [routerLink]="item.path" routerLinkActive="active">
             <ng-icon [name]="item.icon" size="20" />
             <span>{{ item.label }}</span>
-            @if (badgeFor(item); as count) {
-              <span class="badge">{{ count }}</span>
-            }
           </a>
         }
       }
@@ -171,12 +146,6 @@ import { ApprovalService } from '../../core/services/approval.service';
 export class SidebarComponent {
   private readonly roles = inject(RoleService);
   private readonly auth = inject(AuthenticationService);
-  private readonly approvals = inject(ApprovalService);
-
-  private readonly pendingApprovals = toSignal(
-    this.approvals.getPendingCountForMe().pipe(catchError(() => of(0))),
-    { initialValue: 0 },
-  );
 
   visibleItems(): NavItem[] {
     return NAV_ITEMS.filter((item) => this.isVisible(item));
@@ -188,13 +157,6 @@ export class SidebarComponent {
 
   moreItems(): NavItem[] {
     return this.visibleItems().filter((item) => item.section === 'more');
-  }
-
-  badgeFor(item: NavItem): number {
-    if (item.badge === 'approvals' && this.roles.isManagerOrAbove()) {
-      return this.pendingApprovals();
-    }
-    return 0;
   }
 
   signOut(): void {

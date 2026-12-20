@@ -1,13 +1,9 @@
 import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIconComponent } from '@ng-icons/core';
 import { RoleService } from '../../core/role/role.service';
 import { NAV_ITEMS, NavItem } from '../nav-config';
 import { AuthenticationService } from '../../core/auth/authentication.service';
-import { ApprovalService } from '../../core/services/approval.service';
 
 @Component({
   selector: 'app-bottom-nav',
@@ -140,22 +136,6 @@ import { ApprovalService } from '../../core/services/approval.service';
       display: inline-flex;
     }
 
-    .badge {
-      position: absolute;
-      top: -0.3125rem;
-      right: -0.4375rem;
-      min-width: 1rem;
-      height: 1rem;
-      padding: 0 0.1875rem;
-      background: var(--amber-bright);
-      color: #3a2a05;
-      border-radius: 9999px;
-      font-size: 0.625rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
   `,
   template: `
     @for (item of pinnedItems(); track item.path) {
@@ -167,9 +147,6 @@ import { ApprovalService } from '../../core/services/approval.service';
       >
         <span class="icon-wrap">
           <ng-icon [name]="item.icon" size="20" />
-          @if (badgeFor(item); as count) {
-            <span class="badge">{{ count }}</span>
-          }
         </span>
         <span class="label">{{ item.label }}</span>
       </a>
@@ -216,19 +193,6 @@ import { ApprovalService } from '../../core/services/approval.service';
 export class BottomNavComponent {
   private readonly roles = inject(RoleService);
   private readonly auth = inject(AuthenticationService);
-  private readonly approvals = inject(ApprovalService);
-
-  private readonly pendingApprovals = toSignal(
-    this.approvals.getPendingCountForMe().pipe(catchError(() => of(0))),
-    { initialValue: 0 },
-  );
-
-  badgeFor(item: NavItem): number {
-    if (item.badge === 'approvals' && this.roles.isManagerOrAbove()) {
-      return this.pendingApprovals();
-    }
-    return 0;
-  }
 
   readonly menuOpen = signal(false);
 

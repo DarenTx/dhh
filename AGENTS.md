@@ -22,7 +22,7 @@ npm run test:e2e:ui  # Playwright interactive UI
 - **Supabase client** injected via `SUPABASE_CLIENT` `InjectionToken` (see `src/app/core/auth/supabase.provider.ts`) — never import `@supabase/supabase-js` directly in components or services
 - **AI extraction** via two Edge Functions (`extract-lease`, `extract-expense`) bridged by `AiExtractionService`
 
-Feature areas: `admin`, `approvals`, `audit`, `dashboard`, `expenses`, `guaranteed-payments`, `login`, `properties`, `settings`, `tenants`
+Feature areas: `admin`, `audit`, `dashboard`, `expenses`, `guaranteed-payments`, `login`, `properties`, `settings`, `tenants` (approval workflow removed 2026-12-20 — honor system)
 
 ## Conventions
 
@@ -63,6 +63,6 @@ getAll(): Observable<Expense[]> {
 ## Supabase
 
 - Migrations: `supabase/migrations/` (5 phases, chronological)
-- Edge Functions: `supabase/functions/` (`extract-lease`, `extract-expense`, `invite-user`)
+- Edge Functions: `supabase/functions/` (`extract-lease`, `extract-expense`, `extract-document`, `invite-user`, `ask-ai`, `inbound-email`, `telegram-bot`)
 - Environment config: `src/environments/environment.ts` (dev) / `environment.prod.ts` (prod)
 - Auth: PKCE flow with Google OAuth and email magic links
