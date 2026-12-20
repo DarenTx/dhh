@@ -69,7 +69,7 @@ async function businessContext(supabase: any): Promise<string> {
     supabase.from('leases').select('property_id, monthly_rent, start_date, end_date, status').eq('status', 'active').eq('is_active', true),
     supabase.from('monthly_statements')
       .select('property_id, period_start, total_income, total_expenses, disbursement')
-      .order('period_start', { ascending: false }).limit(24),
+      .order('period_start', { ascending: false }).limit(500),
   ]);
   const leaseByProperty = new Map((leases ?? []).map((l: any) => [l.property_id, l]));
   const latestByProperty = new Map<string, any>();
@@ -82,7 +82,29 @@ async function businessContext(supabase: any): Promise<string> {
     return `- ${p.address_line1}: ${lease ? `rented $${lease.monthly_rent}/mo, lease ends ${lease.end_date}` : 'no active lease (vacant)'}`
       + (stmt ? `; latest statement ${stmt.period_start}: income $${stmt.total_income}, expenses $${stmt.total_expenses}, disbursement $${stmt.disbursement}` : '');
   });
-  return `Houses (${lines.length}):\n${lines.join('\n')}`;
+  // Precomputed totals so the model never does arithmetic over rows.
+  const byYear = new Map<string, { income: number; expenses: number; disbursement: number; months: Set<string> }>();
+  const houseYear = new Map<string, { income: number; disbursement: number }>();
+  for (const st of statements ?? []) {
+    const year = String(st.period_start).slice(0, 4);
+    const y = byYear.get(year) ?? { income: 0, expenses: 0, disbursement: 0, months: new Set() };
+    y.income += Number(st.total_income); y.expenses += Number(st.total_expenses);
+    y.disbursement += Number(st.disbursement); y.months.add(String(st.period_start));
+    byYear.set(year, y);
+    const key = `${st.property_id}|${year}`;
+    const h = houseYear.get(key) ?? { income: 0, disbursement: 0 };
+    h.income += Number(st.total_income); h.disbursement += Number(st.disbursement);
+    houseYear.set(key, h);
+  }
+  const money = (n: number) => `$${n.toFixed(2)}`;
+  const yearLines = [...byYear.entries()].sort().map(([year, y]) =>
+    `- ${year} totals (${y.months.size} statement months): revenue/income ${money(y.income)}, expenses ${money(y.expenses)}, disbursements ${money(y.disbursement)}`);
+  const currentYear = String(new Date().getFullYear());
+  const houseYearLines = (properties ?? []).map((p: any) => {
+    const h = houseYear.get(`${p.id}|${currentYear}`);
+    return h ? `- ${p.address_line1} ${currentYear}: revenue ${money(h.income)}, disbursements ${money(h.disbursement)}` : null;
+  }).filter(Boolean);
+  return `Houses (${lines.length}):\n${lines.join('\n')}\n\nPortfolio statement totals by year:\n${yearLines.join('\n')}\n\nPer-house ${currentYear} totals:\n${houseYearLines.join('\n')}`;
 }
 
 // deno-lint-ignore no-explicit-any
@@ -144,7 +166,12 @@ Deno.serve(async (req: Request) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   );
 
-  // Store first, decide later. Duplicate deliveries are harmless.
+  // Store first, decide later. A redelivery (Telegram retry) or an edit
+  // of an already-seen message must not file a second note/expense, so
+  // check for the stored row before processing anything.
+  const { data: alreadySeen } = await supabase.from('telegram_messages')
+    .select('message_id').eq('chat_id', chatId).eq('message_id', msg.message_id).maybeSingle();
+  if (alreadySeen) return json({ ok: true, stored: true, duplicate: true });
   await supabase.from('telegram_messages').upsert({
     chat_id: chatId,
     message_id: msg.message_id,
@@ -222,31 +249,54 @@ Deno.serve(async (req: Request) => {
         ? await supabase.from('telegram_people').select('user_id, display_name').eq('sender_id', msg.from.id).maybeSingle()
         : { data: null };
       const description = `${receipt.store ? receipt.store + ' — ' : ''}${receipt.items ?? 'Receipt'} (via Telegram)`;
-      if (person?.user_id) {
-        const { data: expense } = await supabase.from('expenses').insert({
+      // Sanity checks before direct logging: a stray old, future-dated,
+      // or duplicate receipt (a 2023 restaurant receipt logged fine in
+      // testing) should queue for a human instead of landing straight
+      // in Owed to family.
+      const receiptDate = receipt.date ? new Date(`${receipt.date}T00:00:00Z`) : null;
+      const ageDays = receiptDate && !Number.isNaN(receiptDate.getTime())
+        ? (Date.now() - receiptDate.getTime()) / 86_400_000 : null;
+      let reviewReason: string | null = null;
+      if (ageDays === null) reviewReason = 'no readable date on the receipt';
+      else if (ageDays < -1) reviewReason = `receipt is dated in the future (${receipt.date})`;
+      else if (ageDays > 90) reviewReason = `receipt is over 90 days old (${receipt.date})`;
+      if (!reviewReason && person?.user_id && receipt.date) {
+        const { data: dupe } = await supabase.from('expenses').select('id')
+          .eq('created_by', person.user_id).eq('amount', receipt.total)
+          .eq('date', receipt.date).ilike('description', '%via Telegram%')
+          .limit(1).maybeSingle();
+        if (dupe) reviewReason = 'looks like a duplicate of an expense already logged';
+      }
+      if (person?.user_id && !reviewReason) {
+        const { data: expense, error: expenseError } = await supabase.from('expenses').insert({
           date: receipt.date ?? new Date().toISOString().slice(0, 10),
           amount: receipt.total, description, property_id: propertyId,
           status: 'approved', created_by: person.user_id,
           ...(await categoryIds(supabase, receipt.irs_category)),
         }).select('id').single();
-        if (expense?.id) {
+        if (expenseError || !expense?.id) {
+          // Never lose a receipt silently (the first test receipt failed
+          // to insert and nobody would have known): queue it instead.
+          console.error('receipt expense insert failed', String(expenseError?.message ?? 'no row').slice(0, 200));
+          reviewReason = 'the expense could not be saved automatically';
+        } else {
           const path = `receipts/${expense.id}.jpg`;
           await supabase.storage.from('documents').upload(path, bytes, { contentType: 'image/jpeg', upsert: true });
           await supabase.from('expense_evidence').insert({
             expense_id: expense.id, storage_path: path, file_name: 'receipt.jpg',
             mime_type: 'image/jpeg', uploaded_by: person.user_id,
           });
+          return json({ ok: true, filed: 'receipt-expense', amount: receipt.total });
         }
-        return json({ ok: true, filed: 'receipt-expense', amount: receipt.total });
       }
       await supabase.from('inbox_items').insert({
         kind: 'telegram_expense',
         title: `Receipt — $${receipt.total}${receipt.store ? ' at ' + receipt.store : ''}`,
-        detail: `${senderName} sent a receipt photo in Telegram: ${receipt.items ?? ''} ($${receipt.total}). Confirm who paid and log it under Owed to family.`,
+        detail: `${senderName} sent a receipt photo in Telegram: ${receipt.items ?? ''} ($${receipt.total}${receipt.date ? ', ' + receipt.date : ''}). ${reviewReason ? `Queued for review because ${reviewReason}.` : 'Confirm who paid and log it under Owed to family.'}`,
         property_id: propertyId,
-        payload: { amount: receipt.total, sender: senderName, chat_id: chatId, message_id: msg.message_id },
+        payload: { amount: receipt.total, sender: senderName, chat_id: chatId, message_id: msg.message_id, store: receipt.store ?? null, date: receipt.date ?? null, irs_category: receipt.irs_category ?? null, review_reason: reviewReason },
       });
-      return json({ ok: true, filed: 'receipt-inbox', amount: receipt.total });
+      return json({ ok: true, filed: 'receipt-inbox', amount: receipt.total, review_reason: reviewReason });
     } catch (err) {
       console.error('receipt error', String(err).slice(0, 300));
       return json({ ok: true, stored: true, receipt: 'error' });
@@ -324,7 +374,7 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
         ? await supabase.from('telegram_people').select('user_id, display_name').eq('sender_id', msg.from.id).maybeSingle()
         : { data: null };
       if (person?.user_id) {
-        await supabase.from('expenses').insert({
+        const { error: expenseError } = await supabase.from('expenses').insert({
           date: new Date().toISOString().slice(0, 10),
           amount: classified.amount,
           description: `${cleanTitle || cleanNote || `Purchase for ${classified.property_address}`} (via Telegram)`,
@@ -333,7 +383,11 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
           created_by: person.user_id,
           ...(await categoryIds(supabase, classified.irs_category)),
         });
-        return json({ ok: true, filed: 'expense-direct', person: person.display_name });
+        if (!expenseError) {
+          return json({ ok: true, filed: 'expense-direct', person: person.display_name });
+        }
+        // Fall through to the Inbox card below rather than losing it.
+        console.error('telegram expense insert failed', String(expenseError.message).slice(0, 200));
       }
       await supabase.from('inbox_items').insert({
         kind: 'telegram_expense',

@@ -20,6 +20,16 @@ the `telegram-bot` Supabase Edge Function, same pattern as email capture.
   `telegram_people`; Daren mapped 2026-12-19) log straight to Owed to
   family. From an unmapped person they go to the app Inbox for one-tap
   review, because that list needs a known person.
+- Receipt photos: the bot reads store/total/date/items, auto-picks an IRS
+  category, logs the expense (mapped person) with the receipt image
+  attached as evidence, and stays silent. A caption naming a house
+  attaches it to that house; otherwise it is LLC-wide. Text expenses are
+  categorized the same way. Guardrails (prepared 2026-12-19, deploy
+  pending): redelivered/edited messages never file twice; receipts with
+  no readable date, a future date, a date over 90 days old, or a likely
+  duplicate (same person/amount/date) queue in the Inbox with the reason
+  instead of direct logging; a failed expense insert queues in the Inbox
+  rather than vanishing silently.
 - Security: webhook secret header checked on every update, and only chat
   ids in `TELEGRAM_ALLOWED_CHAT_IDS` get answers or filing. In any other
   chat it only answers `/chatid` (which reveals that chat's own id), so
