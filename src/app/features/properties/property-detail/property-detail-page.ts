@@ -959,7 +959,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                   </p>
                   @if (property()!.latestMarketValue) {
                     <p class="hero-stat-meta">
-                      {{ property()!.latestMarketValue!.source | titlecase }} on
+                      {{ marketValueSourceLabel(property()!.latestMarketValue!.source) }} on
                       {{ property()!.latestMarketValue!.value_date | date: 'mediumDate' }}
                     </p>
                   }
@@ -1148,7 +1148,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                       {{ mv.market_value | currency: 'USD' : 'symbol' : '1.0-0' }}
                     </p>
                     <p style="margin:0;font-size:0.875rem;color:#718096">
-                      {{ mv.source | titlecase }} · {{ mv.value_date | date: 'mediumDate' }}
+                      {{ marketValueSourceLabel(mv.source) }} · {{ mv.value_date | date: 'mediumDate' }}
                     </p>
                     @if (mv.notes) {
                       <p style="margin:0.25rem 0 0;font-size:0.8125rem;color:#a0aec0">
@@ -1427,6 +1427,21 @@ export class PropertyDetailPage implements OnInit {
 
   readonly marketValues = signal<PropertyMarketValue[]>([]);
   readonly marketValuesLoading = signal(false);
+
+  marketValueSourceLabel(source: PropertyMarketValue['source']): string {
+    switch (source) {
+      case 'zillow':
+        return 'Zillow estimate';
+      case 'appraisal':
+        return 'Appraisal';
+      case 'county_assessor':
+        return 'County assessor';
+      case 'manual':
+        return 'Manual entry';
+      default:
+        return 'Other source';
+    }
+  }
 
   readonly propertyDocs = signal<DocumentWithProperty[]>([]);
   readonly propertyDocsLoading = signal(false);

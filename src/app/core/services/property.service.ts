@@ -84,6 +84,12 @@ export class PropertyService {
         .then(({ data, error }) => {
           if (error) throw error;
           const map = new Map<string, PropertyMarketValue>();
+          // Headline value prefers market estimates (Zillow/appraisal) over
+          // county assessor tax values, which run low; assessor is fallback.
+          for (const row of (data ?? []) as PropertyMarketValue[]) {
+            if (row.source === 'county_assessor') continue;
+            if (!map.has(row.property_id)) map.set(row.property_id, row);
+          }
           for (const row of (data ?? []) as PropertyMarketValue[]) {
             if (!map.has(row.property_id)) map.set(row.property_id, row);
           }
@@ -137,10 +143,11 @@ export class PropertyService {
         .select('*')
         .eq('property_id', id)
         .order('value_date', { ascending: false })
-        .limit(1)
         .then(({ data, error }) => {
           if (error) throw error;
-          return (data ?? []).length > 0 ? (data![0] as PropertyMarketValue) : null;
+          const rows = (data ?? []) as PropertyMarketValue[];
+          // Headline value prefers market estimates over county assessor tax values.
+          return rows.find((r) => r.source !== 'county_assessor') ?? rows[0] ?? null;
         }),
     );
 

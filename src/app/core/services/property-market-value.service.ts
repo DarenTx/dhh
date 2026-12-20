@@ -9,7 +9,7 @@ export interface PropertyMarketValue {
   property_id: string;
   value_date: string;
   market_value: number;
-  source: 'zillow' | 'appraisal' | 'manual' | 'other';
+  source: 'zillow' | 'appraisal' | 'county_assessor' | 'manual' | 'other';
   notes: string | null;
   created_by: string | null;
   created_at: string;
