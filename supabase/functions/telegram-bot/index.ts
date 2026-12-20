@@ -85,6 +85,14 @@ async function businessContext(supabase: any): Promise<string> {
   return `Houses (${lines.length}):\n${lines.join('\n')}`;
 }
 
+// deno-lint-ignore no-explicit-any
+async function categoryId(supabase: any, name: string | null | undefined) {
+  if (!name) return null;
+  const { data } = await supabase.from('irs_expense_categories')
+    .select('id').ilike('name', String(name).trim()).maybeSingle();
+  return data?.id ?? null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
 
@@ -192,7 +200,7 @@ Deno.serve(async (req: Request) => {
         { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [
-              { text: `Is this a purchase receipt? Caption from sender: "${text}". Houses: ${addresses.join('; ')}. Return ONLY JSON: {"is_receipt":true,"store":"","total":0,"date":"YYYY-MM-DD or null","items":"<short professional summary of items>","property_address":"<exact address from list if caption/context names one, else null>","confidence":0.0}` },
+              { text: `Is this a purchase receipt? Caption from sender: "${text}". Houses: ${addresses.join('; ')}. Return ONLY JSON: {"is_receipt":true,"store":"","total":0,"date":"YYYY-MM-DD or null","items":"<short professional summary of items>","property_address":"<exact address from list if caption/context names one, else null>","irs_category":"<one of: Advertising; Auto and travel; Cleaning and maintenance; Commissions; Insurance; Legal and other professional fees; Management fees; Mortgage interest paid to banks; Other interest; Repairs; Supplies; Taxes; Utilities; Depreciation expense or depletion; Other>","confidence":0.0}` },
               { inline_data: { mime_type: 'image/jpeg', data: b64 } },
             ]}],
             generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
@@ -214,6 +222,7 @@ Deno.serve(async (req: Request) => {
           date: receipt.date ?? new Date().toISOString().slice(0, 10),
           amount: receipt.total, description, property_id: propertyId,
           status: 'approved', created_by: person.user_id,
+          irs_category_id: await categoryId(supabase, receipt.irs_category),
         }).select('id').single();
         if (expense?.id) {
           const path = `receipts/${expense.id}.jpg`;
@@ -283,7 +292,7 @@ Deno.serve(async (req: Request) => {
     const classified = JSON.parse(await geminiText(geminiKey, model,
       `A sibling in a rental-home business group chat wrote: "${text}" (from ${senderName}).
 The houses are: ${addresses.join('; ')}.
-Return ONLY JSON: {"kind":"note|expense|none","property_address":"<exact address from list or null>","amount":0,"confidence":0.0,"title":"<short plain professional title; no profanity, slang, or editorializing>","note":"<the fact rewritten as a professional, neutral note suitable for a business record; no profanity, slang, or editorializing; keep specifics like dates, amounts, names of parts>"}
+Return ONLY JSON: {"kind":"note|expense|none","property_address":"<exact address from list or null>","amount":0,"confidence":0.0,"title":"<short plain professional title; no profanity, slang, or editorializing>","irs_category":"<one of: Advertising; Auto and travel; Cleaning and maintenance; Commissions; Insurance; Legal and other professional fees; Management fees; Mortgage interest paid to banks; Other interest; Repairs; Supplies; Taxes; Utilities; Depreciation expense or depletion; Other; only for expenses>","note":"<the fact rewritten as a professional, neutral note suitable for a business record; no profanity, slang, or editorializing; keep specifics like dates, amounts, names of parts>"}
 kind "expense" only if they clearly say they bought/paid for something for a house, with an amount. kind "note" only if it is a concrete fact about a specific house worth keeping (damage, repair, tenant, appliance). Ordinary chat, questions, and opinions are "none".`, true));
     const propertyId = classified.property_address
       ? (properties ?? []).find((p: any) =>
@@ -317,6 +326,7 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
           property_id: propertyId,
           status: 'approved',
           created_by: person.user_id,
+          irs_category_id: await categoryId(supabase, classified.irs_category),
         });
         return json({ ok: true, filed: 'expense-direct', person: person.display_name });
       }
