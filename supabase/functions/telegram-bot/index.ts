@@ -62,49 +62,324 @@ async function geminiText(apiKey: string, model: string, prompt: string, jsonMod
   return data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? '').join('') ?? '';
 }
 
+// --- Answering via Gemini tool calling (ported from ask-ai) ---
+// The model never touches the database directly; it calls these read-only
+// tools, which query with the service-role client. The chat is allowlisted
+// siblings only (checked before this runs), so no per-caller RLS scoping.
+// Totals are precomputed server-side: models sum long row lists unreliably.
+const ANSWER_TOOLS = [
+  {
+    name: 'query_properties',
+    description: 'List rental properties (address, beds/baths, sqft, year built). Combine with query_leases for rented/vacant.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING', description: 'Part of address, e.g. "3rd" or "Greenwood"' },
+    } },
+  },
+  {
+    name: 'query_leases',
+    description: 'Leases with property, rent, deposit, start/end dates, status, tenant names. Use for rent, expirations, who rents a house, occupancy (active lease = rented).',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+      status: { type: 'STRING', description: 'active or inactive' },
+    } },
+  },
+  {
+    name: 'query_monthly_statements',
+    description: 'Management-company monthly statements per house: rent collected, other income, total income (revenue), management fee, expenses, disbursement. Use for revenue/income totals, who paid or did not pay, trends. Returns precomputed totals_by_property and grand_totals — use those for sums.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+      year: { type: 'INTEGER', description: 'e.g. 2026' },
+      month: { type: 'INTEGER', description: '1-12' },
+    } },
+  },
+  {
+    name: 'query_expenses',
+    description: 'Recorded family expenses: date, amount, description, IRS category, property, who paid, reimbursed or still owed. Returns precomputed totals including unreimbursed (owed to family) total.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+      year: { type: 'INTEGER' },
+      search: { type: 'STRING', description: 'Search in description' },
+      unreimbursed_only: { type: 'BOOLEAN', description: 'Only expenses still owed to family' },
+    } },
+  },
+  {
+    name: 'query_bank_transactions',
+    description: 'Relay bank transactions (Profit First accounts). Amount sign: positive = money out, negative = money in. Returns precomputed money_in / money_out totals. Use for deposits, balances activity, whether a payment landed.',
+    parameters: { type: 'OBJECT', properties: {
+      search: { type: 'STRING', description: 'Search name/merchant' },
+      year: { type: 'INTEGER' },
+      month: { type: 'INTEGER', description: '1-12' },
+    } },
+  },
+  {
+    name: 'query_market_values',
+    description: 'Zillow market value history per house with latest value per house and portfolio total precomputed.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+    } },
+  },
+  {
+    name: 'query_documents',
+    description: 'Filed documents (leases, invoices, inspections, insurance...): title, property, date. Mention titles in the answer; Telegram cannot show the files.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+      search: { type: 'STRING' },
+    } },
+  },
+  {
+    name: 'query_notes',
+    description: 'Family notes attached to properties, newest first.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+      search: { type: 'STRING' },
+    } },
+  },
+  {
+    name: 'query_inspections',
+    description: 'Property inspections: house, type, date, rooms, flagged concerns with descriptions.',
+    parameters: { type: 'OBJECT', properties: {
+      address_contains: { type: 'STRING' },
+    } },
+  },
+];
+
 // deno-lint-ignore no-explicit-any
-async function businessContext(supabase: any): Promise<string> {
-  const [{ data: properties }, { data: leases }, { data: statements }] = await Promise.all([
-    supabase.from('properties').select('id, address_line1').eq('is_active', true).order('address_line1'),
-    supabase.from('leases').select('property_id, monthly_rent, start_date, end_date, status').eq('status', 'active').eq('is_active', true),
-    supabase.from('monthly_statements')
-      .select('property_id, period_start, total_income, total_expenses, disbursement')
-      .order('period_start', { ascending: false }).limit(500),
-  ]);
-  const leaseByProperty = new Map((leases ?? []).map((l: any) => [l.property_id, l]));
-  const latestByProperty = new Map<string, any>();
-  for (const s of statements ?? []) {
-    if (!latestByProperty.has(s.property_id)) latestByProperty.set(s.property_id, s);
+async function runAnswerTool(supabase: any, name: string, args: Record<string, unknown>): Promise<unknown> {
+  const addr = args.address_contains as string | undefined;
+  const propertyIds = async (): Promise<string[] | null> => {
+    if (!addr) return null;
+    const { data } = await supabase.from('properties').select('id').ilike('address_line1', `%${addr}%`);
+    return (data ?? []).map((p: { id: string }) => p.id);
+  };
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  switch (name) {
+    case 'query_properties': {
+      let q = supabase.from('properties')
+        .select('address_line1, city, state, zip, bedrooms, bathrooms, square_footage, year_built')
+        .eq('is_active', true).order('address_line1');
+      if (addr) q = q.ilike('address_line1', `%${addr}%`);
+      const { data, error } = await q;
+      return error ? { error: error.message } : { properties: data, count: data?.length ?? 0 };
+    }
+    case 'query_leases': {
+      const ids = await propertyIds();
+      let q = supabase.from('leases')
+        .select('start_date, end_date, monthly_rent, security_deposit, status, property:properties(address_line1), lease_tenants(tenant:tenants(first_name, last_name))')
+        .eq('is_active', true).order('start_date', { ascending: false }).limit(60);
+      if (ids) q = q.in('property_id', ids);
+      if (args.status) q = q.eq('status', args.status as string);
+      const { data, error } = await q;
+      return error ? { error: error.message } : { leases: data };
+    }
+    case 'query_monthly_statements': {
+      const ids = await propertyIds();
+      let q = supabase.from('monthly_statements')
+        .select('period_start, rent_collected, other_income, total_income, management_fee, other_expenses, total_expenses, disbursement, property:properties(address_line1)')
+        .eq('is_active', true).order('period_start').limit(300);
+      if (ids) q = q.in('property_id', ids);
+      if (args.year) {
+        const y = Number(args.year);
+        q = q.gte('period_start', `${y}-01-01`).lte('period_start', `${y}-12-31`);
+      }
+      if (args.month) {
+        const m = String(Number(args.month)).padStart(2, '0');
+        const y = Number(args.year ?? new Date().getFullYear());
+        q = q.gte('period_start', `${y}-${m}-01`).lte('period_start', `${y}-${m}-28`);
+      }
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+      const byProperty = new Map<string, Record<string, number>>();
+      const grand: Record<string, number> = { rent_collected: 0, other_income: 0, total_income: 0, total_expenses: 0, disbursement: 0, statement_rows: 0 };
+      for (const row of data ?? []) {
+        const pname = (row as any).property?.address_line1 ?? 'Unknown';
+        const t = byProperty.get(pname) ?? { rent_collected: 0, other_income: 0, total_income: 0, total_expenses: 0, disbursement: 0, months: 0 };
+        for (const k of ['rent_collected', 'other_income', 'total_income', 'total_expenses', 'disbursement']) {
+          const v = Number((row as any)[k] ?? 0);
+          t[k] = round2(t[k] + v); grand[k] = round2(grand[k] + v);
+        }
+        t.months += 1; grand.statement_rows += 1;
+        byProperty.set(pname, t);
+      }
+      return { statements: data, totals_by_property: Object.fromEntries(byProperty), grand_totals: grand,
+        note: 'Use totals_by_property and grand_totals for any sums. Do not add up statement rows yourself.' };
+    }
+    case 'query_expenses': {
+      const ids = await propertyIds();
+      let q = supabase.from('expenses')
+        .select('date, amount, description, status, reimbursed_at, created_by, property:properties(address_line1), category:irs_expense_categories(name)')
+        .eq('is_active', true).order('date', { ascending: false }).limit(200);
+      if (ids) q = q.in('property_id', ids);
+      if (args.year) {
+        const y = Number(args.year);
+        q = q.gte('date', `${y}-01-01`).lte('date', `${y}-12-31`);
+      }
+      if (args.search) q = q.ilike('description', `%${args.search}%`);
+      if (args.unreimbursed_only) q = q.is('reimbursed_at', null);
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+      const { data: roles } = await supabase.from('user_roles').select('user_id, email');
+      const emailById = new Map((roles ?? []).map((r: any) => [r.user_id, r.email]));
+      let total = 0, owedTotal = 0, owedCount = 0;
+      const owedByPerson = new Map<string, number>();
+      const expenses = (data ?? []).map((e: any) => {
+        const amt = Number(e.amount ?? 0);
+        total = round2(total + amt);
+        if (!e.reimbursed_at) {
+          owedTotal = round2(owedTotal + amt); owedCount += 1;
+          const who = emailById.get(e.created_by) ?? 'unknown';
+          owedByPerson.set(who, round2((owedByPerson.get(who) ?? 0) + amt));
+        }
+        return { ...e, paid_by: emailById.get(e.created_by) ?? null, created_by: undefined };
+      });
+      return { expenses, totals: { total, count: expenses.length, unreimbursed_total: owedTotal, unreimbursed_count: owedCount, owed_by_person_email: Object.fromEntries(owedByPerson) },
+        note: 'Use totals for sums; do not add up expense rows yourself.' };
+    }
+    case 'query_bank_transactions': {
+      let q = supabase.from('bank_transactions')
+        .select('date, name, merchant_name, amount, pending, account_name, account_mask, category')
+        .eq('is_active', true).order('date', { ascending: false }).limit(300);
+      if (args.search) q = q.or(`name.ilike.%${args.search}%,merchant_name.ilike.%${args.search}%`);
+      if (args.year) {
+        const y = Number(args.year);
+        q = q.gte('date', `${y}-01-01`).lte('date', `${y}-12-31`);
+      }
+      if (args.month) {
+        const m = String(Number(args.month)).padStart(2, '0');
+        const y = Number(args.year ?? new Date().getFullYear());
+        q = q.gte('date', `${y}-${m}-01`).lte('date', `${y}-${m}-28`);
+      }
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+      let moneyIn = 0, moneyOut = 0;
+      for (const t of data ?? []) {
+        const amt = Number((t as any).amount ?? 0);
+        if (amt < 0) moneyIn = round2(moneyIn - amt); else moneyOut = round2(moneyOut + amt);
+      }
+      return { transactions: data, totals: { money_in: moneyIn, money_out: moneyOut, count: data?.length ?? 0 },
+        note: 'Amount sign: positive = money out, negative = money in. Use totals for sums.' };
+    }
+    case 'query_market_values': {
+      const ids = await propertyIds();
+      let q = supabase.from('property_market_values')
+        .select('value_date, market_value, source, property:properties(address_line1)')
+        .order('value_date', { ascending: false }).limit(200);
+      if (ids) q = q.in('property_id', ids);
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+      const latest = new Map<string, any>();
+      for (const row of data ?? []) {
+        const pname = (row as any).property?.address_line1 ?? 'Unknown';
+        if (!latest.has(pname)) latest.set(pname, row);
+      }
+      let portfolio = 0;
+      for (const row of latest.values()) portfolio = round2(portfolio + Number(row.market_value ?? 0));
+      return { history: data, latest_by_property: Object.fromEntries(latest), latest_portfolio_total: portfolio,
+        note: 'Use latest_portfolio_total for the portfolio sum.' };
+    }
+    case 'query_documents': {
+      const ids = await propertyIds();
+      let q = supabase.from('documents')
+        .select('title, description, created_at, property:properties(address_line1)')
+        .eq('is_active', true).order('created_at', { ascending: false }).limit(40);
+      if (ids) q = q.in('property_id', ids);
+      if (args.search) q = q.or(`title.ilike.%${args.search}%,description.ilike.%${args.search}%`);
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+      return { documents: (data ?? []).map((d: any) => ({
+        title: d.title, description: d.description, created_at: d.created_at,
+        property: d.property?.address_line1 ?? null,
+      })) };
+    }
+    case 'query_notes': {
+      const ids = await propertyIds();
+      let q = supabase.from('notes')
+        .select('content, created_at, property:properties(address_line1)')
+        .eq('is_active', true).order('created_at', { ascending: false }).limit(40);
+      if (ids) q = q.in('property_id', ids);
+      if (args.search) q = q.ilike('content', `%${args.search}%`);
+      const { data, error } = await q;
+      return error ? { error: error.message } : { notes: data };
+    }
+    case 'query_inspections': {
+      const ids = await propertyIds();
+      let q = supabase.from('inspections')
+        .select('title, inspection_type, created_at, property:properties(address_line1), inspection_rooms(display_name), inspection_photos(description, is_flagged)')
+        .eq('is_active', true).order('created_at', { ascending: false }).limit(20);
+      if (ids) q = q.in('property_id', ids);
+      const { data, error } = await q;
+      if (error) return { error: error.message };
+      return { inspections: (data ?? []).map((i: any) => ({
+        title: i.title, type: i.inspection_type, date: i.created_at,
+        property: i.property?.address_line1 ?? null,
+        rooms: (i.inspection_rooms ?? []).map((r: any) => r.display_name),
+        photo_count: (i.inspection_photos ?? []).length,
+        flagged_concerns: (i.inspection_photos ?? []).filter((p: any) => p.is_flagged).map((p: any) => p.description),
+      })) };
+    }
+    default:
+      return { error: `Unknown tool ${name}` };
   }
-  const lines = (properties ?? []).map((p: any) => {
-    const lease = leaseByProperty.get(p.id);
-    const stmt = latestByProperty.get(p.id);
-    return `- ${p.address_line1}: ${lease ? `rented $${lease.monthly_rent}/mo, lease ends ${lease.end_date}` : 'no active lease (vacant)'}`
-      + (stmt ? `; latest statement ${stmt.period_start}: income $${stmt.total_income}, expenses $${stmt.total_expenses}, disbursement $${stmt.disbursement}` : '');
-  });
-  // Precomputed totals so the model never does arithmetic over rows.
-  const byYear = new Map<string, { income: number; expenses: number; disbursement: number; months: Set<string> }>();
-  const houseYear = new Map<string, { income: number; disbursement: number }>();
-  for (const st of statements ?? []) {
-    const year = String(st.period_start).slice(0, 4);
-    const y = byYear.get(year) ?? { income: 0, expenses: 0, disbursement: 0, months: new Set() };
-    y.income += Number(st.total_income); y.expenses += Number(st.total_expenses);
-    y.disbursement += Number(st.disbursement); y.months.add(String(st.period_start));
-    byYear.set(year, y);
-    const key = `${st.property_id}|${year}`;
-    const h = houseYear.get(key) ?? { income: 0, disbursement: 0 };
-    h.income += Number(st.total_income); h.disbursement += Number(st.disbursement);
-    houseYear.set(key, h);
+}
+
+async function answerWithTools(
+  // deno-lint-ignore no-explicit-any
+  supabase: any, apiKey: string, model: string,
+  question: string, history: string, senderName: string,
+): Promise<string> {
+  const today = new Date().toISOString().slice(0, 10);
+  const system = `You are the Dahl Heritage Homes assistant in a Telegram group of the three siblings who own about 12 rental houses in Yukon, Oklahoma, managed by Momentum Real Estate. Today is ${today}.
+
+Answer using the tools to query the real database — do not rely on memory for figures. Never invent numbers, dates, tenants, or documents; if the data does not answer the question, say so plainly. Use precomputed totals from tool results for sums; never add up long row lists yourself. Money is USD.
+
+Guidance:
+- Occupancy: rented = has an active lease; vacant otherwise. 1002 Elm is no longer owned (deactivated); exclude it unless asked specifically.
+- Monthly statements: total_income is revenue collected that month; disbursement is what owners received after expenses. A house "didn't pay" if total_income is 0 or far below usual rent.
+- Bank amounts: positive = money out, negative = money in.
+- Keep answers plain and brief for Telegram: a few sentences or a short list, no tables, no markdown headings. Mention the source briefly when useful (e.g. "from Momentum's December statement").
+- You are read-only in conversation: filing notes/expenses happens silently from ordinary chat, not on request here.`;
+
+  const contents: unknown[] = [{
+    role: 'user',
+    parts: [{ text: `Recent group chat:\n${history}\n\nQuestion from ${senderName}: ${question}` }],
+  }];
+
+  for (let round = 0; round < 8; round++) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents,
+          tools: [{ functionDeclarations: ANSWER_TOOLS }],
+          generationConfig: { temperature: 0.2 },
+        }),
+      },
+    );
+    if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const data = await res.json();
+    const parts = data?.candidates?.[0]?.content?.parts ?? [];
+    const calls = parts.filter((p: Record<string, unknown>) => p.functionCall);
+    if (!calls.length) {
+      const answer = parts.map((p: { text?: string }) => p.text ?? '').join('').trim();
+      if (!answer && round < 7) {
+        contents.push({ role: 'model', parts: [{ text: '(no answer yet)' }] });
+        contents.push({ role: 'user', parts: [{ text: 'Please give your final answer now, based on the tool results above.' }] });
+        continue;
+      }
+      return answer;
+    }
+    contents.push({ role: 'model', parts });
+    const responses = [];
+    for (const call of calls) {
+      const { name, args } = call.functionCall;
+      const result = await runAnswerTool(supabase, name, args ?? {});
+      responses.push({ functionResponse: { name, response: { result } } });
+    }
+    contents.push({ role: 'user', parts: responses });
   }
-  const money = (n: number) => `$${n.toFixed(2)}`;
-  const yearLines = [...byYear.entries()].sort().map(([year, y]) =>
-    `- ${year} totals (${y.months.size} statement months): revenue/income ${money(y.income)}, expenses ${money(y.expenses)}, disbursements ${money(y.disbursement)}`);
-  const currentYear = String(new Date().getFullYear());
-  const houseYearLines = (properties ?? []).map((p: any) => {
-    const h = houseYear.get(`${p.id}|${currentYear}`);
-    return h ? `- ${p.address_line1} ${currentYear}: revenue ${money(h.income)}, disbursements ${money(h.disbursement)}` : null;
-  }).filter(Boolean);
-  return `Houses (${lines.length}):\n${lines.join('\n')}\n\nPortfolio statement totals by year:\n${yearLines.join('\n')}\n\nPer-house ${currentYear} totals:\n${houseYearLines.join('\n')}`;
+  return 'That took too many steps — try asking a narrower question.';
 }
 
 // deno-lint-ignore no-explicit-any
@@ -334,8 +609,7 @@ Deno.serve(async (req: Request) => {
         ? 'Summarize what has been discussed in this chat recently: decisions, open items, anything about specific houses. Be brief.'
         : text.replace(/^\/ask(?:@\w+)?\s*/i, '').replace(new RegExp(`@${botUsername}`, 'ig'), '').trim()
           || 'Answer based on the recent chat.';
-      const answer = await geminiText(geminiKey, model,
-        `You are the Dahl Heritage Homes assistant in a Telegram group of the three siblings who own ~12 rental houses in Yukon, Oklahoma, managed by Momentum Real Estate. Answer plainly and briefly (a few sentences unless asked for detail). Never invent figures; if the data below does not answer it, say so.\n\n${await businessContext(supabase)}\n\nRecent group chat:\n${history}\n\nQuestion from ${senderName}: ${question}`);
+      const answer = await answerWithTools(supabase, geminiKey, model, question, history, senderName);
       await reply(answer.trim() || "I couldn't come up with an answer to that — try rephrasing?");
       return json({ ok: true, replied: true });
     }
