@@ -66,7 +66,7 @@ async function geminiText(apiKey: string, model: string, prompt: string, jsonMod
 async function businessContext(supabase: any): Promise<string> {
   const [{ data: properties }, { data: leases }, { data: statements }] = await Promise.all([
     supabase.from('properties').select('id, address_line1').eq('is_active', true).order('address_line1'),
-    supabase.from('leases').select('property_id, monthly_rent, start_date, end_date, status').eq('status', 'active'),
+    supabase.from('leases').select('property_id, monthly_rent, start_date, end_date, status').eq('status', 'active').eq('is_active', true),
     supabase.from('monthly_statements')
       .select('property_id, period_start, total_income, total_expenses, disbursement')
       .order('period_start', { ascending: false }).limit(24),
@@ -142,7 +142,8 @@ Deno.serve(async (req: Request) => {
     raw: msg,
   }, { onConflict: 'chat_id,message_id', ignoreDuplicates: true });
 
-  if (fromBot || !text) return json({ ok: true, stored: true });
+  if (fromBot) return json({ ok: true, stored: true });
+  if (!text && !msg.photo?.length) return json({ ok: true, stored: true });
 
   const reply = async (body: string) => {
     const sent = await telegram(token, 'sendMessage', {
@@ -168,6 +169,75 @@ Deno.serve(async (req: Request) => {
   }
 
   if (!allowedChats.has(String(chatId))) return json({ ok: true, stored: true, allowed: false });
+
+  // Receipt photo: extract and log as expense (direct if known person).
+  if (msg.photo?.length) {
+    try {
+      const fileId = msg.photo[msg.photo.length - 1].file_id;
+      const fileInfo = await telegram(token, 'getFile', { file_id: fileId });
+      const filePath = fileInfo?.result?.file_path;
+      if (!filePath) return json({ ok: true, stored: true, receipt: 'no-file' });
+      const imgRes = await fetch(`https://api.telegram.org/file/bot${token}/${filePath}`);
+      const bytes = new Uint8Array(await imgRes.arrayBuffer());
+      let b64 = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        b64 += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      b64 = btoa(b64);
+      const { data: properties } = await supabase
+        .from('properties').select('id, address_line1').eq('is_active', true);
+      const addresses = (properties ?? []).map((p: any) => p.address_line1);
+      const gemRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [
+              { text: `Is this a purchase receipt? Caption from sender: "${text}". Houses: ${addresses.join('; ')}. Return ONLY JSON: {"is_receipt":true,"store":"","total":0,"date":"YYYY-MM-DD or null","items":"<short professional summary of items>","property_address":"<exact address from list if caption/context names one, else null>","confidence":0.0}` },
+              { inline_data: { mime_type: 'image/jpeg', data: b64 } },
+            ]}],
+            generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+          }) });
+      const gemData = await gemRes.json();
+      const receipt = JSON.parse(gemData?.candidates?.[0]?.content?.parts?.map((x: any) => x.text ?? '').join('') || '{}');
+      if (!receipt.is_receipt || !(receipt.total > 0) || (receipt.confidence ?? 0) < 0.7) {
+        return json({ ok: true, stored: true, receipt: 'not-confident' });
+      }
+      const propertyId = receipt.property_address
+        ? (properties ?? []).find((p: any) => p.address_line1.toLowerCase() === String(receipt.property_address).toLowerCase())?.id ?? null
+        : null;
+      const { data: person } = msg.from?.id
+        ? await supabase.from('telegram_people').select('user_id, display_name').eq('sender_id', msg.from.id).maybeSingle()
+        : { data: null };
+      const description = `${receipt.store ? receipt.store + ' — ' : ''}${receipt.items ?? 'Receipt'} (via Telegram)`;
+      if (person?.user_id) {
+        const { data: expense } = await supabase.from('expenses').insert({
+          date: receipt.date ?? new Date().toISOString().slice(0, 10),
+          amount: receipt.total, description, property_id: propertyId,
+          status: 'approved', created_by: person.user_id,
+        }).select('id').single();
+        if (expense?.id) {
+          const path = `receipts/${expense.id}.jpg`;
+          await supabase.storage.from('documents').upload(path, bytes, { contentType: 'image/jpeg', upsert: true });
+          await supabase.from('expense_evidence').insert({
+            expense_id: expense.id, storage_path: path, file_name: 'receipt.jpg',
+            mime_type: 'image/jpeg', uploaded_by: person.user_id,
+          });
+        }
+        return json({ ok: true, filed: 'receipt-expense', amount: receipt.total });
+      }
+      await supabase.from('inbox_items').insert({
+        kind: 'telegram_expense',
+        title: `Receipt — $${receipt.total}${receipt.store ? ' at ' + receipt.store : ''}`,
+        detail: `${senderName} sent a receipt photo in Telegram: ${receipt.items ?? ''} ($${receipt.total}). Confirm who paid and log it under Owed to family.`,
+        property_id: propertyId,
+        payload: { amount: receipt.total, sender: senderName, chat_id: chatId, message_id: msg.message_id },
+      });
+      return json({ ok: true, filed: 'receipt-inbox', amount: receipt.total });
+    } catch (err) {
+      console.error('receipt error', String(err).slice(0, 300));
+      return json({ ok: true, stored: true, receipt: 'error' });
+    }
+  }
 
   // Was the bot called on?
   let botUsername = Deno.env.get('TELEGRAM_BOT_USERNAME') ?? '';
@@ -213,16 +283,23 @@ Deno.serve(async (req: Request) => {
     const classified = JSON.parse(await geminiText(geminiKey, model,
       `A sibling in a rental-home business group chat wrote: "${text}" (from ${senderName}).
 The houses are: ${addresses.join('; ')}.
-Return ONLY JSON: {"kind":"note|expense|none","property_address":"<exact address from list or null>","amount":0,"confidence":0.0,"title":"<short plain title>"}
+Return ONLY JSON: {"kind":"note|expense|none","property_address":"<exact address from list or null>","amount":0,"confidence":0.0,"title":"<short plain professional title; no profanity, slang, or editorializing>","note":"<the fact rewritten as a professional, neutral note suitable for a business record; no profanity, slang, or editorializing; keep specifics like dates, amounts, names of parts>"}
 kind "expense" only if they clearly say they bought/paid for something for a house, with an amount. kind "note" only if it is a concrete fact about a specific house worth keeping (damage, repair, tenant, appliance). Ordinary chat, questions, and opinions are "none".`, true));
     const propertyId = classified.property_address
       ? (properties ?? []).find((p: any) =>
           p.address_line1.toLowerCase() === String(classified.property_address).toLowerCase())?.id ?? null
       : null;
+    // Professional records only: never fall back to the raw chat text,
+    // which can be salty. If the classifier gave no clean rewrite, file
+    // nothing (the raw message is still in the private message log).
+    const cleanNote = String(classified.note ?? '').trim();
+    const cleanTitle = String(classified.title ?? '').trim();
     if ((classified.confidence ?? 0) >= 0.85 && propertyId && classified.kind === 'note') {
+      const content = cleanNote || cleanTitle;
+      if (!content) return json({ ok: true, stored: true, filed: 'none' });
       await supabase.from('notes').insert({
         property_id: propertyId,
-        content: `${text} (via Telegram, ${senderName})`,
+        content: `${content} (via Telegram, ${senderName})`,
         created_by_email: null,
       });
       return json({ ok: true, filed: 'note' });
@@ -236,7 +313,7 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
         await supabase.from('expenses').insert({
           date: new Date().toISOString().slice(0, 10),
           amount: classified.amount,
-          description: `${classified.title ?? text} (via Telegram)`,
+          description: `${cleanTitle || cleanNote || `Purchase for ${classified.property_address}`} (via Telegram)`,
           property_id: propertyId,
           status: 'approved',
           created_by: person.user_id,
@@ -245,8 +322,8 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
       }
       await supabase.from('inbox_items').insert({
         kind: 'telegram_expense',
-        title: classified.title ?? `Possible expense — ${classified.property_address}`,
-        detail: `${senderName} said in Telegram: "${text}" ($${classified.amount}, ${classified.property_address}). Confirm who paid and log it under Owed to family.`,
+        title: cleanTitle || `Possible expense — ${classified.property_address}`,
+        detail: `${senderName} reported a purchase in Telegram: ${cleanNote || cleanTitle || 'house purchase'} ($${classified.amount}, ${classified.property_address}). Confirm who paid and log it under Owed to family.`,
         property_id: propertyId,
         payload: { amount: classified.amount, sender: senderName, chat_id: chatId, message_id: msg.message_id },
       });
