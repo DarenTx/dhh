@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { extractFunctionErrorMessage } from './function-error';
 
 export interface AskChart {
   type: 'bar' | 'line';
@@ -34,21 +35,23 @@ export class AskAiService {
 
   ask(messages: AskMessage[]): Observable<AskResult> {
     return from(
-      this.supabase.functions.invoke('ask-ai', {
-        body: {
-          messages,
-          question: messages[messages.length - 1]?.text ?? '',
-          history: messages.slice(0, -1),
-        },
-      }).then(({ data, error }) => {
-        if (error) throw error;
-        if (data?.error) throw new Error(data.error);
-        return {
-          answer: data.answer as string,
-          charts: (data.charts ?? []) as AskChart[],
-          documents: (data.documents ?? []) as AskDocument[],
-        };
-      }),
+      this.supabase.functions
+        .invoke('ask-ai', {
+          body: {
+            messages,
+            question: messages[messages.length - 1]?.text ?? '',
+            history: messages.slice(0, -1),
+          },
+        })
+        .then(async ({ data, error }) => {
+          if (error) throw new Error(await extractFunctionErrorMessage(error));
+          if (data?.error) throw new Error(data.error);
+          return {
+            answer: data.answer as string,
+            charts: (data.charts ?? []) as AskChart[],
+            documents: (data.documents ?? []) as AskDocument[],
+          };
+        }),
     );
   }
 }

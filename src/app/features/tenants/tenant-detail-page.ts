@@ -7,6 +7,7 @@ import { Lease, LeaseService } from '../../core/services/lease.service';
 import { RoleService } from '../../core/role/role.service';
 import { NotesSectionComponent } from '../../shared/components/notes-section/notes-section.component';
 import { TenantFormComponent } from '../properties/tenant-form/tenant-form.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 type TabId = 'info' | 'leases' | 'notes';
 
@@ -19,7 +20,13 @@ const TABS: { id: TabId; label: string }[] = [
 @Component({
   selector: 'app-tenant-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, NgIconComponent, NotesSectionComponent, TenantFormComponent],
+  imports: [
+    LoadErrorComponent,
+    RouterLink,
+    NgIconComponent,
+    NotesSectionComponent,
+    TenantFormComponent,
+  ],
   styles: `
     .breadcrumb {
       display: flex;
@@ -107,7 +114,7 @@ const TABS: { id: TabId; label: string }[] = [
 
     .detail-label {
       font-size: 0.8125rem;
-      color: #a0aec0;
+      color: #5a6b7a;
       margin: 0;
     }
     .detail-value {
@@ -159,7 +166,7 @@ const TABS: { id: TabId; label: string }[] = [
     }
 
     .empty {
-      color: #a0aec0;
+      color: #5a6b7a;
     }
     .loading {
       color: #718096;
@@ -194,6 +201,9 @@ const TABS: { id: TabId; label: string }[] = [
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="this tenant" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <nav class="breadcrumb">
       <a routerLink="/tenants">Tenants</a>
       <span>/</span>
@@ -245,7 +255,7 @@ const TABS: { id: TabId; label: string }[] = [
                   </div>
                 }
               } @else {
-                <p style="color:#a0aec0;font-size:0.875rem;">
+                <p style="color:#5a6b7a;font-size:0.875rem;">
                   Contact details are visible to managers only.
                 </p>
               }
@@ -309,6 +319,7 @@ export class TenantDetailPage implements OnInit {
 
   readonly tabs = TABS;
   readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
   readonly tenant = signal<Tenant | null>(null);
   readonly activeTab = signal<TabId>('info');
 
@@ -324,6 +335,11 @@ export class TenantDetailPage implements OnInit {
     return this.roles.isManagerOrAbove();
   }
 
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.ngOnInit();
+  }
+
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id')!;
     this.tenantService.getTenant(id).subscribe({
@@ -333,7 +349,10 @@ export class TenantDetailPage implements OnInit {
         this.loading.set(false);
         this.loadLeases(id);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 
@@ -344,7 +363,10 @@ export class TenantDetailPage implements OnInit {
         this.leases.set(leases);
         this.leasesLoading.set(false);
       },
-      error: () => this.leasesLoading.set(false),
+      error: (err) => {
+        this.leasesLoading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 

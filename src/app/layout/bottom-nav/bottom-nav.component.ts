@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
- import { RouterLink, RouterLinkActive } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIconComponent } from '@ng-icons/core';
 import { RoleService } from '../../core/role/role.service';
 import { NAV_ITEMS, NavItem } from '../nav-config';
@@ -14,7 +14,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       display: flex;
       align-items: stretch;
       background: var(--brand-900);
-      border-top: 1px solid rgba(255,255,255,0.12);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
       height: 100%;
       position: relative;
     }
@@ -135,7 +135,6 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       position: relative;
       display: inline-flex;
     }
-
   `,
   template: `
     @for (item of pinnedItems(); track item.path) {

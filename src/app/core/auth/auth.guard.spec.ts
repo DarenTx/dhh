@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { provideRouter, Router, UrlTree } from '@angular/router';
 import { of } from 'rxjs';
 import { authGuard } from './auth.guard';

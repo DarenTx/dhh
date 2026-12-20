@@ -9,13 +9,12 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
-import { from } from 'rxjs';
-import { SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_CLIENT } from '../../core/auth/supabase.provider';
 import { ExpenseService, ExpenseWithCategory } from '../../core/services/expense.service';
 import { ExpenseFormComponent } from './expense-form/expense-form.component';
 import { RoleService } from '../../core/role/role.service';
 import { BankService, BankAccount, BankTransaction } from '../../core/services/bank.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
+import { AdminService } from '../../core/services/admin.service';
 
 interface MonthGroup {
   year: number;
@@ -29,7 +28,7 @@ interface MonthGroup {
 @Component({
   selector: 'app-expenses-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIconComponent, ExpenseFormComponent, RouterLink],
+  imports: [LoadErrorComponent, NgIconComponent, ExpenseFormComponent, RouterLink],
   styles: `
     .page-header {
       display: flex;
@@ -249,11 +248,34 @@ interface MonthGroup {
       font-weight: 740;
       margin: 0 0 0.25rem;
     }
-    .owed-items { display:flex; flex-direction:column; margin-top:0.75rem; border-top:1px solid var(--line); }
-    .owed-item { display:flex; justify-content:space-between; gap:1rem; padding:0.65rem 0; border-bottom:1px solid var(--line); color:inherit; text-decoration:none; }
-    .owed-item:last-child { border-bottom:none; }
-    .owed-item-main { display:flex; flex-direction:column; gap:0.15rem; min-width:0; }
-    .owed-item-main span { color:var(--muted); font-size:0.875rem; }
+    .owed-items {
+      display: flex;
+      flex-direction: column;
+      margin-top: 0.75rem;
+      border-top: 1px solid var(--line);
+    }
+    .owed-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.65rem 0;
+      border-bottom: 1px solid var(--line);
+      color: inherit;
+      text-decoration: none;
+    }
+    .owed-item:last-child {
+      border-bottom: none;
+    }
+    .owed-item-main {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-width: 0;
+    }
+    .owed-item-main span {
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
     .owed-actions {
       display: flex;
       gap: 0.5rem;
@@ -292,17 +314,37 @@ interface MonthGroup {
       margin-bottom: 1rem;
     }
     @media (max-width: 900px) {
-      .bank-grid { grid-template-columns: 1fr; }
+      .bank-grid {
+        grid-template-columns: 1fr;
+      }
     }
-    .bank-grid .big { font-size: 1.375rem; font-weight: 760; margin: 0.125rem 0 0.25rem; }
-    .bank-total .big { font-size: 2.25rem; font-weight: 800; margin: 0.125rem 0 0.25rem; }
+    .bank-grid .big {
+      font-size: 1.375rem;
+      font-weight: 760;
+      margin: 0.125rem 0 0.25rem;
+    }
+    .bank-total .big {
+      font-size: 2.25rem;
+      font-weight: 800;
+      margin: 0.125rem 0 0.25rem;
+    }
     .bank-row {
-      display: flex; justify-content: space-between; gap: 1rem;
-      padding: 0.625rem 0; border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.625rem 0;
+      border-bottom: 1px solid var(--line);
     }
-    .bank-row:last-child { border-bottom: 0; }
-    .bank-amt { font-weight: 700; white-space: nowrap; }
-    .bank-amt.in { color: var(--brand-700); }
+    .bank-row:last-child {
+      border-bottom: 0;
+    }
+    .bank-amt {
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .bank-amt.in {
+      color: var(--brand-700);
+    }
     .modal h2 {
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
@@ -311,10 +353,15 @@ interface MonthGroup {
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="expenses" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <div class="page-header">
       <div>
         <h1 class="dhh-page-title">Money</h1>
-        <p class="dhh-page-sub">Only what needs a decision, up top. Details are here when you want them.</p>
+        <p class="dhh-page-sub">
+          Only what needs a decision, up top. Details are here when you want them.
+        </p>
       </div>
       @if (canManage()) {
         <button class="btn-add" (click)="showForm.set(true)">
@@ -328,7 +375,10 @@ interface MonthGroup {
       <h2>Owed to family</h2>
       @if (owedByPerson().length === 0) {
         <div class="dhh-card">
-          <p style="margin:0"><strong>All settled.</strong> <span style="color:var(--muted)">Nobody is waiting on a reimbursement.</span></p>
+          <p style="margin:0">
+            <strong>All settled.</strong>
+            <span style="color:var(--muted)">Nobody is waiting on a reimbursement.</span>
+          </p>
         </div>
       } @else {
         <div class="owed-list">
@@ -337,11 +387,15 @@ interface MonthGroup {
               <p class="dhh-kicker">Reimbursement owed</p>
               <p class="big">{{ person.name }} — \${{ person.total.toFixed(2) }}</p>
               <p style="color:var(--muted);margin:0">
-                {{ person.count }} purchase{{ person.count === 1 ? '' : 's' }}, oldest {{ person.oldest }}.
-                Pay by Relay ACH and it closes automatically, or mark paid below.
+                {{ person.count }} purchase{{ person.count === 1 ? '' : 's' }}, oldest
+                {{ person.oldest }}. Pay by Relay ACH and it closes automatically, or mark paid
+                below.
               </p>
               <div class="owed-actions">
-                <button class="dhh-btn" (click)="expandedOwed.set(expandedOwed() === person.name ? null : person.name)">
+                <button
+                  class="dhh-btn"
+                  (click)="expandedOwed.set(expandedOwed() === person.name ? null : person.name)"
+                >
                   {{ expandedOwed() === person.name ? 'Hide purchases' : 'See purchases' }}
                 </button>
                 <button class="dhh-btn dhh-btn--primary" (click)="markPersonReimbursed(person)">
@@ -354,7 +408,14 @@ interface MonthGroup {
                     <a class="owed-item" [routerLink]="['/expenses', item.id]">
                       <span class="owed-item-main">
                         <strong>{{ item.description }}</strong>
-                        <span>{{ item.date }}@if (item.properties?.address_line1) { · {{ item.properties?.address_line1 }} }@else { · LLC-wide }</span>
+                        <span
+                          >{{ item.date }}
+                          @if (item.properties?.address_line1) {
+                            · {{ item.properties?.address_line1 }}
+                          } @else {
+                            · LLC-wide
+                          }
+                        </span>
                       </span>
                       <strong>\${{ item.amount }}</strong>
                     </a>
@@ -385,7 +446,9 @@ interface MonthGroup {
         </div>
         <div class="dhh-card">
           <p class="dhh-kicker">Hours</p>
-          <p class="big"><a routerLink="/guaranteed-payments" style="color:inherit">Guaranteed payments</a></p>
+          <p class="big">
+            <a routerLink="/guaranteed-payments" style="color:inherit">Guaranteed payments</a>
+          </p>
           <p style="color:var(--muted);margin:0">family hours and payouts live there</p>
         </div>
       </div>
@@ -396,13 +459,17 @@ interface MonthGroup {
         <h2>Relay bank</h2>
         <div class="dhh-card bank-total" style="margin-bottom:1rem">
           <p class="dhh-kicker">Total across all Relay accounts</p>
-          <p class="big">\${{ bankTotal().toLocaleString('en-US', {minimumFractionDigits: 2}) }}</p>
+          <p class="big">
+            \${{ bankTotal().toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+          </p>
         </div>
         <div class="bank-grid">
           @for (acct of bankAccounts(); track acct.account_id) {
             <div class="dhh-card">
               <p class="dhh-kicker">{{ shortAccount(acct.name) }} ··{{ acct.mask }}</p>
-              <p class="big">\${{ Number(acct.current).toLocaleString('en-US', {minimumFractionDigits: 2}) }}</p>
+              <p class="big">
+                \${{ Number(acct.current).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+              </p>
             </div>
           }
         </div>
@@ -413,7 +480,8 @@ interface MonthGroup {
               <span>
                 {{ t.merchant_name ?? t.name }}
                 <span style="color:var(--muted);font-size:0.875rem">
-                  · {{ t.date }} · {{ shortAccount(t.account_name) }}{{ t.pending ? ' · pending' : '' }}
+                  · {{ t.date }} · {{ shortAccount(t.account_name)
+                  }}{{ t.pending ? ' · pending' : '' }}
                 </span>
               </span>
               <span class="bank-amt" [class.in]="t.amount < 0">
@@ -473,7 +541,11 @@ interface MonthGroup {
                       </span>
                     </div>
                     <div class="expense-right">
-                      <span class="status-badge status-{{ expense.reimbursed_at ? 'reimbursed' : 'owed' }}">
+                      <span
+                        class="status-badge status-{{
+                          expense.reimbursed_at ? 'reimbursed' : 'owed'
+                        }}"
+                      >
                         {{ expense.reimbursed_at ? 'reimbursed' : 'owed' }}
                       </span>
                       <span class="expense-amount">\${{ expense.amount.toFixed(2) }}</span>
@@ -499,13 +571,14 @@ interface MonthGroup {
 })
 export class ExpensesPage implements OnInit {
   private readonly expenseService = inject(ExpenseService);
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly adminService = inject(AdminService);
   private readonly roles = inject(RoleService);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly bankService = inject(BankService);
 
   readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
   readonly showForm = signal(false);
   private readonly raw = signal<ExpenseWithCategory[]>([]);
   private readonly openMonths = signal<Set<string>>(new Set<string>());
@@ -529,11 +602,28 @@ export class ExpensesPage implements OnInit {
   }
 
   readonly owedByPerson = computed(() => {
-    const map = new Map<string, { name: string; total: number; count: number; oldest: string; ids: string[]; items: ExpenseWithCategory[] }>();
+    const map = new Map<
+      string,
+      {
+        name: string;
+        total: number;
+        count: number;
+        oldest: string;
+        ids: string[];
+        items: ExpenseWithCategory[];
+      }
+    >();
     for (const e of this.raw()) {
       if (e.status === 'rejected' || e.reimbursed_at) continue;
       const name = (e.created_by && this.users().get(e.created_by)) || 'Family';
-      const entry = map.get(name) ?? { name, total: 0, count: 0, oldest: e.date, ids: [], items: [] };
+      const entry = map.get(name) ?? {
+        name,
+        total: 0,
+        count: 0,
+        oldest: e.date,
+        ids: [],
+        items: [],
+      };
       entry.total += Number(e.amount);
       entry.count += 1;
       entry.oldest = entry.oldest < e.date ? entry.oldest : e.date;
@@ -542,21 +632,15 @@ export class ExpensesPage implements OnInit {
       map.set(name, entry);
     }
     return [...map.values()]
-      .map((person) => ({ ...person, items: person.items.sort((a, b) => a.date.localeCompare(b.date)) }))
+      .map((person) => ({
+        ...person,
+        items: person.items.sort((a, b) => a.date.localeCompare(b.date)),
+      }))
       .sort((a, b) => b.total - a.total);
   });
 
   markPersonReimbursed(person: { name: string; ids: string[] }): void {
-    from(
-      this.supabase
-        .from('expenses')
-        .update({ reimbursed_at: new Date().toISOString().slice(0, 10), reimbursed_via: 'manual' })
-        .in('id', person.ids)
-        .then(({ error }) => {
-          if (error) throw error;
-          return null;
-        }),
-    ).subscribe({
+    this.expenseService.markReimbursed(person.ids).subscribe({
       next: () => {
         this.actionMessage.set(`Marked ${person.name} reimbursed.`);
         this.loadAll();
@@ -610,34 +694,37 @@ export class ExpensesPage implements OnInit {
     return this.roles.isManagerOrAbove();
   }
 
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.loadAll();
+    this.loadUsers();
+  }
+
   ngOnInit(): void {
     this.title.setTitle('Money – DHH');
     this.loadUsers();
     this.loadAll();
     this.bankService.getAccounts().subscribe({
       next: (rows) => this.bankAccounts.set(rows),
-      error: () => this.bankAccounts.set([]),
+      error: (err) => {
+        this.bankAccounts.set([]);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
     this.bankService.getRecentTransactions(20).subscribe({
       next: (rows) => this.bankTxns.set(rows),
-      error: () => this.bankTxns.set([]),
+      error: (err) => {
+        this.bankTxns.set([]);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 
   private loadUsers(): void {
-    from(
-      this.supabase
-        .from('user_roles')
-        .select('user_id, first_name, last_name, email')
-        .then(({ data }) => {
-          const map = new Map<string, string>();
-          for (const u of data ?? []) {
-            const name = [u.first_name, u.last_name].filter(Boolean).join(' ');
-            map.set(u.user_id, name || u.email);
-          }
-          return map;
-        }),
-    ).subscribe((m) => this.users.set(m));
+    this.adminService.getUserNameMap().subscribe({
+      next: (m) => this.users.set(m),
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
+    });
   }
 
   private loadAll(): void {
@@ -652,7 +739,10 @@ export class ExpensesPage implements OnInit {
         }
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 

@@ -44,7 +44,7 @@ import { PropertyWithOccupancy } from '../../../core/services/property.service';
       display: flex;
       align-items: center;
       justify-content: center;
-      color: rgba(255,255,255,0.85);
+      color: rgba(255, 255, 255, 0.85);
     }
 
     .body {

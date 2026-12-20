@@ -1,4 +1,14 @@
-﻿import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+import {
+  CORS_HEADERS,
+  errorResponse,
+  extractResponseText,
+  normalizeConfidenceFields,
+  normalizeDate,
+  normalizeNumber,
+  normalizeString,
+  toBase64,
+} from '../_shared/extract-common.ts';
 
 interface ExtractExpenseRequest {
   extraction_draft_id?: string;
@@ -31,11 +41,6 @@ interface ExpenseExtractionResponse {
   };
   extraction_status: 'completed' | 'partial';
 }
-
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
 
 const ALLOWED_BUCKET = 'expense-evidence';
 const ALLOWED_MIME_TYPES = new Set([
@@ -225,14 +230,18 @@ Deno.serve(async (req: Request) => {
       let waitMs = Math.min(5_000 * 2 ** attempt, 60_000);
       try {
         const rateLimitBody = await geminiResponse.clone().json();
-        const retryDelaySec: number | undefined = rateLimitBody?.error?.details?.find(
-          (d: { '@type': string; retryDelay?: string }) =>
-            d['@type'] === 'type.googleapis.com/google.rpc.RetryInfo',
-        )?.retryDelay?.replace('s', '');
+        const retryDelaySec: number | undefined = rateLimitBody?.error?.details
+          ?.find(
+            (d: { '@type': string; retryDelay?: string }) =>
+              d['@type'] === 'type.googleapis.com/google.rpc.RetryInfo',
+          )
+          ?.retryDelay?.replace('s', '');
         if (retryDelaySec) {
           waitMs = Math.min(parseFloat(retryDelaySec) * 1_000 + 500, 65_000);
         }
-      } catch { /* ignore parse errors */ }
+      } catch {
+        /* ignore parse errors */
+      }
 
       console.warn(`Gemini 429 on attempt ${attempt + 1}; retrying in ${waitMs}ms`);
       await new Promise((resolve) => setTimeout(resolve, waitMs));
@@ -245,14 +254,7 @@ Deno.serve(async (req: Request) => {
         geminiResponse.status === 429
           ? 'AI provider rate limit reached. Please wait a moment and try again.'
           : 'Failed to extract expense data via provider';
-      return await failureResponse(
-        adminClient,
-        draftId,
-        startedAt,
-        userMessage,
-        502,
-        details,
-      );
+      return await failureResponse(adminClient, draftId, startedAt, userMessage, 502, details);
     }
 
     const geminiJson = await geminiResponse.json();
@@ -446,61 +448,9 @@ function validatePayload(payload: Partial<ExtractExpenseRequest>): string | null
   return null;
 }
 
-function normalizeNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return Math.round(value * 100) / 100;
-  }
-  if (typeof value === 'string') {
-    const parsed = Number(value.replace(/[^0-9.-]/g, ''));
-    if (Number.isFinite(parsed)) {
-      return Math.round(parsed * 100) / 100;
-    }
-  }
-  return null;
-}
-
-function normalizeDate(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
-}
-
-function normalizeString(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return trimmed.length ? trimmed : null;
-}
-
 function normalizeConfidence(input: Record<string, number>): Record<string, number> {
-  const fields = ['date', 'amount', 'description', 'vendor', 'category_name', 'subcategory_name'];
-  const output: Record<string, number> = {};
-  for (const field of fields) {
-    const raw = input[field];
-    output[field] =
-      typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
-  }
-  return output;
-}
-
-function extractResponseText(geminiResponse: unknown): string | null {
-  const candidate = geminiResponse as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  return candidate.candidates?.[0]?.content?.parts?.[0]?.text ?? null;
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (const b of bytes) {
-    binary += String.fromCharCode(b);
-  }
-  return btoa(binary);
-}
-
-function errorResponse(status: number, message: string): Response {
-  return new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
-  });
+  return normalizeConfidenceFields(
+    ['date', 'amount', 'description', 'vendor', 'category_name', 'subcategory_name'],
+    input,
+  );
 }

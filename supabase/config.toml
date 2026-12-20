@@ -1,0 +1,26 @@
+# Pin Edge Function JWT verification so a redeploy-from-scratch cannot
+# silently change the security posture (2026-12-20 code-quality review).
+# inbound-email and telegram-bot are webhooks authenticated by their own
+# secrets/signatures, so the gateway must not require a Supabase JWT.
+# Everything else is called by the signed-in app and requires one.
+
+[functions.ask-ai]
+verify_jwt = true
+
+[functions.extract-document]
+verify_jwt = true
+
+[functions.extract-expense]
+verify_jwt = true
+
+[functions.extract-lease]
+verify_jwt = true
+
+[functions.inbound-email]
+verify_jwt = false
+
+[functions.invite-user]
+verify_jwt = true
+
+[functions.telegram-bot]
+verify_jwt = false

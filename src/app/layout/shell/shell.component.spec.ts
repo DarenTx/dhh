@@ -145,9 +145,9 @@ describe('SidebarComponent nav items by role', () => {
     return fixture.componentInstance;
   }
 
-  it('shows 7 items for view_only (Home, Houses, Inbox, Ask, Documents, Tenants, Audit)', async () => {
+  it('shows 6 items for view_only (Home, Houses, Inbox, Ask, Documents, Tenants)', async () => {
     const sidebar = await createSidebarFixture('view_only');
-    expect(sidebar.visibleItems().length).toBe(7);
+    expect(sidebar.visibleItems().length).toBe(6);
   });
 
   it('shows 10 items for manager (all except Admin)', async () => {

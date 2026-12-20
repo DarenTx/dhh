@@ -2,6 +2,8 @@ import { inject, Injectable } from '@angular/core';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { extractFunctionErrorMessage } from './function-error';
+import { map } from 'rxjs/operators';
 
 export type UserRole = 'admin' | 'manager' | 'view_only';
 
@@ -33,6 +35,24 @@ export class AdminService {
     );
   }
 
+  /** user_id -> display name (full name, falling back to email). */
+  getUserNameMap(): Observable<Map<string, string>> {
+    return this.getUsers().pipe(
+      map((users) => {
+        const nameMap = new Map<string, string>();
+        for (const u of users) {
+          const name = [u.first_name, u.last_name].filter(Boolean).join(' ');
+          nameMap.set(u.user_id, name || u.email);
+        }
+        return nameMap;
+      }),
+    );
+  }
+
+  getUserName(userId: string): Observable<string | null> {
+    return this.getUserNameMap().pipe(map((nameMap) => nameMap.get(userId) ?? null));
+  }
+
   inviteUser(
     email: string,
     role: UserRole,
@@ -44,8 +64,8 @@ export class AdminService {
         .invoke('invite-user', {
           body: { email, role, first_name: firstName, last_name: lastName },
         })
-        .then(({ error }) => {
-          if (error) throw error;
+        .then(async ({ error }) => {
+          if (error) throw new Error(await extractFunctionErrorMessage(error));
         }),
     );
   }

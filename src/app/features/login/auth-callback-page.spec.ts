@@ -5,9 +5,9 @@ import { provideLocationMocks } from '@angular/common/testing';
 import { AuthCallbackPage } from './auth-callback-page';
 import { AuthenticationService } from '../../core/auth/authentication.service';
 import { SUPABASE_CLIENT } from '../../core/auth/supabase.provider';
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
-@Component({ template: '' })
+@Component({ template: '', changeDetection: ChangeDetectionStrategy.OnPush })
 class StubComponent {}
 
 function mockAuth(handleFn = vi.fn().mockResolvedValue(undefined)) {

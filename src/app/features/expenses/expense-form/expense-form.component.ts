@@ -45,7 +45,7 @@ type WizardStep = 1 | 2 | 3;
       align-items: center;
       gap: 0.5rem;
       font-size: 0.875rem;
-      color: #a0aec0;
+      color: #5a6b7a;
 
       &.active {
         color: #2b6cb0;
@@ -113,7 +113,7 @@ type WizardStep = 1 | 2 | 3;
     }
 
     .drop-icon {
-      color: #a0aec0;
+      color: #5a6b7a;
       margin-bottom: 0.5rem;
       display: flex;
     }
@@ -126,7 +126,7 @@ type WizardStep = 1 | 2 | 3;
 
     .drop-hint {
       font-size: 0.8125rem;
-      color: #a0aec0;
+      color: #5a6b7a;
       margin: 0.375rem 0 0;
     }
 

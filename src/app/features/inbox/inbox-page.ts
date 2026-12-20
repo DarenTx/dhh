@@ -2,9 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import { RoleService } from '../../core/role/role.service';
-import { SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_CLIENT } from '../../core/auth/supabase.provider';
-import { from } from 'rxjs';
+import { InboxItem, InboxService } from '../../core/services/inbox.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 interface PreviewItem {
   id: number;
@@ -26,7 +25,7 @@ interface PreviewItem {
 @Component({
   selector: 'app-inbox-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIconComponent],
+  imports: [LoadErrorComponent, NgIconComponent],
   styles: `
     .empty {
       text-align: center;
@@ -89,11 +88,14 @@ interface PreviewItem {
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="the inbox" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <div class="dhh-page">
       <h1 class="dhh-page-title">Inbox</h1>
       <p class="dhh-page-sub">
-        When the management company emails or group-texts us, we'll read it and file it to the
-        right house. When we're not sure which house, it will show up here — one tap, no typing.
+        When the management company emails or group-texts us, we'll read it and file it to the right
+        house. When we're not sure which house, it will show up here — one tap, no typing.
       </p>
 
       <div style="margin-top:1.5rem">
@@ -103,8 +105,8 @@ interface PreviewItem {
               <ng-icon name="heroInbox" size="44" />
               <h2>All caught up</h2>
               <p>
-                Nothing needs a decision. When email capture can't confidently match something
-                to a house, it will appear here for a quick tap.
+                Nothing needs a decision. When email capture can't confidently match something to a
+                house, it will appear here for a quick tap.
               </p>
               <button class="dhh-btn" (click)="previewOn.set(true)">
                 <ng-icon name="heroEye" size="16" />
@@ -131,15 +133,17 @@ interface PreviewItem {
           <div class="preview-note">
             <ng-icon name="heroExclamationTriangle" size="20" />
             <p>
-              <strong>Preview only.</strong> These are example items showing how one-tap filing
-              will feel. Nothing here is real, and tapping a choice only dismisses the example.
+              <strong>Preview only.</strong> These are example items showing how one-tap filing will
+              feel. Nothing here is real, and tapping a choice only dismisses the example.
             </p>
           </div>
 
           @if (previewItems().length === 0) {
             <div class="dhh-card empty">
               <h2>All caught up</h2>
-              <p>That's the whole preview. In the real inbox, filed items land on the house's page.</p>
+              <p>
+                That's the whole preview. In the real inbox, filed items land on the house's page.
+              </p>
               <button class="dhh-btn" (click)="resetPreview()">See the preview again</button>
               <button class="dhh-btn" (click)="previewOn.set(false)">Back to the real inbox</button>
             </div>
@@ -181,7 +185,9 @@ interface PreviewItem {
           }
 
           @if (toast()) {
-            <div><span class="toast">{{ toast() }}</span></div>
+            <div>
+              <span class="toast">{{ toast() }}</span>
+            </div>
           }
         }
       </div>
@@ -190,8 +196,9 @@ interface PreviewItem {
 })
 export class InboxPage implements OnInit {
   private readonly roles = inject(RoleService);
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
-  readonly liveItems = signal<any[]>([]);
+  private readonly inboxService = inject(InboxService);
+  readonly liveItems = signal<InboxItem[]>([]);
+  readonly loadError = signal<string | null>(null);
   private readonly title = inject(Title);
 
   readonly previewOn = signal(false);
@@ -202,33 +209,27 @@ export class InboxPage implements OnInit {
     return this.roles.isManagerOrAbove();
   }
 
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.loadLive();
+  }
+
   ngOnInit(): void {
     this.title.setTitle('Inbox – DHH');
-    from(
-      this.supabase
-        .from('inbox_items')
-        .select('*')
-        .eq('status', 'open')
-        .order('created_at', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data ?? [];
-        }),
-    ).subscribe({ next: (rows) => this.liveItems.set(rows), error: () => {} });
+    this.loadLive();
+  }
+
+  private loadLive(): void {
+    this.inboxService.getOpenItems().subscribe({
+      next: (rows) => this.liveItems.set(rows),
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
+    });
   }
 
   dismissLive(id: string): void {
-    from(
-      this.supabase
-        .from('inbox_items')
-        .update({ status: 'dismissed', resolved_at: new Date().toISOString() })
-        .eq('id', id)
-        .then(({ error }) => {
-          if (error) throw error;
-          return null;
-        }),
-    ).subscribe({
+    this.inboxService.dismissItem(id).subscribe({
       next: () => this.liveItems.update((items) => items.filter((i) => i.id !== id)),
+      error: (err) => this.loadError.set(err?.message ?? 'Could not dismiss item.'),
     });
   }
 

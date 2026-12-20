@@ -22,6 +22,22 @@ export class InspectionPhotoService {
     );
   }
 
+  /** One query for all rooms of an inspection (was one query per room). */
+  getPhotosForRooms(roomIds: string[]): Observable<InspectionPhoto[]> {
+    if (roomIds.length === 0) return from(Promise.resolve([]));
+    return from(
+      this.supabase
+        .from('inspection_photos')
+        .select('*')
+        .in('room_id', roomIds)
+        .order('created_at', { ascending: true })
+        .then(({ data, error }) => {
+          if (error) throw error;
+          return (data ?? []) as InspectionPhoto[];
+        }),
+    );
+  }
+
   addPhoto(data: {
     inspection_id: string;
     room_id: string;

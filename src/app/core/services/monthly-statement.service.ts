@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { fetchAllRows } from './fetch-all';
 
 export interface MonthlyStatement {
   id: string;
@@ -28,30 +29,28 @@ export class MonthlyStatementService {
 
   getForProperty(propertyId: string): Observable<MonthlyStatement[]> {
     return from(
-      this.supabase
-        .from('monthly_statements')
-        .select('*')
-        .eq('property_id', propertyId)
-        .eq('is_active', true)
-        .order('period_start', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as MonthlyStatement[];
-        }),
+      fetchAllRows<MonthlyStatement>((fromRow, toRow) =>
+        this.supabase
+          .from('monthly_statements')
+          .select('*')
+          .eq('property_id', propertyId)
+          .eq('is_active', true)
+          .order('period_start', { ascending: false })
+          .range(fromRow, toRow),
+      ),
     );
   }
 
   getAll(): Observable<MonthlyStatement[]> {
     return from(
-      this.supabase
-        .from('monthly_statements')
-        .select('*')
-        .eq('is_active', true)
-        .order('period_start', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as MonthlyStatement[];
-        }),
+      fetchAllRows<MonthlyStatement>((fromRow, toRow) =>
+        this.supabase
+          .from('monthly_statements')
+          .select('*')
+          .eq('is_active', true)
+          .order('period_start', { ascending: false })
+          .range(fromRow, toRow),
+      ),
     );
   }
 }

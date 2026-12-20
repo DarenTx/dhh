@@ -57,6 +57,30 @@ async function setupManagerSession(page: Page) {
 }
 
 async function mockExpensesData(page: Page) {
+  await page.route('**/rest/v1/user_roles**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          user_id: 'manager-user-id',
+          email: 'manager@dahlheritagehomes.com',
+          first_name: 'Test',
+          last_name: 'Manager',
+          avatar_url: null,
+          role: 'manager',
+          is_active: true,
+          created_at: '2026-01-01T00:00:00Z',
+        },
+      ]),
+    }),
+  );
+  await page.route('**/rest/v1/bank_accounts**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  );
+  await page.route('**/rest/v1/bank_transactions**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  );
   await page.route('**/rest/v1/expenses**', (route) =>
     route.fulfill({
       status: 200,
@@ -100,7 +124,6 @@ async function mockExpensesData(page: Page) {
     }),
   );
 }
-
 
 /** The expense form is a wizard: receipt upload first, details on step 2.
  *  Stub storage + AI extraction to fail fast, which still advances to step 2. */

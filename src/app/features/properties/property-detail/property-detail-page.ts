@@ -10,7 +10,6 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { DecimalPipe, CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
 import { NgIconComponent } from '@ng-icons/core';
-import { forkJoin, of } from 'rxjs';
 import {
   Property,
   PropertyWithOccupancy,
@@ -42,6 +41,7 @@ import {
   MonthlyStatement,
   MonthlyStatementService,
 } from '../../../core/services/monthly-statement.service';
+import { LoadErrorComponent } from '../../../shared/components/load-error/load-error.component';
 
 interface TimelineEvent {
   icon: string;
@@ -52,13 +52,7 @@ interface TimelineEvent {
 }
 
 type TabId =
-  | 'overview'
-  | 'leases'
-  | 'notes'
-  | 'expenses'
-  | 'market-values'
-  | 'documents'
-  | 'inspections';
+  'overview' | 'leases' | 'notes' | 'expenses' | 'market-values' | 'documents' | 'inspections';
 
 const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
   { id: 'overview', label: 'Overview' },
@@ -74,6 +68,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
   selector: 'app-property-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    LoadErrorComponent,
     RouterLink,
     DecimalPipe,
     CurrencyPipe,
@@ -160,7 +155,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       border-radius: 0.875rem;
       border: 1px solid #e2e8f0;
       background: linear-gradient(135deg, #f7fafc, #edf2f7);
-      color: #a0aec0;
+      color: #5a6b7a;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -302,7 +297,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
 
     .detail-label {
       font-size: 0.8125rem;
-      color: #a0aec0;
+      color: #5a6b7a;
       margin: 0;
     }
     .detail-value {
@@ -416,7 +411,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       color: #718096;
     }
     .empty {
-      color: #a0aec0;
+      color: #5a6b7a;
     }
 
     .modal-backdrop {
@@ -594,14 +589,27 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       font-size: 1.3125rem;
       margin: 0.5rem 0 0;
     }
-    .statement-rows { display:flex; flex-direction:column; }
-    .statement-row {
-      display:grid; grid-template-columns:6.5rem 1fr auto; gap:0.75rem;
-      padding:0.5rem 0; border-bottom:1px solid var(--line, #e5e0d5); align-items:baseline;
+    .statement-rows {
+      display: flex;
+      flex-direction: column;
     }
-    .statement-row:last-child { border-bottom:none; }
-    .statement-month { font-weight:600; }
-    .negative { color:#b3261e; }
+    .statement-row {
+      display: grid;
+      grid-template-columns: 6.5rem 1fr auto;
+      gap: 0.75rem;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--line, #e5e0d5);
+      align-items: baseline;
+    }
+    .statement-row:last-child {
+      border-bottom: none;
+    }
+    .statement-month {
+      font-weight: 600;
+    }
+    .negative {
+      color: #b3261e;
+    }
     .timeline {
       display: grid;
     }
@@ -657,6 +665,9 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="this house" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <nav class="breadcrumb">
       <a routerLink="/properties">Houses</a>
       <span>/</span>
@@ -715,7 +726,6 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
         </div>
       </div>
 
-
       <!-- House story: plain-language summary + timeline -->
       <section class="story">
         <div class="dhh-card">
@@ -770,13 +780,13 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
             </div>
           </div>
           <p style="color:var(--muted);margin:0.875rem 0 0">
-            These details come from the leases and records below. As automatic filing from email
-            and group texts comes online, they'll fill themselves in — each item showing where it
-            came from.
+            These details come from the leases and records below. As automatic filing from email and
+            group texts comes online, they'll fill themselves in — each item showing where it came
+            from.
           </p>
         </div>
 
-                @if (canManage() && statements().length > 0) {
+        @if (canManage() && statements().length > 0) {
           <h2>Payment history</h2>
           <div class="dhh-card">
             <p style="color:var(--muted);margin:0 0 0.75rem">
@@ -818,11 +828,11 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                 <div class="event">
                   <span class="dot"><ng-icon [name]="event.icon" size="17" /></span>
                   <span>
-                    <p><strong>{{ event.title }}</strong></p>
-                    <p>{{ event.body }}</p>
-                    <p class="source">
-                      {{ event.date | date: 'mediumDate' }} · {{ event.source }}
+                    <p>
+                      <strong>{{ event.title }}</strong>
                     </p>
+                    <p>{{ event.body }}</p>
+                    <p class="source">{{ event.date | date: 'mediumDate' }} · {{ event.source }}</p>
                   </span>
                 </div>
               }
@@ -876,7 +886,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                       Tenants
                     </p>
                     @if (activeLeaseTenants().length === 0) {
-                      <p style="font-size:0.875rem;color:#a0aec0;margin:0">None</p>
+                      <p style="font-size:0.875rem;color:#5a6b7a;margin:0">None</p>
                     } @else {
                       <div style="display:flex;flex-direction:column;gap:0.125rem">
                         @for (t of activeLeaseTenants(); track t.id) {
@@ -929,7 +939,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                 </div>
               } @else {
                 <div class="lease-card" style="flex:1 1 280px;margin-bottom:0">
-                  <p style="margin:0;color:#a0aec0;font-size:0.9375rem">No active lease</p>
+                  <p style="margin:0;color:#5a6b7a;font-size:0.9375rem">No active lease</p>
                   @if (canManage()) {
                     <button
                       class="btn-primary"
@@ -1021,9 +1031,9 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                       Tenants
                     </p>
                     @if (tenantsLoading()) {
-                      <p style="font-size:0.875rem;color:#a0aec0;margin:0">Loading…</p>
+                      <p style="font-size:0.875rem;color:#5a6b7a;margin:0">Loading…</p>
                     } @else if ((leaseTenants()[lease.id]?.length ?? 0) === 0) {
-                      <p style="font-size:0.875rem;color:#a0aec0;margin:0">None</p>
+                      <p style="font-size:0.875rem;color:#5a6b7a;margin:0">None</p>
                     } @else {
                       <div style="display:flex;flex-direction:column;gap:0.125rem">
                         @for (t of leaseTenants()[lease.id]; track t.id) {
@@ -1089,7 +1099,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
               <p class="loading">Loading expenses…</p>
             } @else {
               <div style="margin-bottom:1rem">
-                <p style="margin:0 0 0.25rem;font-size:0.8125rem;color:#a0aec0">
+                <p style="margin:0 0 0.25rem;font-size:0.8125rem;color:#5a6b7a">
                   YTD total ({{ currentYear }})
                 </p>
                 <p style="margin:0;font-size:1.5rem;font-weight:700;color:#2d3748">
@@ -1099,7 +1109,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
 
               @if (topCategories().length > 0) {
                 <div style="margin-bottom:1rem">
-                  <p style="margin:0 0 0.5rem;font-size:0.8125rem;color:#a0aec0">Top categories</p>
+                  <p style="margin:0 0 0.5rem;font-size:0.8125rem;color:#5a6b7a">Top categories</p>
                   @for (cat of topCategories(); track cat.name) {
                     <div
                       style="display:flex;justify-content:space-between;padding:0.375rem 0;border-bottom:1px solid #f7fafc;font-size:0.9375rem"
@@ -1148,10 +1158,11 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                       {{ mv.market_value | currency: 'USD' : 'symbol' : '1.0-0' }}
                     </p>
                     <p style="margin:0;font-size:0.875rem;color:#718096">
-                      {{ marketValueSourceLabel(mv.source) }} · {{ mv.value_date | date: 'mediumDate' }}
+                      {{ marketValueSourceLabel(mv.source) }} ·
+                      {{ mv.value_date | date: 'mediumDate' }}
                     </p>
                     @if (mv.notes) {
-                      <p style="margin:0.25rem 0 0;font-size:0.8125rem;color:#a0aec0">
+                      <p style="margin:0.25rem 0 0;font-size:0.8125rem;color:#5a6b7a">
                         {{ mv.notes }}
                       </p>
                     }
@@ -1198,7 +1209,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                     @if (doc.description) {
                       <p style="margin:0;font-size:0.875rem;color:#718096">{{ doc.description }}</p>
                     }
-                    <p style="margin:0.125rem 0 0;font-size:0.8125rem;color:#a0aec0">
+                    <p style="margin:0.125rem 0 0;font-size:0.8125rem;color:#5a6b7a">
                       {{ doc.created_at | date: 'mediumDate' }}
                     </p>
                   </div>
@@ -1375,6 +1386,7 @@ export class PropertyDetailPage implements OnInit {
 
   readonly tabs = TABS;
   readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
   readonly property = signal<PropertyWithOccupancy | null>(null);
 
   readonly activeTab = signal<TabId>('overview');
@@ -1533,6 +1545,11 @@ export class PropertyDetailPage implements OnInit {
     return TABS.filter((t) => !t.managerOnly || this.canManage());
   }
 
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.ngOnInit();
+  }
+
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id')!;
     const tab = this.route.snapshot.queryParamMap.get('tab') as TabId | null;
@@ -1545,17 +1562,17 @@ export class PropertyDetailPage implements OnInit {
     this.loadPropertyDocs(id);
     this.notesService.getNotes('property', id).subscribe({
       next: (notes) => this.propertyNotes.set(notes),
-      error: () => {},
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
     });
     this.inspectionService.getInspectionsForProperty(id).subscribe({
       next: (inspections) => this.propertyInspections.set(inspections),
-      error: () => {},
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
     });
     if (this.canManage()) {
       this.loadExpenses(id);
       this.statementService.getForProperty(id).subscribe({
         next: (statements) => this.statements.set(statements),
-        error: () => {},
+        error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
       });
     }
   }
@@ -1567,7 +1584,10 @@ export class PropertyDetailPage implements OnInit {
         this.propertyDocs.set(docs);
         this.propertyDocsLoading.set(false);
       },
-      error: () => this.propertyDocsLoading.set(false),
+      error: (err) => {
+        this.propertyDocsLoading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 
@@ -1603,7 +1623,10 @@ export class PropertyDetailPage implements OnInit {
         this.loadCoverPhoto(p.cover_photo_url);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 
@@ -1628,7 +1651,10 @@ export class PropertyDetailPage implements OnInit {
         this.leasesLoading.set(false);
         this.loadAllLeaseTenants(leases);
       },
-      error: () => this.leasesLoading.set(false),
+      error: (err) => {
+        this.leasesLoading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 
@@ -1638,15 +1664,15 @@ export class PropertyDetailPage implements OnInit {
       return;
     }
     this.tenantsLoading.set(true);
-    const observables = Object.fromEntries(
-      leases.map((lease) => [lease.id, this.tenantService.getTenantsForLease(lease.id)]),
-    );
-    forkJoin(observables).subscribe({
+    this.tenantService.getTenantsForLeases(leases.map((l) => l.id)).subscribe({
       next: (result) => {
-        this.leaseTenants.set(result as Record<string, Tenant[]>);
+        this.leaseTenants.set(result);
         this.tenantsLoading.set(false);
       },
-      error: () => this.tenantsLoading.set(false),
+      error: (err) => {
+        this.tenantsLoading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 
@@ -1656,30 +1682,27 @@ export class PropertyDetailPage implements OnInit {
       this.leaseDocumentLinks.set({});
       return;
     }
-
-    forkJoin(
-      leasesWithDocs.map((lease) => {
-        const documentPath = lease.document_url!;
-        if (/^https?:\/\//i.test(documentPath)) {
-          return of({ id: lease.id, url: documentPath });
-        }
-
-        return this.storage.getSignedUrl('lease-documents', documentPath).pipe();
-      }),
-    ).subscribe({
-      next: (results) => {
-        const links: Record<string, string> = {};
-        results.forEach((result, index) => {
-          if (typeof result === 'string') {
-            links[leasesWithDocs[index].id] = result;
-          } else {
-            links[result.id] = result.url;
-          }
-        });
-        this.leaseDocumentLinks.set(links);
-      },
-      error: () => this.leaseDocumentLinks.set({}),
-    });
+    const links: Record<string, string> = {};
+    const toSign = leasesWithDocs.filter((lease) => !/^https?:\/\//i.test(lease.document_url!));
+    for (const lease of leasesWithDocs) {
+      if (/^https?:\/\//i.test(lease.document_url!)) links[lease.id] = lease.document_url!;
+    }
+    if (toSign.length === 0) {
+      this.leaseDocumentLinks.set(links);
+      return;
+    }
+    this.storage
+      .getSignedUrls(
+        'lease-documents',
+        toSign.map((l) => l.document_url!),
+      )
+      .subscribe({
+        next: (urls) => {
+          toSign.forEach((lease, i) => (links[lease.id] = urls[i]));
+          this.leaseDocumentLinks.set(links);
+        },
+        error: () => this.leaseDocumentLinks.set(links),
+      });
   }
 
   editProperty(): void {
@@ -1770,7 +1793,10 @@ export class PropertyDetailPage implements OnInit {
         this.propertyExpenses.set(expenses);
         this.expensesLoading.set(false);
       },
-      error: () => this.expensesLoading.set(false),
+      error: (err) => {
+        this.expensesLoading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 
@@ -1781,7 +1807,10 @@ export class PropertyDetailPage implements OnInit {
         this.marketValues.set(values);
         this.marketValuesLoading.set(false);
       },
-      error: () => this.marketValuesLoading.set(false),
+      error: (err) => {
+        this.marketValuesLoading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 

@@ -6,11 +6,12 @@ import {
   IrsCategory,
   SettingsService,
 } from '../../core/services/settings.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'app-settings-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, NgIconComponent],
+  imports: [LoadErrorComponent, FormsModule, NgIconComponent],
   styles: `
     :host {
       display: block;
@@ -174,9 +175,11 @@ import {
       flex: 1;
       width: auto;
     }
-
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="expense categories" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <div class="page-header">
       <h1>Settings</h1>
     </div>
@@ -224,17 +227,22 @@ import {
         </div>
       }
     </div>
-
   `,
 })
 export class SettingsPage {
   private readonly settingsService = inject(SettingsService);
 
   readonly categories = signal<IrsCategory[]>([]);
+  readonly loadError = signal<string | null>(null);
   readonly subcategories = signal<Partial<Record<number, ExpenseSubcategory[]>>>({});
   readonly expandedCategory = signal<number | null>(null);
 
   newSubName = '';
+
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.loadCategories();
+  }
 
   constructor() {
     this.loadCategories();
@@ -243,6 +251,7 @@ export class SettingsPage {
   private loadCategories(): void {
     this.settingsService.getCategories().subscribe({
       next: (cats) => this.categories.set(cats),
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
     });
   }
 
@@ -260,6 +269,7 @@ export class SettingsPage {
   private loadSubcategories(catId: number): void {
     this.settingsService.getSubcategories(catId).subscribe({
       next: (subs) => this.subcategories.update((prev) => ({ ...prev, [catId]: subs })),
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
     });
   }
 
@@ -271,13 +281,14 @@ export class SettingsPage {
         this.newSubName = '';
         this.loadSubcategories(catId);
       },
+      error: (err) => this.loadError.set(err?.message ?? 'Could not add subcategory.'),
     });
   }
 
   disableSub(catId: number, sub: ExpenseSubcategory): void {
     this.settingsService.disableSubcategory(sub.id).subscribe({
       next: () => this.loadSubcategories(catId),
+      error: (err) => this.loadError.set(err?.message ?? 'Could not disable subcategory.'),
     });
   }
-
 }

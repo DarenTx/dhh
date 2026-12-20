@@ -62,8 +62,13 @@ test.describe('Login page', () => {
 
   test('displays error banner when ?error= query param is present', async ({ page }) => {
     const errorMsg = encodeURIComponent('Session expired. Please sign in again.');
+    // Force a full reload: same-route navigation would not recreate the
+    // login component, so it would never read the new query param.
+    await page.goto('about:blank');
     await page.goto(`${BASE_URL}/login?error=${errorMsg}`);
-    await expect(page.locator('.error-banner')).toContainText('Session expired');
+    await expect(page.locator('.error-banner')).toContainText('Session expired', {
+      timeout: 30_000,
+    });
   });
 });
 

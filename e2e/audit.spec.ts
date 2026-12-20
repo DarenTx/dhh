@@ -2,31 +2,31 @@ import { test, expect, Page } from '@playwright/test';
 
 const SUPABASE_PROJECT_REF = 'vmzmwdqnnnojzrjpdlnj';
 
-async function setupViewOnlySession(page: Page) {
+async function setupManagerSession(page: Page) {
   await page.addInitScript((projectRef: string) => {
     const toBase64Url = (str: string) =>
       btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
     const header = toBase64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
     const payload = toBase64Url(
       JSON.stringify({
-        sub: 'view-user-id',
+        sub: 'manager-user-id',
         aud: 'authenticated',
         exp: 9999999999,
         iat: 1700000000,
         role: 'authenticated',
-        email: 'viewer@dahlheritagehomes.com',
-        app_metadata: { role: 'view_only', is_active: true },
+        email: 'manager@dahlheritagehomes.com',
+        app_metadata: { role: 'manager', is_active: true },
       }),
     );
     const mockUser = {
-      id: 'view-user-id',
+      id: 'manager-user-id',
       aud: 'authenticated',
       role: 'authenticated',
-      email: 'viewer@dahlheritagehomes.com',
+      email: 'manager@dahlheritagehomes.com',
       email_confirmed_at: '2024-01-01T00:00:00.000Z',
       created_at: '2024-01-01T00:00:00.000Z',
       updated_at: '2024-01-01T00:00:00.000Z',
-      app_metadata: { role: 'view_only', is_active: true },
+      app_metadata: { role: 'manager', is_active: true },
       user_metadata: {},
     };
     localStorage.setItem(
@@ -47,10 +47,10 @@ async function setupViewOnlySession(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        id: 'view-user-id',
+        id: 'manager-user-id',
         aud: 'authenticated',
-        email: 'viewer@dahlheritagehomes.com',
-        app_metadata: { role: 'view_only', is_active: true },
+        email: 'manager@dahlheritagehomes.com',
+        app_metadata: { role: 'manager', is_active: true },
       }),
     }),
   );
@@ -68,7 +68,7 @@ async function setupViewOnlySession(page: Page) {
 
 test.describe('Audit page', () => {
   test.beforeEach(async ({ page }) => {
-    await setupViewOnlySession(page);
+    await setupManagerSession(page);
     await page.goto('/audit');
   });
 
@@ -100,5 +100,29 @@ test.describe('Audit page', () => {
 
   test('shows empty state when no records', async ({ page }) => {
     await expect(page.locator('.empty-state')).toContainText('No audit records found');
+  });
+});
+
+test.describe('Audit page access', () => {
+  test('view_only users are redirected away from /audit', async ({ page }) => {
+    await setupManagerSession(page);
+    // Downgrade the seeded session to view_only before navigation.
+    await page.addInitScript((projectRef: string) => {
+      const key = `sb-${projectRef}-auth-token`;
+      const raw = localStorage.getItem(key);
+      if (!raw) return;
+      const session = JSON.parse(raw);
+      const toBase64Url = (str: string) =>
+        btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+      const payload = JSON.parse(
+        atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')),
+      );
+      payload.app_metadata.role = 'view_only';
+      session.access_token = `${toBase64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${toBase64Url(JSON.stringify(payload))}.signature`;
+      session.user.app_metadata.role = 'view_only';
+      localStorage.setItem(key, JSON.stringify(session));
+    }, SUPABASE_PROJECT_REF);
+    await page.goto('/audit');
+    await expect(page).not.toHaveURL(/\/audit$/);
   });
 });

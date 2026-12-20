@@ -29,11 +29,12 @@ import {
   ExpenseSubcategory,
 } from '../../../core/services/settings.service';
 import { PropertyService } from '../../../core/services/property.service';
+import { LoadErrorComponent } from '../../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'app-expense-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIconComponent, ReactiveFormsModule],
+  imports: [LoadErrorComponent, NgIconComponent, ReactiveFormsModule],
   styles: `
     .page {
       padding: 1.5rem;
@@ -100,7 +101,7 @@ import { PropertyService } from '../../../core/services/property.service';
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: #a0aec0;
+      color: #5a6b7a;
       margin: 0 0 0.75rem;
     }
 
@@ -187,8 +188,6 @@ import { PropertyService } from '../../../core/services/property.service';
       display: flex;
       align-items: center;
     }
-
-
 
     .action-row {
       display: flex;
@@ -356,6 +355,9 @@ import { PropertyService } from '../../../core/services/property.service';
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="this expense" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <div class="page">
       <button class="back-btn" (click)="back()">
         <ng-icon name="heroChevronLeft" size="16" />
@@ -363,7 +365,7 @@ import { PropertyService } from '../../../core/services/property.service';
       </button>
 
       @if (loading()) {
-        <p style="color:#718096">Loadingâ€¦</p>
+        <p style="color:#718096">Loading…</p>
       } @else if (!expense()) {
         <p style="color:#718096">Expense not found.</p>
       } @else {
@@ -376,9 +378,9 @@ import { PropertyService } from '../../../core/services/property.service';
             <span class="dl">Date</span>
             <span class="dv">{{ expense()!.date }}</span>
             <span class="dl">Category</span>
-            <span class="dv">{{ expense()!.irs_expense_categories?.name ?? 'â€”' }}</span>
+            <span class="dv">{{ expense()!.irs_expense_categories?.name ?? '—' }}</span>
             <span class="dl">Sub-category</span>
-            <span class="dv">{{ expense()!.expense_subcategories?.name ?? 'â€”' }}</span>
+            <span class="dv">{{ expense()!.expense_subcategories?.name ?? '—' }}</span>
             <span class="dl">Property</span>
             <span class="dv">{{ expense()!.properties?.address_line1 ?? 'LLC-wide' }}</span>
           </div>
@@ -503,7 +505,7 @@ import { PropertyService } from '../../../core/services/property.service';
                     editForm.get('irs_category_id')?.invalid
                   "
                 >
-                  <option value="">Select categoryâ€¦</option>
+                  <option value="">Select category…</option>
                   @for (cat of editCategories(); track cat.id) {
                     <option [value]="cat.id">{{ cat.name }}</option>
                   }
@@ -519,7 +521,7 @@ import { PropertyService } from '../../../core/services/property.service';
                     editForm.get('subcategory_id')?.invalid
                   "
                 >
-                  <option value="">Select sub-categoryâ€¦</option>
+                  <option value="">Select sub-category…</option>
                   @for (sub of editSubcategories(); track sub.id) {
                     <option [value]="sub.id">{{ sub.name }}</option>
                   }
@@ -559,7 +561,7 @@ import { PropertyService } from '../../../core/services/property.service';
                 Cancel
               </button>
               <button type="submit" class="btn-primary" [disabled]="editSaving()">
-                {{ editSaving() ? 'Savingâ€¦' : 'Save Changes' }}
+                {{ editSaving() ? 'Saving…' : 'Save Changes' }}
               </button>
             </div>
           </form>
@@ -585,7 +587,6 @@ import { PropertyService } from '../../../core/services/property.service';
         </div>
       </div>
     }
-
   `,
 })
 export class ExpenseDetailPage implements OnInit {
@@ -605,6 +606,7 @@ export class ExpenseDetailPage implements OnInit {
   );
 
   readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
   readonly expense = signal<ExpenseWithCategory | null>(null);
   readonly evidence = signal<ExpenseEvidence[]>([]);
   readonly signedUrls = signal<Record<string, string>>({});
@@ -612,7 +614,6 @@ export class ExpenseDetailPage implements OnInit {
   getSignedUrl(id: string): string {
     return this.signedUrls()[id] ?? '';
   }
-
 
   readonly canEdit = computed(() => {
     const expense = this.expense();
@@ -644,13 +645,17 @@ export class ExpenseDetailPage implements OnInit {
   // Delete state
   readonly showDeleteConfirm = signal(false);
 
-
   canManage(): boolean {
     return this.roles.isManagerOrAbove();
   }
 
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.ngOnInit();
+  }
+
   ngOnInit(): void {
-    this.title.setTitle('Expense â€“ DHH');
+    this.title.setTitle('Expense – DHH');
     const id = this.route.snapshot.paramMap.get('id')!;
     this.load(id);
   }
@@ -662,18 +667,29 @@ export class ExpenseDetailPage implements OnInit {
         this.loading.set(false);
         this.loadEvidence(id);
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 
   private loadEvidence(id: string): void {
-    this.evidenceService.getEvidenceForExpense(id).subscribe((ev) => {
-      this.evidence.set(ev);
-      ev.filter((e) => e.mime_type !== 'application/pdf').forEach((e) => {
-        this.evidenceService.getSignedUrl(e.storage_path).subscribe((url) => {
-          this.signedUrls.update((prev) => ({ ...prev, [e.id]: url }));
+    this.evidenceService.getEvidenceForExpense(id).subscribe({
+      next: (ev) => {
+        this.evidence.set(ev);
+        const images = ev.filter((e) => e.mime_type !== 'application/pdf');
+        if (images.length === 0) return;
+        this.evidenceService.getSignedUrls(images.map((e) => e.storage_path)).subscribe({
+          next: (urls) => {
+            const map: Record<string, string> = {};
+            images.forEach((e, i) => (map[e.id] = urls[i]));
+            this.signedUrls.set(map);
+          },
+          error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
         });
-      });
+      },
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
     });
   }
 
@@ -748,7 +764,10 @@ export class ExpenseDetailPage implements OnInit {
     if (!expense) return;
     this.expenseService.hardDeleteExpense(expense.id).subscribe({
       next: () => this.router.navigate(['/expenses']),
-      error: () => this.showDeleteConfirm.set(false),
+      error: (err) => {
+        this.showDeleteConfirm.set(false);
+        this.loadError.set(err?.message ?? 'Delete failed.');
+      },
     });
   }
 

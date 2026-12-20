@@ -11,9 +11,7 @@ import { Title } from '@angular/platform-browser';
 import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
 import { NgIconComponent } from '@ng-icons/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { from, map } from 'rxjs';
-import { SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_CLIENT } from '../../../core/auth/supabase.provider';
+import { map } from 'rxjs';
 import {
   GuaranteedPaymentService,
   GuaranteedPayment,
@@ -22,11 +20,13 @@ import {
 import { RoleService } from '../../../core/role/role.service';
 import { AuthenticationService } from '../../../core/auth/authentication.service';
 import { SettingsService } from '../../../core/services/settings.service';
+import { LoadErrorComponent } from '../../../shared/components/load-error/load-error.component';
+import { AdminService } from '../../../core/services/admin.service';
 
 @Component({
   selector: 'app-guaranteed-payment-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIconComponent, ReactiveFormsModule],
+  imports: [LoadErrorComponent, NgIconComponent, ReactiveFormsModule],
   styles: `
     .page {
       padding: 1.5rem;
@@ -93,7 +93,7 @@ import { SettingsService } from '../../../core/services/settings.service';
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: #a0aec0;
+      color: #5a6b7a;
       margin: 0 0 0.75rem;
     }
 
@@ -169,7 +169,6 @@ import { SettingsService } from '../../../core/services/settings.service';
         background: #fff5f5;
       }
     }
-
 
     .modal-backdrop {
       position: fixed;
@@ -295,6 +294,9 @@ import { SettingsService } from '../../../core/services/settings.service';
     }
   `,
   template: `
+    @if (loadError()) {
+      <app-load-error what="this entry" [detail]="loadError()" (retry)="retryLoad()" />
+    }
     <div class="page">
       <button class="back-btn" (click)="back()">
         <ng-icon name="heroChevronLeft" size="16" />
@@ -433,7 +435,6 @@ import { SettingsService } from '../../../core/services/settings.service';
         </div>
       </div>
     }
-
   `,
 })
 export class GuaranteedPaymentDetailPage implements OnInit {
@@ -443,7 +444,7 @@ export class GuaranteedPaymentDetailPage implements OnInit {
   private readonly gpService = inject(GuaranteedPaymentService);
   private readonly roles = inject(RoleService);
   private readonly authService = inject(AuthenticationService);
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly adminService = inject(AdminService);
   private readonly settingsService = inject(SettingsService);
 
   readonly currentUserId = toSignal(
@@ -452,6 +453,7 @@ export class GuaranteedPaymentDetailPage implements OnInit {
   );
 
   readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
   readonly payment = signal<GuaranteedPayment | null>(null);
   readonly submitterName = signal<string | null>(null);
 
@@ -478,9 +480,13 @@ export class GuaranteedPaymentDetailPage implements OnInit {
   // Delete state
   readonly showDeleteConfirm = signal(false);
 
-
   canManage(): boolean {
     return this.roles.isManagerOrAbove();
+  }
+
+  retryLoad(): void {
+    this.loadError.set(null);
+    this.ngOnInit();
   }
 
   ngOnInit(): void {
@@ -498,23 +504,18 @@ export class GuaranteedPaymentDetailPage implements OnInit {
           this.loadSubmitter(gp.created_by);
         }
       },
-      error: () => this.loading.set(false),
+      error: (err) => {
+        this.loading.set(false);
+        this.loadError.set(err?.message ?? 'Load failed.');
+      },
     });
   }
 
   private loadSubmitter(userId: string): void {
-    from(
-      this.supabase
-        .from('user_roles')
-        .select('first_name, last_name, email')
-        .eq('user_id', userId)
-        .single()
-        .then(({ data }) => {
-          if (!data) return null;
-          const name = [data.first_name, data.last_name].filter(Boolean).join(' ');
-          return name || (data.email as string) || null;
-        }),
-    ).subscribe((name) => this.submitterName.set(name));
+    this.adminService.getUserName(userId).subscribe({
+      next: (name) => this.submitterName.set(name),
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
+    });
   }
 
   back(): void {
@@ -561,7 +562,10 @@ export class GuaranteedPaymentDetailPage implements OnInit {
     if (!gp) return;
     this.gpService.hardDeletePayment(gp.id).subscribe({
       next: () => this.router.navigate(['/guaranteed-payments']),
-      error: () => this.showDeleteConfirm.set(false),
+      error: (err) => {
+        this.showDeleteConfirm.set(false);
+        this.loadError.set(err?.message ?? 'Delete failed.');
+      },
     });
   }
 }
