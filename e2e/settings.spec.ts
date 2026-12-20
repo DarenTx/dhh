@@ -55,18 +55,6 @@ async function setupManagerSession(page: Page) {
     }),
   );
 
-  // Mock app_settings endpoint
-  await page.route('**/rest/v1/app_settings**', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        expense_monthly_aggregate_threshold: 150,
-        guaranteed_payment_hour_cap: 20,
-      }),
-    }),
-  );
-
   // Mock irs_expense_categories endpoint
   await page.route('**/rest/v1/irs_expense_categories**', (route) =>
     route.fulfill({
@@ -90,24 +78,18 @@ test.describe('Settings page', () => {
     await expect(page.locator('h1')).toContainText('Settings');
   });
 
-  test('renders the Application Thresholds section', async ({ page }) => {
-    await expect(page.locator('h2').first()).toContainText('Application Thresholds');
+  test('has no Application Thresholds section (approval workflow removed)', async ({ page }) => {
+    await expect(page.getByText('Application Thresholds')).toHaveCount(0);
+    await expect(page.locator('#threshold')).toHaveCount(0);
+    await expect(page.locator('#hourCap')).toHaveCount(0);
   });
 
-  test('renders the expense threshold input', async ({ page }) => {
-    await expect(page.locator('#threshold')).toBeVisible();
-  });
-
-  test('renders the hour cap input', async ({ page }) => {
-    await expect(page.locator('#hourCap')).toBeVisible();
-  });
-
-  test('renders the save button', async ({ page }) => {
-    await expect(page.getByRole('button', { name: /save settings/i })).toBeVisible();
+  test('has no Gmail connection section (integration removed)', async ({ page }) => {
+    await expect(page.getByText(/gmail/i)).toHaveCount(0);
   });
 
   test('renders the Expense Subcategories section', async ({ page }) => {
-    await expect(page.locator('h2').nth(1)).toContainText('Expense Subcategories');
+    await expect(page.locator('h2').first()).toContainText('Expense Subcategories');
   });
 
   test('renders category accordion items', async ({ page }) => {

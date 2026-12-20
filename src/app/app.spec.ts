@@ -3,12 +3,20 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { SwUpdate } from '@angular/service-worker';
+import { of } from 'rxjs';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
+      providers: [
+        provideRouter(routes),
+        {
+          provide: SwUpdate,
+          useValue: { isEnabled: false, versionUpdates: of(), checkForUpdate: async () => false },
+        },
+      ],
     }).compileComponents();
   });
 

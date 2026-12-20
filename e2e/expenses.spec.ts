@@ -101,6 +101,28 @@ async function mockExpensesData(page: Page) {
   );
 }
 
+
+/** The expense form is a wizard: receipt upload first, details on step 2.
+ *  Stub storage + AI extraction to fail fast, which still advances to step 2. */
+async function openExpenseDetailsStep(page: Page) {
+  await page.route('**/storage/v1/**', (route) =>
+    route.fulfill({ status: 400, contentType: 'application/json', body: '{}' }),
+  );
+  await page.route('**/functions/v1/**', (route) =>
+    route.fulfill({ status: 400, contentType: 'application/json', body: '{}' }),
+  );
+  await page.getByRole('button', { name: /log expense/i }).click();
+  await page.locator('app-expense-form input[type="file"]').setInputFiles({
+    name: 'receipt.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  });
+  await page.getByRole('button', { name: /next: review expense details/i }).click();
+}
+
 test.describe('Expenses page', () => {
   test.beforeEach(async ({ page }) => {
     await setupManagerSession(page);
@@ -116,8 +138,8 @@ test.describe('Expenses page', () => {
     await expect(page.locator('h1')).toContainText('Money');
   });
 
-  test('shows the Add Expense button for managers', async ({ page }) => {
-    await expect(page.getByRole('button', { name: /add expense/i })).toBeVisible();
+  test('shows the Log expense button for managers', async ({ page }) => {
+    await expect(page.getByRole('button', { name: /log expense/i })).toBeVisible();
   });
 
   test('renders expense rows', async ({ page }) => {
@@ -125,12 +147,13 @@ test.describe('Expenses page', () => {
     await expect(page.getByText('Lawn care service')).toBeVisible();
   });
 
-  test('shows approved status badge', async ({ page }) => {
+  test('shows approved total for the year', async ({ page }) => {
     await expect(page.getByText(/approved/i).first()).toBeVisible();
   });
 
-  test('shows pending status badge', async ({ page }) => {
-    await expect(page.getByText(/pending/i).first()).toBeVisible();
+  test('shows owed badge (honor system, no approval queue)', async ({ page }) => {
+    await expect(page.locator('.status-owed').first()).toBeVisible();
+    await expect(page.getByText(/pending/i)).toHaveCount(0);
   });
 });
 
@@ -168,23 +191,23 @@ test.describe('Expense form', () => {
     await page.goto('/expenses');
   });
 
-  test('opens the expense form when Add Expense is clicked', async ({ page }) => {
-    await page.getByRole('button', { name: /add expense/i }).click();
+  test('opens the expense form when Log expense is clicked', async ({ page }) => {
+    await page.getByRole('button', { name: /log expense/i }).click();
     await expect(page.locator('app-expense-form')).toBeAttached();
   });
 
   test('expense form has a date field', async ({ page }) => {
-    await page.getByRole('button', { name: /add expense/i }).click();
-    await expect(page.locator('#expenseDate')).toBeVisible();
+    await openExpenseDetailsStep(page);
+    await expect(page.locator('#date')).toBeVisible();
   });
 
   test('expense form has an amount field', async ({ page }) => {
-    await page.getByRole('button', { name: /add expense/i }).click();
+    await openExpenseDetailsStep(page);
     await expect(page.locator('#amount')).toBeVisible();
   });
 
   test('expense form has a description field', async ({ page }) => {
-    await page.getByRole('button', { name: /add expense/i }).click();
+    await openExpenseDetailsStep(page);
     await expect(page.locator('#description')).toBeVisible();
   });
 });
