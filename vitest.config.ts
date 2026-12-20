@@ -87,7 +87,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['src/test-setup.ts'],
-    include: ['src/**/*.spec.ts'],
+    include: ['src/**/*.spec.ts', 'supabase/functions/**/*.spec.ts'],
     exclude: ['e2e/**', 'node_modules/**'],
   },
 });
