@@ -104,8 +104,8 @@ test.describe('Guaranteed Payments page', () => {
     await expect(page.locator('h1')).toContainText('Guaranteed Payments');
   });
 
-  test('shows the Log Hours button for managers', async ({ page }) => {
-    await expect(page.getByRole('button', { name: /log hours/i })).toBeVisible();
+  test('shows the Log entry button for managers', async ({ page }) => {
+    await expect(page.getByRole('button', { name: /log entry/i })).toBeVisible();
   });
 
   test('renders GP rows with work descriptions', async ({ page }) => {
@@ -125,24 +125,24 @@ test.describe('Guaranteed Payment form', () => {
     await page.goto('/guaranteed-payments');
   });
 
-  test('opens the GP form when Log Hours is clicked', async ({ page }) => {
-    await page.getByRole('button', { name: /log hours/i }).click();
+  test('opens the GP form when Log entry is clicked', async ({ page }) => {
+    await page.getByRole('button', { name: /log entry/i }).click();
     await expect(page.locator('app-guaranteed-payment-form')).toBeAttached();
   });
 
   test('GP form has a work date field', async ({ page }) => {
-    await page.getByRole('button', { name: /log hours/i }).click();
-    await expect(page.locator('#workDate')).toBeVisible();
+    await page.getByRole('button', { name: /log entry/i }).click();
+    await expect(page.locator('#work_date')).toBeVisible();
   });
 
   test('GP form has an hours field', async ({ page }) => {
-    await page.getByRole('button', { name: /log hours/i }).click();
-    await expect(page.locator('#hours')).toBeVisible();
+    await page.getByRole('button', { name: /log entry/i }).click();
+    await expect(page.locator('#hours_billed')).toBeVisible();
   });
 
   test('GP form has a description field', async ({ page }) => {
-    await page.getByRole('button', { name: /log hours/i }).click();
-    await expect(page.locator('#workDescription')).toBeVisible();
+    await page.getByRole('button', { name: /log entry/i }).click();
+    await expect(page.locator('#work_description')).toBeVisible();
   });
 });
 

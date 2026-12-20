@@ -9,10 +9,8 @@ the `telegram-bot` Supabase Edge Function, same pattern as email capture.
 
 - Stores every message it can see in `telegram_messages` (raw kept), so
   `/catchup` and answers have context and nothing is lost on errors.
-- Answers questions by querying the database itself (Gemini tool calling
-  over houses, leases, statements, expenses, bank transactions, market
-  values, documents, notes, inspections; totals precomputed server-side).
-  Read-only; it never moves money or edits leases.
+- Answers questions with house/lease/latest-statement context from the
+  database (read-only; it never moves money or edits leases).
 - Files clear house notes to that house's notes, silently. Filed notes,
   expense descriptions, and Inbox cards use a professional rewrite (no
   profanity/slang/editorializing, specifics kept) and never fall back to
@@ -26,8 +24,8 @@ the `telegram-bot` Supabase Edge Function, same pattern as email capture.
   category, logs the expense (mapped person) with the receipt image
   attached as evidence, and stays silent. A caption naming a house
   attaches it to that house; otherwise it is LLC-wide. Text expenses are
-  categorized the same way. Guardrails (deployed 2026-12-19):
-  redelivered/edited messages never file twice; receipts with
+  categorized the same way. Guardrails (prepared 2026-12-19, deploy
+  pending): redelivered/edited messages never file twice; receipts with
   no readable date, a future date, a date over 90 days old, or a likely
   duplicate (same person/amount/date) queue in the Inbox with the reason
   instead of direct logging; a failed expense insert queues in the Inbox

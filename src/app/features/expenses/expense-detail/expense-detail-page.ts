@@ -8,7 +8,6 @@
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { TitleCasePipe } from '@angular/common';
 import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
 import { NgIconComponent } from '@ng-icons/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -22,7 +21,6 @@ import {
   ExpenseEvidenceService,
   ExpenseEvidence,
 } from '../../../core/services/expense-evidence.service';
-import { ApprovalService, ApprovalRequirement } from '../../../core/services/approval.service';
 import { RoleService } from '../../../core/role/role.service';
 import { AuthenticationService } from '../../../core/auth/authentication.service';
 import {
@@ -35,7 +33,7 @@ import { PropertyService } from '../../../core/services/property.service';
 @Component({
   selector: 'app-expense-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIconComponent, TitleCasePipe, ReactiveFormsModule],
+  imports: [NgIconComponent, ReactiveFormsModule],
   styles: `
     .page {
       padding: 1.5rem;
@@ -97,11 +95,6 @@ import { PropertyService } from '../../../core/services/property.service';
       margin: 0;
     }
 
-    .approval-section {
-      margin-top: 1rem;
-      padding-top: 1rem;
-      border-top: 1px solid #edf2f7;
-    }
     .section-label {
       font-size: 0.75rem;
       font-weight: 600;
@@ -195,90 +188,7 @@ import { PropertyService } from '../../../core/services/property.service';
       align-items: center;
     }
 
-    .approval-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0.625rem 0;
-      border-bottom: 1px solid #f0f0f0;
-    }
-    .approval-row:last-child {
-      border-bottom: none;
-    }
-    .approver-info {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-    .approver-top {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.375rem;
-      font-size: 0.9375rem;
-      color: #2d3748;
-    }
-    .approval-reason {
-      font-size: 0.8125rem;
-      color: #4a5568;
-      margin: 0;
-      padding-left: 2.625rem;
-      font-style: italic;
-    }
-    .auto-approval-info {
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
-      align-items: flex-start;
-    }
-    .approver-cell {
-      display: flex;
-      align-items: center;
-      gap: 0.625rem;
-    }
-    .approver-avatar {
-      width: 2rem;
-      height: 2rem;
-      border-radius: 9999px;
-      object-fit: cover;
-      flex-shrink: 0;
-    }
-    .approver-avatar-placeholder {
-      width: 2rem;
-      height: 2rem;
-      border-radius: 9999px;
-      background: #e2e8f0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: #718096;
-      flex-shrink: 0;
-    }
-    .approval-actions {
-      display: flex;
-      gap: 0.5rem;
-    }
 
-    .btn-approve {
-      padding: 0.375rem 0.75rem;
-      background: #38a169;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.875rem;
-      cursor: pointer;
-    }
-    .btn-reject {
-      padding: 0.375rem 0.75rem;
-      background: #fff;
-      color: #e53e3e;
-      border: 1px solid #e53e3e;
-      border-radius: 0.375rem;
-      font-size: 0.875rem;
-      cursor: pointer;
-    }
 
     .action-row {
       display: flex;
@@ -435,67 +345,6 @@ import { PropertyService } from '../../../core/services/property.service';
       margin-bottom: 1.5rem;
       line-height: 1.5;
     }
-
-    .reject-modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.4);
-      z-index: 200;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-    .reject-modal {
-      background: #fff;
-      border-radius: 0.75rem;
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 420px;
-    }
-    .reject-modal h3 {
-      margin: 0 0 1rem;
-      font-size: 1.125rem;
-      font-weight: 700;
-      color: #2d3748;
-    }
-    .reject-modal textarea {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 0.5rem;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      margin-bottom: 1rem;
-      resize: vertical;
-    }
-    .reject-actions {
-      display: flex;
-      gap: 0.75rem;
-      justify-content: flex-end;
-    }
-    .btn-cancel-sm {
-      padding: 0.4375rem 0.875rem;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      background: #fff;
-      color: #4a5568;
-      font-size: 0.875rem;
-      cursor: pointer;
-    }
-    .btn-confirm-reject {
-      padding: 0.4375rem 0.875rem;
-      background: #e53e3e;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.875rem;
-      font-weight: 500;
-      cursor: pointer;
-      &:disabled {
-        opacity: 0.5;
-      }
-    }
     .server-error {
       padding: 0.625rem;
       background: #fff5f5;
@@ -533,71 +382,6 @@ import { PropertyService } from '../../../core/services/property.service';
             <span class="dl">Property</span>
             <span class="dv">{{ expense()!.properties?.address_line1 ?? 'LLC-wide' }}</span>
           </div>
-
-          @if (allApprovals().length > 0 || expense()!.status === 'approved') {
-            <div class="approval-section">
-              <p class="section-label">Approval</p>
-              @if (allApprovals().length > 0) {
-                @for (req of allApprovals(); track req.id) {
-                  <div class="approval-row">
-                    <div class="approver-info">
-                      <div class="approver-top">
-                        <span class="approver-cell">
-                          @if (req.approver_avatar_url) {
-                            <img
-                              class="approver-avatar"
-                              [src]="req.approver_avatar_url"
-                              [alt]="req.approver_email ?? ''"
-                            />
-                          } @else {
-                            <span class="approver-avatar-placeholder">
-                              {{
-                                (
-                                  req.approver_first_name?.[0] ??
-                                  req.approver_email?.[0] ??
-                                  '?'
-                                ).toUpperCase()
-                              }}
-                            </span>
-                          }
-                          <span>
-                            @if (req.approver_first_name || req.approver_last_name) {
-                              {{ req.approver_first_name }} {{ req.approver_last_name }}
-                            } @else {
-                              {{ req.approver_email ?? 'Unknown' }}
-                            }
-                          </span>
-                        </span>
-                        <span class="status-badge status-{{ req.status }}">
-                          {{ req.status | titlecase }}
-                        </span>
-                      </div>
-                      @if (req.reason) {
-                        <p class="approval-reason">{{ req.reason }}</p>
-                      } @else if (req.status === 'approved') {
-                        <p class="approval-reason">Manager approved</p>
-                      }
-                    </div>
-                    @if (req.approver_id === currentUserId() && req.status === 'pending') {
-                      <div class="approval-actions">
-                        <button class="btn-approve" (click)="approveReq(req.id)">Approve</button>
-                        <button class="btn-reject" (click)="openReject(req.id)">Reject</button>
-                      </div>
-                    }
-                  </div>
-                }
-              } @else {
-                <div class="auto-approval-info">
-                  <span class="status-badge status-approved">Auto-approved</span>
-                  @if (threshold() !== null) {
-                    <p class="approval-reason" style="padding-left:0">
-                      Under the \${{ threshold() }} monthly aggregate threshold
-                    </p>
-                  }
-                </div>
-              }
-            </div>
-          }
 
           @if (canEdit() || canDelete()) {
             <div class="action-row">
@@ -802,29 +586,6 @@ import { PropertyService } from '../../../core/services/property.service';
       </div>
     }
 
-    @if (rejectDialogOpen()) {
-      <div class="reject-modal-backdrop" (click)="closeReject()">
-        <div class="reject-modal" (click)="$event.stopPropagation()">
-          <h3>Reject Expense</h3>
-          <textarea
-            rows="4"
-            placeholder="Reason for rejection..."
-            [value]="rejectReason()"
-            (input)="rejectReason.set($any($event.target).value)"
-          ></textarea>
-          <div class="reject-actions">
-            <button class="btn-cancel-sm" (click)="closeReject()">Cancel</button>
-            <button
-              class="btn-confirm-reject"
-              [disabled]="!rejectReason().trim() || actioning()"
-              (click)="confirmReject()"
-            >
-              {{ actioning() ? 'Rejectingâ€¦' : 'Confirm Reject' }}
-            </button>
-          </div>
-        </div>
-      </div>
-    }
   `,
 })
 export class ExpenseDetailPage implements OnInit {
@@ -833,7 +594,6 @@ export class ExpenseDetailPage implements OnInit {
   private readonly title = inject(Title);
   private readonly expenseService = inject(ExpenseService);
   private readonly evidenceService = inject(ExpenseEvidenceService);
-  private readonly approvalService = inject(ApprovalService);
   private readonly roles = inject(RoleService);
   private readonly authService = inject(AuthenticationService);
   private readonly settingsService = inject(SettingsService);
@@ -853,8 +613,6 @@ export class ExpenseDetailPage implements OnInit {
     return this.signedUrls()[id] ?? '';
   }
 
-  readonly allApprovals = signal<ApprovalRequirement[]>([]);
-  readonly threshold = signal<number | null>(null);
 
   readonly canEdit = computed(() => {
     const expense = this.expense();
@@ -886,10 +644,6 @@ export class ExpenseDetailPage implements OnInit {
   // Delete state
   readonly showDeleteConfirm = signal(false);
 
-  readonly rejectDialogOpen = signal(false);
-  readonly rejectReason = signal('');
-  readonly actioning = signal(false);
-  private pendingRejectId: string | null = null;
 
   canManage(): boolean {
     return this.roles.isManagerOrAbove();
@@ -899,9 +653,6 @@ export class ExpenseDetailPage implements OnInit {
     this.title.setTitle('Expense â€“ DHH');
     const id = this.route.snapshot.paramMap.get('id')!;
     this.load(id);
-    this.settingsService
-      .getSettings()
-      .subscribe((s) => this.threshold.set(s.expense_monthly_aggregate_threshold));
   }
 
   private load(id: string): void {
@@ -910,7 +661,6 @@ export class ExpenseDetailPage implements OnInit {
         this.expense.set(expense);
         this.loading.set(false);
         this.loadEvidence(id);
-        this.loadApprovals(id);
       },
       error: () => this.loading.set(false),
     });
@@ -924,12 +674,6 @@ export class ExpenseDetailPage implements OnInit {
           this.signedUrls.update((prev) => ({ ...prev, [e.id]: url }));
         });
       });
-    });
-  }
-
-  private loadApprovals(expenseId: string): void {
-    this.approvalService.getApprovalsForExpense(expenseId).subscribe((rows) => {
-      this.allApprovals.set(rows);
     });
   }
 
@@ -1011,35 +755,6 @@ export class ExpenseDetailPage implements OnInit {
   deleteEvidence(ev: ExpenseEvidence): void {
     this.evidenceService.deleteEvidence(ev.id, ev.storage_path).subscribe(() => {
       this.evidence.update((prev) => prev.filter((e) => e.id !== ev.id));
-    });
-  }
-
-  approveReq(id: string): void {
-    this.actioning.set(true);
-    this.approvalService.approve(id).subscribe(() => {
-      this.actioning.set(false);
-      this.load(this.expense()!.id);
-    });
-  }
-
-  openReject(id: string): void {
-    this.pendingRejectId = id;
-    this.rejectReason.set('');
-    this.rejectDialogOpen.set(true);
-  }
-
-  closeReject(): void {
-    this.rejectDialogOpen.set(false);
-    this.pendingRejectId = null;
-  }
-
-  confirmReject(): void {
-    if (!this.pendingRejectId || !this.rejectReason().trim()) return;
-    this.actioning.set(true);
-    this.approvalService.reject(this.pendingRejectId, this.rejectReason()).subscribe(() => {
-      this.actioning.set(false);
-      this.closeReject();
-      this.load(this.expense()!.id);
     });
   }
 }

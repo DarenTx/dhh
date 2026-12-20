@@ -261,14 +261,11 @@ async function runAnswerTool(supabase: any, name: string, args: Record<string, u
     case 'query_market_values': {
       const ids = await propertyIds();
       let q = supabase.from('property_market_values')
-        .select('value_date, market_value, source, property:properties(address_line1, is_active)')
+        .select('value_date, market_value, source, property:properties(address_line1)')
         .order('value_date', { ascending: false }).limit(200);
       if (ids) q = q.in('property_id', ids);
-      const { data: allRows, error } = await q;
+      const { data, error } = await q;
       if (error) return { error: error.message };
-      // Deactivated houses (e.g. 1002 Elm, no longer owned) stay out of
-      // portfolio totals unless the question named that house.
-      const data = (allRows ?? []).filter((row: any) => ids || row.property?.is_active);
       const latest = new Map<string, any>();
       for (const row of data ?? []) {
         const pname = (row as any).property?.address_line1 ?? 'Unknown';
@@ -306,7 +303,7 @@ async function runAnswerTool(supabase: any, name: string, args: Record<string, u
     case 'query_inspections': {
       const ids = await propertyIds();
       let q = supabase.from('inspections')
-        .select('title, inspection_type, created_at, property:properties(address_line1), inspection_rooms(display_name), inspection_photos!inspection_photos_inspection_id_fkey(description, is_flagged)')
+        .select('title, inspection_type, created_at, property:properties(address_line1), inspection_rooms(display_name), inspection_photos(description, is_flagged)')
         .eq('is_active', true).order('created_at', { ascending: false }).limit(20);
       if (ids) q = q.in('property_id', ids);
       const { data, error } = await q;

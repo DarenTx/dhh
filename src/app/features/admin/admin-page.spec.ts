@@ -14,6 +14,9 @@ const mockUser: UserRecord = {
   role: 'view_only',
   is_active: true,
   created_at: '2024-01-01T00:00:00Z',
+  first_name: 'Test',
+  last_name: 'User',
+  avatar_url: null,
 };
 
 function makeAdminService(users: UserRecord[] = [mockUser]) {
@@ -75,7 +78,7 @@ describe('AdminPage', () => {
 
   it('marks form touched and skips submit when invite form is invalid', async () => {
     const { component, adminService } = await createFixture();
-    component.inviteForm.setValue({ email: '', role: 'view_only' as UserRole });
+    component.inviteForm.setValue({ firstName: '', lastName: '', email: '', role: 'view_only' as UserRole });
     component.invite();
     expect(adminService.inviteUser).not.toHaveBeenCalled();
     expect(component.inviteForm.touched).toBe(true);
@@ -84,11 +87,13 @@ describe('AdminPage', () => {
   it('calls inviteUser and reloads users on valid invite', async () => {
     const { component, adminService } = await createFixture();
     component.inviteForm.setValue({
+      firstName: 'New',
+      lastName: 'Person',
       email: 'new@dahlheritagehomes.com',
       role: 'manager' as UserRole,
     });
     component.invite();
-    expect(adminService.inviteUser).toHaveBeenCalledWith('new@dahlheritagehomes.com', 'manager');
+    expect(adminService.inviteUser).toHaveBeenCalledWith('new@dahlheritagehomes.com', 'manager', 'New', 'Person');
   });
 
   it('calls deactivateUser and reloads users', async () => {

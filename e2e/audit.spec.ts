@@ -88,12 +88,9 @@ test.describe('Audit page', () => {
     await expect(page.locator('#to')).toBeVisible();
   });
 
-  test('renders Table filter select', async ({ page }) => {
-    await expect(page.locator('#table')).toBeVisible();
-  });
-
-  test('renders Operation filter select', async ({ page }) => {
-    await expect(page.locator('#operation')).toBeVisible();
+  test('has no table/operation filters (date range only)', async ({ page }) => {
+    await expect(page.locator('#table')).toHaveCount(0);
+    await expect(page.locator('#operation')).toHaveCount(0);
   });
 
   test('renders Apply and Clear buttons', async ({ page }) => {

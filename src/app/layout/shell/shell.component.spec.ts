@@ -18,6 +18,7 @@ import {
   heroUsers,
   heroDocumentText,
   heroArrowRightOnRectangle,
+  heroSparkles,
 } from '@ng-icons/heroicons/outline';
 import { ShellComponent } from './shell.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
@@ -67,6 +68,7 @@ async function createFixture(role: 'admin' | 'manager' | 'view_only' | null = nu
         heroUsers,
         heroDocumentText,
         heroArrowRightOnRectangle,
+        heroSparkles,
       }),
     ],
   }).compileComponents();
@@ -133,6 +135,7 @@ describe('SidebarComponent nav items by role', () => {
           heroUsers,
           heroDocumentText,
           heroArrowRightOnRectangle,
+          heroSparkles,
         }),
       ],
     }).compileComponents();
@@ -142,18 +145,18 @@ describe('SidebarComponent nav items by role', () => {
     return fixture.componentInstance;
   }
 
-  it('shows 6 items for view_only (Home, Houses, Inbox, Documents, Tenants, Audit)', async () => {
+  it('shows 7 items for view_only (Home, Houses, Inbox, Ask, Documents, Tenants, Audit)', async () => {
     const sidebar = await createSidebarFixture('view_only');
-    expect(sidebar.visibleItems().length).toBe(6);
+    expect(sidebar.visibleItems().length).toBe(7);
   });
 
-  it('shows 9 items for manager (all except Admin)', async () => {
+  it('shows 10 items for manager (all except Admin)', async () => {
     const sidebar = await createSidebarFixture('manager');
-    expect(sidebar.visibleItems().length).toBe(9);
+    expect(sidebar.visibleItems().length).toBe(10);
   });
 
-  it('shows all 10 items for admin', async () => {
+  it('shows all 11 items for admin', async () => {
     const sidebar = await createSidebarFixture('admin');
-    expect(sidebar.visibleItems().length).toBe(10);
+    expect(sidebar.visibleItems().length).toBe(11);
   });
 });

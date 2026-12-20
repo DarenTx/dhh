@@ -16,7 +16,6 @@ import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import { PropertyService, PropertyWithOccupancy } from '../../core/services/property.service';
 import { ExpenseService, ExpenseWithCategory } from '../../core/services/expense.service';
-import { ApprovalService, ApprovalRequirement } from '../../core/services/approval.service';
 import { RoleService } from '../../core/role/role.service';
 import { Lease, LeaseService } from '../../core/services/lease.service';
 import {
@@ -25,7 +24,7 @@ import {
 } from '../../core/services/guaranteed-payment.service';
 
 interface AttentionItem {
-  kind: 'expiring' | 'mismatch' | 'vacant' | 'approvals';
+  kind: 'expiring' | 'mismatch' | 'vacant';
   kicker: string;
   title: string;
   body: string;
@@ -265,7 +264,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export class DashboardPage implements OnInit {
   private readonly propertyService = inject(PropertyService);
   private readonly leaseService = inject(LeaseService);
-  private readonly approvalService = inject(ApprovalService);
   private readonly expenseService = inject(ExpenseService);
   private readonly gpService = inject(GuaranteedPaymentService);
   private readonly roles = inject(RoleService);
@@ -278,12 +276,6 @@ export class DashboardPage implements OnInit {
   readonly recentExpenses = signal<ExpenseWithCategory[]>([]);
   readonly recentGPs = signal<GuaranteedPayment[]>([]);
   question = '';
-
-  /** One fetch for both expense and guaranteed-payment approvals. */
-  readonly pendingApprovals = toSignal(
-    this.approvalService.getPendingForMe().pipe(catchError(() => of([] as ApprovalRequirement[]))),
-    { initialValue: [] as ApprovalRequirement[] },
-  );
 
   readonly rentedCount = computed(() => this.properties().filter((p) => p.isOccupied).length);
   readonly vacantCount = computed(() => this.properties().length - this.rentedCount());
