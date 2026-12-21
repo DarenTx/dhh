@@ -707,7 +707,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       </app-modal>
     }
 
-    <!-- HouseDocument upload wizard modal -->
+    <!-- Document upload wizard modal -->
     @if (showDocumentWizard()) {
       <app-modal label="Upload document" maxWidth="560px" (closed)="showDocumentWizard.set(false)">
         <app-document-upload-wizard
@@ -717,7 +717,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       </app-modal>
     }
 
-    <!-- HouseDocument edit modal -->
+    <!-- Document edit modal -->
     @if (editingPropertyDoc()) {
       <app-modal label="Edit document" maxWidth="560px" (closed)="editingPropertyDoc.set(null)">
         <app-document-edit-modal
@@ -866,7 +866,7 @@ export class PropertyDetailPage implements OnInit {
       ...this.propertyDocs().map((doc) => ({
         icon: 'heroDocumentText',
         title: doc.title,
-        body: doc.description ?? 'HouseDocument filed for this house.',
+        body: doc.description ?? 'Document filed for this house.',
         date: doc.created_at.slice(0, 10),
         source: 'From documents',
       })),

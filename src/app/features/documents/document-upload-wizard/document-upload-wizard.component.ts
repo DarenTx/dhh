@@ -164,7 +164,7 @@ type WizardStep = 1 | 2;
   `,
   template: `
     <div class="modal-header">
-      <h2>Add HouseDocument</h2>
+      <h2>Add document</h2>
       <button app-button variant="icon" type="button" aria-label="Close" (click)="onCancel()">
         <ng-icon name="heroXMark" size="20" />
       </button>
@@ -259,12 +259,7 @@ type WizardStep = 1 | 2;
             form.controls.title.invalid && form.controls.title.touched ? 'Title is required.' : null
           "
         >
-          <input
-            id="wiz-title"
-            type="text"
-            formControlName="title"
-            placeholder="HouseDocument title"
-          />
+          <input id="wiz-title" type="text" formControlName="title" placeholder="Document title" />
         </app-field>
 
         <app-field label="Description" forId="wiz-desc">
@@ -291,7 +286,7 @@ type WizardStep = 1 | 2;
         <div class="form-actions">
           <button app-button variant="secondary" type="button" (click)="onBack()">Back</button>
           <button app-button variant="primary" type="submit" [disabled]="form.invalid || saving()">
-            {{ saving() ? 'Saving…' : 'Save HouseDocument' }}
+            {{ saving() ? 'Saving…' : 'Save document' }}
           </button>
         </div>
       </form>
