@@ -56,7 +56,7 @@ import { FieldComponent } from '../../../shared/ui/field.component';
   `,
   template: `
     <div class="modal-header">
-      <h2>Edit HouseDocument</h2>
+      <h2>Edit document</h2>
       <button app-button variant="icon" type="button" aria-label="Close" (click)="cancelled.emit()">
         <ng-icon name="heroXMark" size="20" />
       </button>
@@ -70,12 +70,7 @@ import { FieldComponent } from '../../../shared/ui/field.component';
           form.controls.title.invalid && form.controls.title.touched ? 'Title is required.' : null
         "
       >
-        <input
-          id="doc-title"
-          type="text"
-          formControlName="title"
-          placeholder="HouseDocument title"
-        />
+        <input id="doc-title" type="text" formControlName="title" placeholder="Document title" />
       </app-field>
 
       <app-field label="Description" forId="doc-desc">
