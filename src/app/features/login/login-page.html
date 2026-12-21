@@ -22,13 +22,15 @@
 
       <div class="actions">
         <button
-          class="btn btn-google"
+          app-button
+          variant="secondary"
+          class="btn-google"
+          [loading]="googleLoading()"
           [disabled]="googleLoading()"
           [attr.aria-busy]="googleLoading()"
           (click)="signInWithGoogle()"
         >
           @if (googleLoading()) {
-            <span class="btn-spinner"></span>
             Signing in...
           } @else {
             <svg
@@ -84,9 +86,15 @@
             <p class="server-error" role="alert">{{ serverError() }}</p>
           }
 
-          <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+          <button
+            type="submit"
+            app-button
+            variant="primary"
+            class="login-submit"
+            [disabled]="submitting()"
+            [loading]="submitting()"
+          >
             @if (submitting()) {
-              <span class="btn-spinner btn-spinner-primary"></span>
               Sending...
             } @else {
               Send Login Link

@@ -14,26 +14,29 @@ import { Tenant, TenantService } from '../../core/services/tenant.service';
 import { RoleService } from '../../core/role/role.service';
 import { TenantFormComponent } from '../properties/tenant-form/tenant-form.component';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
+import { ModalComponent } from '../../shared/components/modal/modal.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-tenants-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, RouterLink, FormsModule, NgIconComponent, TenantFormComponent],
+  imports: [
+    ButtonComponent,
+    EmptyStateComponent,
+    PageHeaderComponent,
+    ModalComponent,
+    LoadErrorComponent,
+    RouterLink,
+    FormsModule,
+    NgIconComponent,
+    TenantFormComponent,
+  ],
   styles: `
     .page-header {
       padding: 1.25rem 1.5rem 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 1.375rem;
-      font-weight: 700;
-      color: #2d3748;
+      margin-bottom: 0;
     }
 
     .toolbar {
@@ -47,15 +50,15 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       flex: 1;
       min-width: 200px;
       padding: 0.5rem 0.75rem;
-      border: 1px solid #cbd5e0;
+      border: 1px solid var(--slate-300);
       border-radius: 0.375rem;
       font-size: 0.9375rem;
-      color: #2d3748;
+      color: var(--slate-800);
 
       &:focus {
         outline: none;
-        border-color: #4299e1;
-        box-shadow: 0 0 0 2px rgb(66 153 225 / 0.25);
+        border-color: var(--brand-500);
+        box-shadow: 0 0 0 2px var(--focus-ring-strong);
       }
     }
 
@@ -70,8 +73,8 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: #fff;
-      border: 1px solid #e2e8f0;
+      background: var(--white);
+      border: 1px solid var(--slate-200);
       border-radius: 0.5rem;
       padding: 0.875rem 1rem;
       text-decoration: none;
@@ -81,92 +84,47 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
         box-shadow 0.15s;
 
       &:hover {
-        border-color: #bee3f8;
+        border-color: var(--brand-border);
         box-shadow: 0 1px 4px rgb(0 0 0 / 0.06);
       }
     }
 
     .tenant-name {
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
       margin: 0;
       font-size: 1rem;
     }
     .tenant-email {
       font-size: 0.875rem;
-      color: #718096;
+      color: var(--slate-500);
       margin: 0;
     }
 
-    .btn-primary {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: #2b6cb0;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      white-space: nowrap;
-
-      &:hover {
-        background: #2c5282;
-      }
-    }
-
-    .empty {
-      padding: 2rem 1.5rem;
-      color: #5a6b7a;
-    }
     .loading {
       padding: 2rem 1.5rem;
-      color: #718096;
+      color: var(--slate-500);
     }
 
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgb(0 0 0 / 0.4);
-      z-index: 100;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-
-    .modal {
-      background: #fff;
-      border-radius: 0.75rem;
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 480px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
-
-    .modal h2 {
+    h2 {
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
     }
   `,
   template: `
     @if (loadError()) {
       <app-load-error what="tenants" [detail]="loadError()" (retry)="retryLoad()" />
     }
-    <div class="page-header">
-      <h1>Tenants</h1>
+    <app-page-header class="page-header" title="Tenants">
       @if (canManage()) {
-        <button class="btn-primary" (click)="showForm.set(true)">
+        <button app-button variant="primary" (click)="showForm.set(true)">
           <ng-icon name="heroPlus" size="16" />
           Add tenant
         </button>
       }
-    </div>
+    </app-page-header>
 
     <div class="toolbar">
       <input
@@ -181,32 +139,30 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
     @if (loading()) {
       <p class="loading">Loading tenants…</p>
     } @else if (filtered().length === 0) {
-      <p class="empty">
-        {{ searchQuery() ? 'No tenants match your search.' : 'No tenants yet.' }}
-      </p>
+      <app-empty-state
+        [message]="searchQuery() ? 'No tenants match your search.' : 'No tenants yet.'"
+      />
     } @else {
       <div class="tenant-list">
         @for (tenant of filtered(); track tenant.id) {
           <a class="tenant-row" [routerLink]="['/tenants', tenant.id]">
             <div>
               <p class="tenant-name">{{ tenant.last_name }}, {{ tenant.first_name }}</p>
-              @if (canViewPII() && tenant.email) {
+              @if (canViewTenantContact() && tenant.email) {
                 <p class="tenant-email">{{ tenant.email }}</p>
               }
             </div>
-            <ng-icon name="heroChevronRight" size="18" style="color:#5a6b7a" />
+            <ng-icon name="heroChevronRight" size="18" style="color:var(--slate-600)" />
           </a>
         }
       </div>
     }
 
     @if (showForm()) {
-      <div class="modal-backdrop" (click)="showForm.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Add tenant</h2>
-          <app-tenant-form (saved)="onTenantSaved($event)" (cancelled)="showForm.set(false)" />
-        </div>
-      </div>
+      <app-modal label="Form" maxWidth="480px" (closed)="showForm.set(false)">
+        <h2>Add tenant</h2>
+        <app-tenant-form (saved)="onTenantSaved($event)" (cancelled)="showForm.set(false)" />
+      </app-modal>
     }
   `,
 })
@@ -232,10 +188,8 @@ export class TenantsPage implements OnInit {
     );
   });
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
-  canViewPII(): boolean {
+  readonly canManage = this.roles.canManage;
+  canViewTenantContact(): boolean {
     return this.roles.isManagerOrAbove();
   }
 

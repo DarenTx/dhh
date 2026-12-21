@@ -11,16 +11,21 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { NgIconComponent } from '@ng-icons/core';
 import {
   DocumentService,
-  DocumentWithProperty,
+  HouseDocumentWithProperty,
   UpdateDocumentPayload,
 } from '../../../core/services/document.service';
 import { PropertyService, Property } from '../../../core/services/property.service';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { FieldComponent } from '../../../shared/ui/field.component';
 
 @Component({
   selector: 'app-document-edit-modal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, NgIconComponent],
+  imports: [ReactiveFormsModule, NgIconComponent, ButtonComponent, FieldComponent],
   styles: `
+    app-field {
+      margin-bottom: 1rem;
+    }
     .modal-header {
       display: flex;
       align-items: center;
@@ -31,55 +36,11 @@ import { PropertyService, Property } from '../../../core/services/property.servi
       margin: 0;
       font-size: 1.25rem;
       font-weight: 700;
-      color: #2d3748;
-    }
-    .close-btn {
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: #718096;
-      padding: 0.25rem;
-      display: flex;
-      align-items: center;
-      &:hover {
-        color: #2d3748;
-      }
-    }
-    .form-field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
-      margin-bottom: 1rem;
-    }
-    label {
-      font-size: 0.875rem;
-      font-weight: 600;
-      color: #4a5568;
-    }
-    input,
-    textarea,
-    select {
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      padding: 0.5rem 0.75rem;
-      font-size: 0.9375rem;
-      color: #2d3748;
-      background: #fff;
-      width: 100%;
-      box-sizing: border-box;
-      &:focus {
-        outline: none;
-        border-color: #63b3ed;
-        box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2);
-      }
+      color: var(--slate-800);
     }
     textarea {
       resize: vertical;
       min-height: 80px;
-    }
-    .field-error {
-      font-size: 0.8125rem;
-      color: #e53e3e;
     }
     .form-actions {
       display: flex;
@@ -87,84 +48,62 @@ import { PropertyService, Property } from '../../../core/services/property.servi
       gap: 0.75rem;
       margin-top: 1.5rem;
     }
-    .btn-cancel {
-      padding: 0.5rem 1.25rem;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      background: #fff;
-      color: #4a5568;
-      font-size: 0.9375rem;
-      cursor: pointer;
-      &:hover {
-        background: #f7fafc;
-      }
-    }
-    .btn-save {
-      padding: 0.5rem 1.25rem;
-      border: none;
-      border-radius: 0.375rem;
-      background: #2b6cb0;
-      color: #fff;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-      &:hover:not(:disabled) {
-        background: #2c5282;
-      }
-    }
     .error-msg {
-      color: #e53e3e;
+      color: var(--danger);
       font-size: 0.875rem;
       margin-top: 0.5rem;
     }
   `,
   template: `
     <div class="modal-header">
-      <h2>Edit Document</h2>
-      <button class="close-btn" type="button" (click)="cancelled.emit()">
+      <h2>Edit HouseDocument</h2>
+      <button app-button variant="icon" type="button" aria-label="Close" (click)="cancelled.emit()">
         <ng-icon name="heroXMark" size="20" />
       </button>
     </div>
 
     <form [formGroup]="form" (ngSubmit)="onSave()">
-      <div class="form-field">
-        <label for="doc-title">Title</label>
-        <input id="doc-title" type="text" formControlName="title" placeholder="Document title" />
-        @if (form.controls.title.invalid && form.controls.title.touched) {
-          <span class="field-error">Title is required.</span>
-        }
-      </div>
+      <app-field
+        label="Title"
+        forId="doc-title"
+        [error]="
+          form.controls.title.invalid && form.controls.title.touched ? 'Title is required.' : null
+        "
+      >
+        <input
+          id="doc-title"
+          type="text"
+          formControlName="title"
+          placeholder="HouseDocument title"
+        />
+      </app-field>
 
-      <div class="form-field">
-        <label for="doc-desc">Description</label>
+      <app-field label="Description" forId="doc-desc">
         <textarea
           id="doc-desc"
           formControlName="description"
           placeholder="Brief description of this document"
         ></textarea>
-      </div>
+      </app-field>
 
-      <div class="form-field">
-        <label for="doc-property">Property</label>
+      <app-field label="Property" forId="doc-property">
         <select id="doc-property" formControlName="property_id">
           <option [value]="null">LLC</option>
           @for (prop of properties(); track prop.id) {
             <option [value]="prop.id">{{ prop.address_line1 }}</option>
           }
         </select>
-      </div>
+      </app-field>
 
       @if (saveError()) {
         <p class="error-msg">{{ saveError() }}</p>
       }
 
       <div class="form-actions">
-        <button class="btn-cancel" type="button" (click)="cancelled.emit()">Cancel</button>
-        <button class="btn-save" type="submit" [disabled]="form.invalid || saving()">
+        <button app-button variant="secondary" type="button" (click)="cancelled.emit()">
+          Cancel
+        </button>
+        <button app-button variant="primary" type="submit" [disabled]="form.invalid || saving()">
           {{ saving() ? 'Saving…' : 'Save' }}
         </button>
       </div>
@@ -172,7 +111,7 @@ import { PropertyService, Property } from '../../../core/services/property.servi
   `,
 })
 export class DocumentEditModalComponent implements OnInit {
-  readonly document = input.required<DocumentWithProperty>();
+  readonly document = input.required<HouseDocumentWithProperty>();
 
   readonly saved = output<void>();
   readonly cancelled = output<void>();

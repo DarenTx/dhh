@@ -9,128 +9,62 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Tenant, TenantService, CreateTenantData } from '../../../core/services/tenant.service';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { FieldComponent } from '../../../shared/ui/field.component';
 
 @Component({
   selector: 'app-tenant-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ButtonComponent, FieldComponent, ReactiveFormsModule],
   styles: `
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-    }
-
     @media (max-width: 600px) {
       .form-grid {
         grid-template-columns: 1fr;
-      }
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
-    label {
-      font-size: 0.875rem;
-      font-weight: 600;
-      color: #4a5568;
-    }
-
-    input {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      color: #2d3748;
-      font-family: inherit;
-      background: #fff;
-
-      &:focus {
-        outline: none;
-        border-color: #4299e1;
-        box-shadow: 0 0 0 2px rgb(66 153 225 / 0.2);
-      }
-    }
-
-    .error {
-      font-size: 0.8125rem;
-      color: #e53e3e;
-    }
-
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-      margin-top: 1.5rem;
-    }
-
-    .btn-cancel {
-      padding: 0.5rem 1.25rem;
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      cursor: pointer;
-      color: #4a5568;
-
-      &:hover {
-        background: #f7fafc;
-      }
-    }
-
-    .btn-submit {
-      padding: 0.5rem 1.25rem;
-      background: #2b6cb0;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-
-      &:hover:not(:disabled) {
-        background: #2c5282;
-      }
-      &:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
       }
     }
   `,
   template: `
     <form [formGroup]="form" (ngSubmit)="submit()">
       <div class="form-grid">
-        <div class="form-group">
-          <label for="first">First name *</label>
+        <app-field
+          label="First name *"
+          forId="first"
+          [error]="
+            form.controls.first_name.invalid && form.controls.first_name.touched
+              ? 'First name is required'
+              : null
+          "
+        >
           <input id="first" formControlName="first_name" autocomplete="given-name" />
-          @if (form.controls.first_name.invalid && form.controls.first_name.touched) {
-            <span class="error">First name is required</span>
-          }
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="last">Last name *</label>
+        <app-field
+          label="Last name *"
+          forId="last"
+          [error]="
+            form.controls.last_name.invalid && form.controls.last_name.touched
+              ? 'Last name is required'
+              : null
+          "
+        >
           <input id="last" formControlName="last_name" autocomplete="family-name" />
-          @if (form.controls.last_name.invalid && form.controls.last_name.touched) {
-            <span class="error">Last name is required</span>
-          }
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="email">Email</label>
+        <app-field
+          label="Email"
+          forId="email"
+          [error]="
+            form.controls.email.invalid && form.controls.email.touched
+              ? 'Enter a valid email address'
+              : null
+          "
+        >
           <input id="email" type="email" formControlName="email" autocomplete="email" />
-          @if (form.controls.email.invalid && form.controls.email.touched) {
-            <span class="error">Enter a valid email address</span>
-          }
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="phone">Phone</label>
+        <app-field label="Phone" forId="phone">
           <input id="phone" type="tel" formControlName="phone" autocomplete="tel" />
-        </div>
+        </app-field>
       </div>
 
       @if (serverError()) {
@@ -138,8 +72,16 @@ import { Tenant, TenantService, CreateTenantData } from '../../../core/services/
       }
 
       <div class="actions">
-        <button type="button" class="btn-cancel" (click)="cancelled.emit()">Cancel</button>
-        <button type="submit" class="btn-submit" [disabled]="saving()">
+        <button app-button variant="secondary" type="button" (click)="cancelled.emit()">
+          Cancel
+        </button>
+        <button
+          app-button
+          variant="primary"
+          type="submit"
+          [disabled]="saving()"
+          [loading]="saving()"
+        >
           {{ saving() ? 'Saving…' : tenant() ? 'Save changes' : 'Add tenant' }}
         </button>
       </div>

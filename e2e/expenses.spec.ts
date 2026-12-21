@@ -175,7 +175,7 @@ test.describe('Expenses page', () => {
   });
 
   test('shows owed badge (honor system, no approval queue)', async ({ page }) => {
-    await expect(page.locator('.status-owed').first()).toBeVisible();
+    await expect(page.locator('app-badge[data-variant="warn"]').first()).toBeVisible();
     await expect(page.getByText(/pending/i)).toHaveCount(0);
   });
 });
@@ -291,5 +291,41 @@ test.describe('Expense auth guard', () => {
 
     await page.goto('/expenses');
     await expect(page).not.toHaveURL(/\/expenses/);
+  });
+});
+
+test.describe('Mileage log', () => {
+  test.beforeEach(async ({ page }) => {
+    await setupManagerSession(page);
+    await mockExpensesData(page);
+    await page.route('**/rest/v1/guaranteed_payments**', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route('**/rest/v1/properties**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: 'prop-1', address_line1: '512 S 3rd St' }]),
+      }),
+    );
+    await page.goto('/expenses');
+  });
+
+  test('shows the Log mileage button for managers', async ({ page }) => {
+    await expect(page.getByRole('button', { name: /log mileage/i })).toBeVisible();
+  });
+
+  test('mileage form previews IRS rate and amount, no receipt step', async ({ page }) => {
+    await page.getByRole('button', { name: /log mileage/i }).click();
+    await expect(page.locator('app-mileage-form')).toBeAttached();
+    await page.locator('#mileage_date').fill('2026-12-20');
+    await page.locator('#miles').fill('400');
+    await expect(page.getByText(/IRS rate: 76¢\/mile/)).toBeVisible();
+    await expect(page.getByText(/\$304\.00/)).toBeVisible();
+    // Earlier 2026 rate applies to a first-half date.
+    await page.locator('#mileage_date').fill('2026-03-01');
+    await page.locator('#mileage_date').dispatchEvent('input');
+    await expect(page.getByText(/IRS rate: 72\.5¢\/mile/)).toBeVisible();
+    await expect(page.getByText(/\$290\.00/)).toBeVisible();
   });
 });

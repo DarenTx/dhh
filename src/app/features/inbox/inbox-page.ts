@@ -1,4 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { CardComponent } from '../../shared/ui/card.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import { RoleService } from '../../core/role/role.service';
@@ -25,7 +29,14 @@ interface PreviewItem {
 @Component({
   selector: 'app-inbox-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, NgIconComponent],
+  imports: [
+    EmptyStateComponent,
+    CardComponent,
+    PageHeaderComponent,
+    ButtonComponent,
+    LoadErrorComponent,
+    NgIconComponent,
+  ],
   styles: `
     .empty {
       text-align: center;
@@ -79,7 +90,7 @@ interface PreviewItem {
     }
     .toast {
       background: var(--brand-900);
-      color: #fff;
+      color: var(--white);
       border-radius: 999px;
       padding: 0.75rem 1.125rem;
       font-weight: 650;
@@ -92,40 +103,41 @@ interface PreviewItem {
       <app-load-error what="the inbox" [detail]="loadError()" (retry)="retryLoad()" />
     }
     <div class="dhh-page">
-      <h1 class="dhh-page-title">Inbox</h1>
-      <p class="dhh-page-sub">
-        When the management company emails or group-texts us, we'll read it and file it to the right
-        house. When we're not sure which house, it will show up here — one tap, no typing.
-      </p>
+      <app-page-header
+        title="Inbox"
+        subtitle="When the management company emails or group-texts us, we'll read it and file it to the right house. When we're not sure which house, it will show up here — one tap, no typing."
+      />
 
       <div style="margin-top:1.5rem">
         @if (!previewOn()) {
           @if (liveItems().length === 0) {
-            <div class="dhh-card empty">
-              <ng-icon name="heroInbox" size="44" />
-              <h2>All caught up</h2>
-              <p>
-                Nothing needs a decision. When email capture can't confidently match something to a
-                house, it will appear here for a quick tap.
-              </p>
-              <button class="dhh-btn" (click)="previewOn.set(true)">
-                <ng-icon name="heroEye" size="16" />
-                Preview how it will work
-              </button>
-            </div>
+            <app-card>
+              <app-empty-state
+                icon="heroInbox"
+                title="All caught up"
+                message="Nothing needs a decision. When email capture can't confidently match something to a house, it will appear here for a quick tap."
+              >
+                <button app-button variant="secondary" (click)="previewOn.set(true)">
+                  <ng-icon name="heroEye" size="16" />
+                  Preview how it will work
+                </button>
+              </app-empty-state>
+            </app-card>
           } @else {
             <div class="queue">
               @for (item of liveItems(); track item.id) {
-                <div class="dhh-card">
+                <app-card>
                   <p class="dhh-kicker">Needs a decision — {{ item.kind }}</p>
                   <p class="item-title">{{ item.title }}</p>
                   <p class="guess">{{ item.detail }}</p>
                   @if (canManage()) {
                     <div class="actions">
-                      <button class="dhh-btn" (click)="dismissLive(item.id)">Dismiss</button>
+                      <button app-button variant="secondary" (click)="dismissLive(item.id)">
+                        Dismiss
+                      </button>
                     </div>
                   }
-                </div>
+                </app-card>
               }
             </div>
           }
@@ -139,18 +151,23 @@ interface PreviewItem {
           </div>
 
           @if (previewItems().length === 0) {
-            <div class="dhh-card empty">
-              <h2>All caught up</h2>
-              <p>
-                That's the whole preview. In the real inbox, filed items land on the house's page.
-              </p>
-              <button class="dhh-btn" (click)="resetPreview()">See the preview again</button>
-              <button class="dhh-btn" (click)="previewOn.set(false)">Back to the real inbox</button>
-            </div>
+            <app-card>
+              <app-empty-state
+                title="All caught up"
+                message="That's the whole preview. In the real inbox, filed items land on the house's page."
+              >
+                <button app-button variant="secondary" (click)="resetPreview()">
+                  See the preview again
+                </button>
+                <button app-button variant="secondary" (click)="previewOn.set(false)">
+                  Back to the real inbox
+                </button>
+              </app-empty-state>
+            </app-card>
           } @else {
             <div class="queue">
               @for (item of previewItems(); track item.id) {
-                <div class="dhh-card">
+                <app-card>
                   <p class="dhh-kicker">
                     <ng-icon [name]="item.icon" size="14" />
                     Example — where does this belong?
@@ -163,8 +180,8 @@ interface PreviewItem {
                     <div class="actions">
                       @for (option of item.options; track option; let first = $first) {
                         <button
-                          class="dhh-btn"
-                          [class.dhh-btn--primary]="first"
+                          app-button
+                          [variant]="first ? 'primary' : 'secondary'"
                           (click)="filePreview(item.id, option)"
                         >
                           @if (first) {
@@ -179,7 +196,7 @@ interface PreviewItem {
                       A manager can file this with one tap.
                     </p>
                   }
-                </div>
+                </app-card>
               }
             </div>
           }
@@ -205,9 +222,7 @@ export class InboxPage implements OnInit {
   readonly toast = signal<string | null>(null);
   readonly previewItems = signal<PreviewItem[]>(this.examples());
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   retryLoad(): void {
     this.loadError.set(null);

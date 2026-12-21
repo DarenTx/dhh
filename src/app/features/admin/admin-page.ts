@@ -1,4 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
+import { BadgeComponent } from '../../shared/ui/badge.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { NgIconComponent } from '@ng-icons/core';
 import { AuthenticationService } from '../../core/auth/authentication.service';
@@ -8,22 +11,23 @@ import { map } from 'rxjs';
 @Component({
   selector: 'app-admin-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, NgIconComponent],
+  imports: [
+    PageHeaderComponent,
+    BadgeComponent,
+    ButtonComponent,
+    ReactiveFormsModule,
+    NgIconComponent,
+  ],
   styles: `
     :host {
       display: block;
-    }
-
-    .page-header {
-      padding: 2rem 1.5rem 1rem;
-      border-bottom: 1px solid #e2e8f0;
     }
 
     h1 {
       margin: 0;
       font-size: 1.5rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .section {
@@ -35,7 +39,7 @@ import { map } from 'rxjs';
       font-size: 1.125rem;
       font-weight: 600;
       margin: 0 0 1rem;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     table {
@@ -51,14 +55,14 @@ import { map } from 'rxjs';
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #718096;
-      border-bottom: 2px solid #e2e8f0;
+      color: var(--slate-500);
+      border-bottom: 2px solid var(--slate-200);
     }
 
     td {
       padding: 0.75rem;
-      border-bottom: 1px solid #edf2f7;
-      color: #4a5568;
+      border-bottom: 1px solid var(--slate-100);
+      color: var(--slate-700);
     }
 
     .badge {
@@ -70,29 +74,29 @@ import { map } from 'rxjs';
     }
 
     .badge-admin {
-      background: #ebf4ff;
-      color: #2b6cb0;
+      background: var(--blue-50);
+      color: var(--blue-700);
     }
     .badge-manager {
-      background: #f0fff4;
-      color: #276749;
+      background: var(--green-soft);
+      color: var(--green-800);
     }
     .badge-view-only {
-      background: #faf5ff;
-      color: #553c9a;
+      background: var(--purple-50);
+      color: var(--purple-800);
     }
     .badge-active {
-      background: #f0fff4;
-      color: #276749;
+      background: var(--green-soft);
+      color: var(--green-800);
     }
     .badge-inactive {
-      background: #fff5f5;
-      color: #c53030;
+      background: var(--danger-soft);
+      color: var(--danger-dark);
     }
 
     .invite-card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
+      background: var(--white);
+      border: 1px solid var(--slate-200);
       border-radius: 0.75rem;
       padding: 1.5rem;
       max-width: 28rem;
@@ -108,27 +112,27 @@ import { map } from 'rxjs';
     label {
       font-size: 0.875rem;
       font-weight: 600;
-      color: #4a5568;
+      color: var(--slate-700);
     }
 
     input,
     select {
       padding: 0.5rem 0.75rem;
-      border: 1px solid #cbd5e0;
+      border: 1px solid var(--slate-300);
       border-radius: 0.375rem;
       font-size: 0.9375rem;
-      color: #2d3748;
+      color: var(--slate-800);
       outline: none;
 
       &:focus {
-        border-color: #4299e1;
-        box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2);
+        border-color: var(--brand-500);
+        box-shadow: 0 0 0 3px var(--focus-ring);
       }
     }
 
     .error-text {
       font-size: 0.8125rem;
-      color: #c53030;
+      color: var(--danger-dark);
     }
 
     .btn {
@@ -149,23 +153,6 @@ import { map } from 'rxjs';
       }
     }
 
-    .btn-primary {
-      background: #2b6cb0;
-      color: #fff;
-    }
-    .btn-danger {
-      background: #fc8181;
-      color: #fff;
-      font-size: 0.8125rem;
-      padding: 0.25rem 0.625rem;
-    }
-    .btn-success {
-      background: #68d391;
-      color: #fff;
-      font-size: 0.8125rem;
-      padding: 0.25rem 0.625rem;
-    }
-
     .avatar {
       width: 2rem;
       height: 2rem;
@@ -176,13 +163,13 @@ import { map } from 'rxjs';
       width: 2rem;
       height: 2rem;
       border-radius: 9999px;
-      background: #e2e8f0;
+      background: var(--slate-200);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       font-size: 0.75rem;
       font-weight: 600;
-      color: #718096;
+      color: var(--slate-500);
     }
     .user-cell {
       display: flex;
@@ -191,28 +178,26 @@ import { map } from 'rxjs';
     }
     .user-name {
       font-weight: 500;
-      color: #2d3748;
+      color: var(--slate-800);
     }
     .user-email {
       font-size: 0.8125rem;
-      color: #718096;
+      color: var(--slate-500);
     }
 
     .success-msg {
-      color: #276749;
+      color: var(--green-800);
       font-size: 0.9375rem;
       margin-top: 0.75rem;
     }
     .error-msg {
-      color: #c53030;
+      color: var(--danger-dark);
       font-size: 0.9375rem;
       margin-top: 0.75rem;
     }
   `,
   template: `
-    <div class="page-header">
-      <h1>Admin</h1>
-    </div>
+    <app-page-header title="Admin" />
 
     <div class="section">
       <h2>Users</h2>
@@ -250,31 +235,35 @@ import { map } from 'rxjs';
                   </div>
                 </td>
                 <td>
-                  <span
-                    class="badge"
-                    [class.badge-admin]="user.role === 'admin'"
-                    [class.badge-manager]="user.role === 'manager'"
-                    [class.badge-view-only]="user.role === 'view_only'"
-                    >{{ user.role }}</span
+                  <app-badge
+                    [variant]="
+                      user.role === 'admin'
+                        ? 'info'
+                        : user.role === 'manager'
+                          ? 'success'
+                          : 'purple'
+                    "
+                    >{{ user.role }}</app-badge
                   >
                 </td>
                 <td>
-                  <span
-                    class="badge"
-                    [class.badge-active]="user.is_active"
-                    [class.badge-inactive]="!user.is_active"
-                    >{{ user.is_active ? 'Active' : 'Inactive' }}</span
-                  >
+                  <app-badge [variant]="user.is_active ? 'success' : 'danger'">{{
+                    user.is_active ? 'Active' : 'Inactive'
+                  }}</app-badge>
                 </td>
                 <td>
                   @if (user.user_id !== currentUserId()) {
                     @if (user.is_active) {
-                      <button class="btn btn-danger" (click)="deactivate(user)">Deactivate</button>
+                      <button app-button variant="danger" (click)="deactivate(user)">
+                        Deactivate
+                      </button>
                     } @else {
-                      <button class="btn btn-success" (click)="reactivate(user)">Reactivate</button>
+                      <button app-button variant="primary" (click)="reactivate(user)">
+                        Reactivate
+                      </button>
                     }
                   } @else {
-                    <button class="btn btn-danger" disabled>Deactivate</button>
+                    <button app-button variant="danger" disabled>Deactivate</button>
                   }
                 </td>
               </tr>
@@ -322,7 +311,7 @@ import { map } from 'rxjs';
             </select>
           </div>
 
-          <button class="btn btn-primary" type="submit" [disabled]="submitting()">
+          <button app-button variant="primary" type="submit" [disabled]="submitting()">
             <ng-icon name="heroEnvelope" size="16" />
             {{ submitting() ? 'Sending…' : 'Send Invite' }}
           </button>

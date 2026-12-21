@@ -11,10 +11,23 @@ import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import { ExpenseService, ExpenseWithCategory } from '../../core/services/expense.service';
 import { ExpenseFormComponent } from './expense-form/expense-form.component';
+import { MileageFormComponent } from './mileage-form/mileage-form.component';
 import { RoleService } from '../../core/role/role.service';
 import { BankService, BankAccount, BankTransaction } from '../../core/services/bank.service';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { AdminService } from '../../core/services/admin.service';
+import { groupByMonth, money } from '../../shared/format';
+import { ModalComponent } from '../../shared/components/modal/modal.component';
+import {
+  GuaranteedPaymentService,
+  GuaranteedPayment,
+} from '../../core/services/guaranteed-payment.service';
+import { HOURLY_RATE_USD, guaranteedPaymentAmount, mileageRateLabel } from '../../core/config';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { BadgeComponent } from '../../shared/ui/badge.component';
+import { CardComponent } from '../../shared/ui/card.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
 interface MonthGroup {
   year: number;
@@ -28,21 +41,22 @@ interface MonthGroup {
 @Component({
   selector: 'app-expenses-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, NgIconComponent, ExpenseFormComponent, RouterLink],
+  imports: [
+    ModalComponent,
+    LoadErrorComponent,
+    NgIconComponent,
+    ExpenseFormComponent,
+    MileageFormComponent,
+    RouterLink,
+    ButtonComponent,
+    BadgeComponent,
+    CardComponent,
+    EmptyStateComponent,
+    PageHeaderComponent,
+  ],
   styles: `
-    .page-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.75rem;
+    app-page-header {
       padding: 1.5rem 1.5rem 0;
-    }
-    h1 {
-      margin: 0;
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--ink);
     }
 
     .nav-row {
@@ -50,26 +64,6 @@ interface MonthGroup {
       align-items: center;
       gap: 0.75rem;
       padding: 1rem 1.5rem 0;
-    }
-    .nav-btn {
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: var(--ink);
-      display: flex;
-      align-items: center;
-      padding: 0.25rem;
-      &:disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
-      }
-    }
-    .month-label {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--ink);
-      min-width: 8rem;
-      text-align: center;
     }
 
     .accordion {
@@ -79,6 +73,9 @@ interface MonthGroup {
       gap: 0.75rem;
     }
     .month-header {
+      width: 100%;
+      font: inherit;
+      text-align: left;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -92,7 +89,7 @@ interface MonthGroup {
     .month-header.open {
       border-bottom-left-radius: 0;
       border-bottom-right-radius: 0;
-      border-bottom-color: #edf2f7;
+      border-bottom-color: var(--slate-100);
     }
     .month-info {
       display: flex;
@@ -121,6 +118,8 @@ interface MonthGroup {
       padding-top: 0.75rem;
     }
     .expense-row {
+      text-decoration: none;
+      color: inherit;
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 0.5rem;
@@ -167,70 +166,12 @@ interface MonthGroup {
       font-weight: 600;
       color: var(--ink);
     }
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.125rem 0.5rem;
-      border-radius: 9999px;
-      font-size: 0.75rem;
-      font-weight: 600;
-    }
-    .status-pending {
-      background: #fef3c7;
-      color: #92400e;
-    }
-    .status-approved {
-      background: #d1fae5;
-      color: #065f46;
-    }
-    .status-rejected {
-      background: #fee2e2;
-      color: #991b1b;
-    }
 
-    .empty-state {
-      padding: 3rem 1.5rem;
-      text-align: center;
-      color: var(--muted);
-    }
     .loading {
       padding: 2rem 1.5rem;
       color: var(--muted);
     }
 
-    .btn-add {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: var(--brand-700);
-      color: #fff;
-      border: none;
-      border-radius: 999px;
-      font-size: 0.9375rem;
-      font-weight: 650;
-      cursor: pointer;
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.4);
-      z-index: 100;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-    .modal {
-      background: var(--card);
-      border-radius: var(--radius);
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 600px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
     .section {
       padding: 1.25rem 1.5rem 0;
     }
@@ -243,7 +184,7 @@ interface MonthGroup {
       display: grid;
       gap: 1rem;
     }
-    .owed-card .big {
+    .owed-list .big {
       font-size: 1.3125rem;
       font-weight: 740;
       margin: 0 0 0.25rem;
@@ -289,7 +230,7 @@ interface MonthGroup {
       border-radius: 999px;
       padding: 0.5625rem 0.9375rem;
       font-size: 0.9375rem;
-      background: #fff;
+      background: var(--white);
       color: var(--ink);
     }
     .totals {
@@ -323,7 +264,7 @@ interface MonthGroup {
       font-weight: 760;
       margin: 0.125rem 0 0.25rem;
     }
-    .bank-total .big {
+    .bank-total-amount {
       font-size: 2.25rem;
       font-weight: 800;
       margin: 0.125rem 0 0.25rem;
@@ -345,7 +286,7 @@ interface MonthGroup {
     .bank-amt.in {
       color: var(--brand-700);
     }
-    .modal h2 {
+    h2 {
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
       font-weight: 700;
@@ -356,73 +297,68 @@ interface MonthGroup {
     @if (loadError()) {
       <app-load-error what="expenses" [detail]="loadError()" (retry)="retryLoad()" />
     }
-    <div class="page-header">
-      <div>
-        <h1 class="dhh-page-title">Money</h1>
-        <p class="dhh-page-sub">
-          Only what needs a decision, up top. Details are here when you want them.
-        </p>
-      </div>
+    <app-page-header
+      title="Money"
+      subtitle="Only what needs a decision, up top. Details are here when you want them."
+    >
       @if (canManage()) {
-        <button class="btn-add" (click)="showForm.set(true)">
+        <button app-button variant="primary" (click)="showMileageForm.set(true)">
+          <ng-icon name="heroTruck" size="16" />
+          Log mileage
+        </button>
+        <button app-button variant="primary" (click)="showForm.set(true)">
           <ng-icon name="heroPlus" size="16" />
           Log expense
         </button>
       }
-    </div>
+    </app-page-header>
 
     <div class="section">
       <h2>Owed to family</h2>
       @if (owedByPerson().length === 0) {
-        <div class="dhh-card">
+        <app-card>
           <p style="margin:0">
             <strong>All settled.</strong>
             <span style="color:var(--muted)">Nobody is waiting on a reimbursement.</span>
           </p>
-        </div>
+        </app-card>
       } @else {
         <div class="owed-list">
           @for (person of owedByPerson(); track person.name) {
-            <div class="dhh-card owed-card">
+            <app-card>
               <p class="dhh-kicker">Reimbursement owed</p>
-              <p class="big">{{ person.name }} — \${{ person.total.toFixed(2) }}</p>
+              <p class="big">{{ person.name }} — {{ money(person.total) }}</p>
               <p style="color:var(--muted);margin:0">
-                {{ person.count }} purchase{{ person.count === 1 ? '' : 's' }}, oldest
-                {{ person.oldest }}. Pay by Relay ACH and it closes automatically, or mark paid
-                below.
+                {{ person.count }} item{{ person.count === 1 ? '' : 's' }} (purchases + logged hours
+                at \${{ hourlyRate.toFixed(2) }}/hour), oldest {{ person.oldest }}. Pay by Relay ACH
+                and it closes automatically, or mark paid below.
               </p>
               <div class="owed-actions">
                 <button
-                  class="dhh-btn"
+                  app-button
+                  variant="secondary"
                   (click)="expandedOwed.set(expandedOwed() === person.name ? null : person.name)"
                 >
-                  {{ expandedOwed() === person.name ? 'Hide purchases' : 'See purchases' }}
+                  {{ expandedOwed() === person.name ? 'Hide items' : 'See items' }}
                 </button>
-                <button class="dhh-btn dhh-btn--primary" (click)="markPersonReimbursed(person)">
+                <button app-button variant="primary" (click)="markPersonReimbursed(person)">
                   <ng-icon name="heroCheck" size="15" /> Mark all reimbursed
                 </button>
               </div>
               @if (expandedOwed() === person.name) {
                 <div class="owed-items">
                   @for (item of person.items; track item.id) {
-                    <a class="owed-item" [routerLink]="['/expenses', item.id]">
+                    <a class="owed-item" [routerLink]="item.link">
                       <span class="owed-item-main">
-                        <strong>{{ item.description }}</strong>
-                        <span
-                          >{{ item.date }}
-                          @if (item.properties?.address_line1) {
-                            · {{ item.properties?.address_line1 }}
-                          } @else {
-                            · LLC-wide
-                          }
-                        </span>
+                        <strong>{{ item.label }}</strong>
+                        <span>{{ item.date }} · {{ item.sub }}</span>
                       </span>
-                      <strong>\${{ item.amount }}</strong>
+                      <strong>\${{ item.amount.toFixed(2) }}</strong>
                     </a>
                   }
                 </div>
               }
-            </div>
+            </app-card>
           }
         </div>
       }
@@ -434,46 +370,46 @@ interface MonthGroup {
     <div class="section">
       <h2>This year</h2>
       <div class="totals">
-        <div class="dhh-card">
+        <app-card>
           <p class="dhh-kicker">Expenses</p>
           <p class="big">\${{ yearTotal().toFixed(0) }}</p>
           <p style="color:var(--muted);margin:0">{{ yearCount() }} entries in {{ currentYear }}</p>
-        </div>
-        <div class="dhh-card">
+        </app-card>
+        <app-card>
           <p class="dhh-kicker">Approved</p>
           <p class="big">\${{ yearApprovedTotal().toFixed(0) }}</p>
           <p style="color:var(--muted);margin:0">expenses approved this year</p>
-        </div>
-        <div class="dhh-card">
+        </app-card>
+        <app-card>
           <p class="dhh-kicker">Hours</p>
           <p class="big">
             <a routerLink="/guaranteed-payments" style="color:inherit">Guaranteed payments</a>
           </p>
           <p style="color:var(--muted);margin:0">family hours and payouts live there</p>
-        </div>
+        </app-card>
       </div>
     </div>
 
     @if (bankAccounts().length > 0) {
       <div class="section">
         <h2>Relay bank</h2>
-        <div class="dhh-card bank-total" style="margin-bottom:1rem">
+        <app-card style="margin-bottom:1rem">
           <p class="dhh-kicker">Total across all Relay accounts</p>
-          <p class="big">
-            \${{ bankTotal().toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+          <p class="big bank-total-amount">
+            {{ money(bankTotal()) }}
           </p>
-        </div>
+        </app-card>
         <div class="bank-grid">
           @for (acct of bankAccounts(); track acct.account_id) {
-            <div class="dhh-card">
+            <app-card>
               <p class="dhh-kicker">{{ shortAccount(acct.name) }} ··{{ acct.mask }}</p>
               <p class="big">
-                \${{ Number(acct.current).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+                {{ money(acct.current) }}
               </p>
-            </div>
+            </app-card>
           }
         </div>
-        <div class="dhh-card">
+        <app-card>
           <p class="dhh-kicker">Recent bank activity</p>
           @for (t of bankTxns(); track t.id) {
             <div class="bank-row">
@@ -489,7 +425,7 @@ interface MonthGroup {
               </span>
             </div>
           }
-        </div>
+        </app-card>
       </div>
     }
 
@@ -499,11 +435,17 @@ interface MonthGroup {
     } @else {
       <div class="accordion">
         @if (months().length === 0) {
-          <p class="empty-state">No expenses logged yet.</p>
+          <app-empty-state message="No expenses logged yet." />
         }
         @for (grp of months(); track grp.label) {
           <div>
-            <div class="month-header" [class.open]="grp.open" (click)="toggleMonth(grp)">
+            <button
+              type="button"
+              class="month-header"
+              [class.open]="grp.open"
+              [attr.aria-expanded]="grp.open"
+              (click)="toggleMonth(grp)"
+            >
               <div class="month-info">
                 <ng-icon
                   name="heroChevronRight"
@@ -516,12 +458,12 @@ interface MonthGroup {
                   >{{ grp.expenses.length }} expense{{ grp.expenses.length === 1 ? '' : 's' }}</span
                 >
               </div>
-              <span class="month-total">\${{ grp.total.toFixed(2) }}</span>
-            </div>
+              <span class="month-total">{{ money(grp.total) }}</span>
+            </button>
             @if (grp.open) {
               <div class="expense-list">
                 @for (expense of grp.expenses; track expense.id) {
-                  <div class="expense-row" (click)="openDetail(expense.id)">
+                  <a class="expense-row" [routerLink]="['/expenses', expense.id]">
                     <div class="expense-left">
                       <span class="expense-date">{{ expense.date }}</span>
                       <span class="expense-desc">{{ expense.description }}</span>
@@ -538,19 +480,18 @@ interface MonthGroup {
                         } @else {
                           · LLC-wide
                         }
+                        @if (expense.miles !== null) {
+                          · {{ expense.miles }} mi @ {{ mileageRateLabel(expense.mileage_rate!) }}
+                        }
                       </span>
                     </div>
                     <div class="expense-right">
-                      <span
-                        class="status-badge status-{{
-                          expense.reimbursed_at ? 'reimbursed' : 'owed'
-                        }}"
-                      >
+                      <app-badge [variant]="expense.reimbursed_at ? 'success' : 'warn'">
                         {{ expense.reimbursed_at ? 'reimbursed' : 'owed' }}
-                      </span>
-                      <span class="expense-amount">\${{ expense.amount.toFixed(2) }}</span>
+                      </app-badge>
+                      <span class="expense-amount">{{ money(expense.amount) }}</span>
                     </div>
-                  </div>
+                  </a>
                 }
               </div>
             }
@@ -559,13 +500,30 @@ interface MonthGroup {
       </div>
     }
 
+    @if (showMileageForm()) {
+      <app-modal
+        label="Log mileage"
+        maxWidth="600px"
+        surface="card"
+        radius="large"
+        (closed)="showMileageForm.set(false)"
+      >
+        <h2>Log Mileage</h2>
+        <app-mileage-form (saved)="onSaved()" (cancelled)="showMileageForm.set(false)" />
+      </app-modal>
+    }
+
     @if (showForm()) {
-      <div class="modal-backdrop" (click)="showForm.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Log Expense</h2>
-          <app-expense-form (saved)="onSaved()" (cancelled)="showForm.set(false)" />
-        </div>
-      </div>
+      <app-modal
+        label="Form"
+        maxWidth="600px"
+        surface="card"
+        radius="large"
+        (closed)="showForm.set(false)"
+      >
+        <h2>Log Expense</h2>
+        <app-expense-form (saved)="onSaved()" (cancelled)="showForm.set(false)" />
+      </app-modal>
     }
   `,
 })
@@ -576,11 +534,17 @@ export class ExpensesPage implements OnInit {
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly bankService = inject(BankService);
+  private readonly gpService = inject(GuaranteedPaymentService);
+  readonly hourlyRate = HOURLY_RATE_USD;
+  private readonly rawGps = signal<GuaranteedPayment[]>([]);
 
+  readonly money = money;
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly showForm = signal(false);
-  private readonly raw = signal<ExpenseWithCategory[]>([]);
+  readonly showMileageForm = signal(false);
+  readonly mileageRateLabel = mileageRateLabel;
+  private readonly allExpenses = signal<ExpenseWithCategory[]>([]);
   private readonly openMonths = signal<Set<string>>(new Set<string>());
   readonly users = signal<Map<string, string>>(new Map());
   readonly currentYear = new Date().getFullYear();
@@ -598,10 +562,18 @@ export class ExpensesPage implements OnInit {
   }
 
   abs(amount: number): string {
-    return Math.abs(Number(amount)).toLocaleString('en-US', { minimumFractionDigits: 2 });
+    return money(Math.abs(Number(amount))).slice(1);
   }
 
   readonly owedByPerson = computed(() => {
+    interface OwedItem {
+      id: string;
+      label: string;
+      date: string;
+      sub: string;
+      amount: number;
+      link: string[];
+    }
     const map = new Map<
       string,
       {
@@ -610,26 +582,78 @@ export class ExpensesPage implements OnInit {
         count: number;
         oldest: string;
         ids: string[];
-        items: ExpenseWithCategory[];
+        gpIds: string[];
+        items: OwedItem[];
       }
     >();
-    for (const e of this.raw()) {
-      if (e.status === 'rejected' || e.reimbursed_at) continue;
-      const name = (e.created_by && this.users().get(e.created_by)) || 'Family';
+    const add = (
+      name: string,
+      date: string,
+      amount: number,
+      item: OwedItem,
+      kind: 'expense' | 'gp',
+    ) => {
       const entry = map.get(name) ?? {
         name,
         total: 0,
         count: 0,
-        oldest: e.date,
+        oldest: date,
         ids: [],
+        gpIds: [],
         items: [],
       };
-      entry.total += Number(e.amount);
+      entry.total += amount;
       entry.count += 1;
-      entry.oldest = entry.oldest < e.date ? entry.oldest : e.date;
-      entry.ids.push(e.id);
-      entry.items.push(e);
+      entry.oldest = entry.oldest < date ? entry.oldest : date;
+      (kind === 'expense' ? entry.ids : entry.gpIds).push(item.id);
+      entry.items.push(item);
       map.set(name, entry);
+    };
+    for (const e of this.allExpenses()) {
+      if (e.status === 'rejected' || e.reimbursed_at) continue;
+      const name = (e.created_by && this.users().get(e.created_by)) || 'Family';
+      add(
+        name,
+        e.date,
+        Number(e.amount),
+        {
+          id: e.id,
+          label: e.description,
+          date: e.date,
+          sub:
+            e.miles != null
+              ? `${e.miles} mi @ ${mileageRateLabel(Number(e.mileage_rate))} · ${e.properties?.address_line1 ?? 'LLC-wide'}`
+              : (e.properties?.address_line1 ?? 'LLC-wide'),
+          amount: Number(e.amount),
+          link: ['/expenses', e.id],
+        },
+        'expense',
+      );
+    }
+    for (const gp of this.rawGps()) {
+      if (gp.status === 'rejected' || gp.reimbursed_at) continue;
+      const name = (gp.created_by && this.users().get(gp.created_by)) || 'Family';
+      const amount =
+        gp.amount != null
+          ? Number(gp.amount)
+          : guaranteedPaymentAmount(
+              Number(gp.hours_billed),
+              Number(gp.hourly_rate ?? HOURLY_RATE_USD),
+            );
+      add(
+        name,
+        gp.work_date,
+        amount,
+        {
+          id: gp.id,
+          label: gp.work_description,
+          date: gp.work_date,
+          sub: `${gp.hours_billed} hrs logged`,
+          amount,
+          link: ['/guaranteed-payments', gp.id],
+        },
+        'gp',
+      );
     }
     return [...map.values()]
       .map((person) => ({
@@ -639,18 +663,24 @@ export class ExpensesPage implements OnInit {
       .sort((a, b) => b.total - a.total);
   });
 
-  markPersonReimbursed(person: { name: string; ids: string[] }): void {
+  markPersonReimbursed(person: { name: string; ids: string[]; gpIds: string[] }): void {
     this.expenseService.markReimbursed(person.ids).subscribe({
-      next: () => {
-        this.actionMessage.set(`Marked ${person.name} reimbursed.`);
-        this.loadAll();
-      },
+      next: () =>
+        this.gpService.markReimbursed(person.gpIds).subscribe({
+          next: () => {
+            this.actionMessage.set(`Marked ${person.name} reimbursed.`);
+            this.loadAll();
+          },
+          error: () => this.actionMessage.set('Could not mark hours paid. Try again.'),
+        }),
       error: () => this.actionMessage.set('Could not mark reimbursed. Try again.'),
     });
   }
 
   readonly yearExpenses = computed(() =>
-    this.raw().filter((e) => new Date(e.date + 'T00:00:00').getFullYear() === this.currentYear),
+    this.allExpenses().filter(
+      (e) => new Date(e.date + 'T00:00:00').getFullYear() === this.currentYear,
+    ),
   );
   readonly yearTotal = computed(() =>
     this.yearExpenses()
@@ -665,34 +695,18 @@ export class ExpensesPage implements OnInit {
   readonly yearCount = computed(() => this.yearExpenses().length);
 
   readonly months = computed<MonthGroup[]>(() => {
-    const expenses = this.raw();
     const open = this.openMonths();
-    const map = new Map<string, MonthGroup>();
-    for (const e of expenses) {
-      const d = new Date(e.date + 'T00:00:00');
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      if (!map.has(key)) {
-        map.set(key, {
-          year: d.getFullYear(),
-          month: d.getMonth() + 1,
-          label: d.toLocaleString('default', { month: 'long', year: 'numeric' }),
-          expenses: [],
-          total: 0,
-          open: open.has(key),
-        });
-      }
-      const grp = map.get(key)!;
-      grp.expenses.push(e);
-      grp.total += Number(e.amount);
-    }
-    return Array.from(map.values()).sort(
-      (a, b) => b.year * 100 + b.month - (a.year * 100 + a.month),
-    );
+    return groupByMonth(this.allExpenses(), (e) => e.date).map((g) => ({
+      year: Number(g.key.slice(0, 4)),
+      month: Number(g.key.slice(5, 7)),
+      label: g.label,
+      expenses: g.items,
+      total: g.items.reduce((sum, e) => sum + Number(e.amount), 0),
+      open: open.has(g.key),
+    }));
   });
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   retryLoad(): void {
     this.loadError.set(null);
@@ -728,9 +742,13 @@ export class ExpensesPage implements OnInit {
   }
 
   private loadAll(): void {
+    this.gpService.getAllPaymentsHistory().subscribe({
+      next: (rows) => this.rawGps.set(rows),
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
+    });
     this.expenseService.getAllExpenses().subscribe({
       next: (rows) => {
-        this.raw.set(rows);
+        this.allExpenses.set(rows);
         // Auto-open the most recent month on first load (openMonths is empty)
         if (rows.length > 0 && this.openMonths().size === 0) {
           const d = new Date(rows[0].date + 'T00:00:00');
@@ -765,8 +783,9 @@ export class ExpensesPage implements OnInit {
 
   onSaved(): void {
     this.showForm.set(false);
+    this.showMileageForm.set(false);
     this.loading.set(true);
-    this.raw.set([]);
+    this.allExpenses.set([]);
     this.openMonths.set(new Set());
     this.loadAll();
   }

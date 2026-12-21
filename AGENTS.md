@@ -66,3 +66,14 @@ getAll(): Observable<Expense[]> {
 - Edge Functions: `supabase/functions/` (`extract-lease`, `extract-expense`, `extract-document`, `invite-user`, `ask-ai`, `inbound-email`, `telegram-bot`)
 - Environment config: `src/environments/environment.ts` (dev) / `environment.prod.ts` (prod)
 - Auth: PKCE flow with Google OAuth and email magic links
+
+**Shared UI kit** (`src/app/shared/ui/`): Use these instead of per-component
+styling for anything reused site-wide (Daren, 2026-12-20 — consistent styling
+everywhere). `button[app-button]` / `a[app-button]` with
+`variant="primary|secondary|danger|danger-ghost|ghost|link|chip|icon|icon-primary|icon-danger"`
+(brand-green primary; icon + text whenever there is room), `app-badge`,
+`app-empty-state`, `app-page-header`, `app-field`, `app-card`, plus the
+existing `app-modal` / `app-confirm-dialog` / `app-load-error`. Do not add
+per-component button/badge/card color CSS — add a variant to the kit instead.
+Structural buttons (nav items, accordion headers, whole-card click targets)
+are the exception.

@@ -11,13 +11,15 @@ import { NgIconComponent } from '@ng-icons/core';
 import { Lease } from '../../../core/services/lease.service';
 import { Tenant, TenantService } from '../../../core/services/tenant.service';
 import { TenantFormComponent } from '../tenant-form/tenant-form.component';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 
 type View = 'list' | 'add' | 'edit';
 
 @Component({
   selector: 'app-lease-tenant-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIconComponent, TenantFormComponent],
+  imports: [ButtonComponent, EmptyStateComponent, NgIconComponent, TenantFormComponent],
   styles: `
     .tenant-row {
       display: flex;
@@ -25,7 +27,7 @@ type View = 'list' | 'add' | 'edit';
       justify-content: space-between;
       gap: 0.75rem;
       padding: 0.625rem 0;
-      border-bottom: 1px solid #f7fafc;
+      border-bottom: 1px solid var(--slate-50);
     }
 
     .tenant-row:last-of-type {
@@ -35,13 +37,13 @@ type View = 'list' | 'add' | 'edit';
     .tenant-name {
       font-weight: 600;
       font-size: 0.9375rem;
-      color: #2d3748;
+      color: var(--slate-800);
       margin: 0;
     }
 
     .tenant-contact {
       font-size: 0.8125rem;
-      color: #718096;
+      color: var(--slate-500);
       margin: 0.125rem 0 0;
     }
 
@@ -51,59 +53,10 @@ type View = 'list' | 'add' | 'edit';
       flex-shrink: 0;
     }
 
-    .btn-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 2rem;
-      height: 2rem;
-      border-radius: 0.375rem;
-      border: 1px solid #e2e8f0;
-      background: #fff;
-      color: #4a5568;
-      cursor: pointer;
-
-      &:hover {
-        background: #f7fafc;
-      }
-      &:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-    }
-
-    .btn-icon-danger {
-      color: #e53e3e;
-
-      &:hover {
-        background: #fff5f5;
-        border-color: #fed7d7;
-      }
-    }
-
     .empty {
-      color: #5a6b7a;
+      color: var(--slate-600);
       font-size: 0.9375rem;
       margin: 0.5rem 0 0.75rem;
-    }
-
-    .btn-add {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: #2b6cb0;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.875rem;
-      font-weight: 500;
-      cursor: pointer;
-      margin-top: 0.875rem;
-
-      &:hover {
-        background: #2c5282;
-      }
     }
 
     .actions {
@@ -111,51 +64,19 @@ type View = 'list' | 'add' | 'edit';
       justify-content: flex-end;
       margin-top: 1.25rem;
       padding-top: 1rem;
-      border-top: 1px solid #e2e8f0;
-    }
-
-    .btn-done {
-      padding: 0.5rem 1.25rem;
-      background: #2b6cb0;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-
-      &:hover {
-        background: #2c5282;
-      }
-    }
-
-    .back-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      font-size: 0.875rem;
-      color: #2b6cb0;
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 0;
-      margin-bottom: 1rem;
-
-      &:hover {
-        text-decoration: underline;
-      }
+      border-top: 1px solid var(--slate-200);
     }
 
     .sub-heading {
       font-size: 1rem;
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
       margin: 0 0 1rem;
     }
 
     .error {
       font-size: 0.8125rem;
-      color: #e53e3e;
+      color: var(--danger);
       margin: 0.5rem 0 0;
     }
   `,
@@ -164,7 +85,7 @@ type View = 'list' | 'add' | 'edit';
       @if (loading()) {
         <p class="empty">Loading tenants…</p>
       } @else if (tenants().length === 0) {
-        <p class="empty">No tenants linked to this lease yet.</p>
+        <app-empty-state message="No tenants linked to this lease yet." />
       } @else {
         @for (tenant of tenants(); track tenant.id) {
           <div class="tenant-row">
@@ -179,7 +100,8 @@ type View = 'list' | 'add' | 'edit';
             </div>
             <div class="tenant-actions">
               <button
-                class="btn-icon"
+                app-button
+                variant="icon"
                 type="button"
                 (click)="startEdit(tenant)"
                 aria-label="Edit tenant"
@@ -187,7 +109,8 @@ type View = 'list' | 'add' | 'edit';
                 <ng-icon name="heroPencilSquare" size="14" />
               </button>
               <button
-                class="btn-icon btn-icon-danger"
+                app-button
+                variant="icon-danger"
                 type="button"
                 (click)="removeTenant(tenant)"
                 [disabled]="removingId() === tenant.id"
@@ -204,16 +127,29 @@ type View = 'list' | 'add' | 'edit';
         <p class="error">{{ removeError() }}</p>
       }
 
-      <button class="btn-add" type="button" (click)="view.set('add')">
+      <button
+        app-button
+        variant="primary"
+        type="button"
+        style="margin-top: 0.875rem"
+        (click)="view.set('add')"
+      >
         <ng-icon name="heroPlus" size="15" />
         Add tenant
       </button>
 
       <div class="actions">
-        <button class="btn-done" type="button" (click)="done.emit()">Done</button>
+        <button app-button variant="primary" type="button" (click)="done.emit()">Done</button>
       </div>
     } @else {
-      <button class="back-btn" type="button" (click)="cancelSubform()">
+      <button
+        app-button
+        variant="link"
+        size="sm"
+        type="button"
+        style="margin-bottom: 1rem"
+        (click)="cancelSubform()"
+      >
         <ng-icon name="heroChevronLeft" size="14" />
         Back to tenants
       </button>

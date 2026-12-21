@@ -5,6 +5,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
 import { storeRedirectDestination } from '../../core/auth/redirect-destination';
 import { noInternalEmailValidator } from '../../core/auth/no-internal-email.validator';
 import { first } from 'rxjs/operators';
+import { ButtonComponent } from '../../shared/ui/button.component';
 
 const RATE_LIMIT_CODES = ['over_email_send_rate_limit'];
 const RATE_LIMIT_MESSAGE = 'Too many attempts. Please wait a moment before trying again.';
@@ -12,7 +13,7 @@ const RATE_LIMIT_MESSAGE = 'Too many attempts. Please wait a moment before tryin
 @Component({
   selector: 'app-login-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ButtonComponent],
   host: { role: 'main', 'aria-labelledby': 'login-heading' },
   templateUrl: './login-page.html',
   styleUrl: './login-page.scss',
