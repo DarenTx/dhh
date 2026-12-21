@@ -181,7 +181,7 @@ interface MonthGroup {
       align-items: center;
       gap: 0.375rem;
       padding: 0.5rem 1rem;
-      background: var(--blue-700);
+      background: var(--brand-700);
       color: var(--white);
       border: none;
       border-radius: 0.375rem;
