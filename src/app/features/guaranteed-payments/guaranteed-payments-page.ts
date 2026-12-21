@@ -6,7 +6,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import {
@@ -17,6 +17,8 @@ import { GuaranteedPaymentFormComponent } from './guaranteed-payment-form/guaran
 import { RoleService } from '../../core/role/role.service';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { AdminService } from '../../core/services/admin.service';
+import { groupByMonth } from '../../shared/format';
+import { ModalComponent } from '../../shared/components/modal/modal.component';
 import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../core/config';
 
 interface MonthGroup {
@@ -32,7 +34,13 @@ interface MonthGroup {
 @Component({
   selector: 'app-guaranteed-payments-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, NgIconComponent, GuaranteedPaymentFormComponent],
+  imports: [
+    RouterLink,
+    ModalComponent,
+    LoadErrorComponent,
+    NgIconComponent,
+    GuaranteedPaymentFormComponent,
+  ],
   styles: `
     .page-header {
       display: flex;
@@ -46,7 +54,7 @@ interface MonthGroup {
       margin: 0;
       font-size: 1.5rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .accordion {
@@ -56,11 +64,14 @@ interface MonthGroup {
       gap: 0.75rem;
     }
     .month-header {
+      width: 100%;
+      font: inherit;
+      text-align: left;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: #f7fafc;
-      border: 1px solid #e2e8f0;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
       border-radius: 0.625rem;
       padding: 0.875rem 1rem;
       cursor: pointer;
@@ -69,7 +80,7 @@ interface MonthGroup {
     .month-header.open {
       border-bottom-left-radius: 0;
       border-bottom-right-radius: 0;
-      border-bottom-color: #edf2f7;
+      border-bottom-color: var(--slate-100);
     }
     .month-info {
       display: flex;
@@ -78,16 +89,16 @@ interface MonthGroup {
     }
     .month-name {
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
       font-size: 0.9375rem;
     }
     .month-count {
       font-size: 0.8125rem;
-      color: #718096;
+      color: var(--slate-500);
     }
     .month-total {
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
       font-size: 0.9375rem;
     }
 
@@ -98,8 +109,10 @@ interface MonthGroup {
       padding-top: 0.75rem;
     }
     .gp-row {
-      background: #fff;
-      border: 1px solid #e2e8f0;
+      text-decoration: none;
+      color: inherit;
+      background: var(--white);
+      border: 1px solid var(--slate-200);
       border-radius: 0.5rem;
       padding: 1rem;
       display: flex;
@@ -111,7 +124,7 @@ interface MonthGroup {
         box-shadow 0.12s;
       gap: 1rem;
       &:hover {
-        border-color: #bee3f8;
+        border-color: var(--blue-200);
         box-shadow: 0 1px 4px rgb(0 0 0 / 0.06);
       }
     }
@@ -122,16 +135,16 @@ interface MonthGroup {
     }
     .gp-date {
       font-size: 0.8125rem;
-      color: #718096;
+      color: var(--slate-500);
     }
     .gp-desc {
       font-size: 1rem;
-      color: #2d3748;
+      color: var(--slate-800);
       font-weight: 600;
     }
     .gp-sub {
       font-size: 0.875rem;
-      color: #718096;
+      color: var(--slate-500);
     }
     .gp-right {
       display: flex;
@@ -142,7 +155,7 @@ interface MonthGroup {
     .gp-hours {
       font-size: 0.9375rem;
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
     }
     .status-badge {
       display: inline-flex;
@@ -152,27 +165,15 @@ interface MonthGroup {
       font-size: 0.75rem;
       font-weight: 600;
     }
-    .status-pending {
-      background: #fef3c7;
-      color: #92400e;
-    }
-    .status-approved {
-      background: #d1fae5;
-      color: #065f46;
-    }
-    .status-rejected {
-      background: #fee2e2;
-      color: #991b1b;
-    }
 
     .empty-state {
       padding: 3rem 1.5rem;
       text-align: center;
-      color: #5a6b7a;
+      color: var(--slate-600);
     }
     .loading {
       padding: 2rem 1.5rem;
-      color: #718096;
+      color: var(--slate-500);
     }
 
     .btn-add {
@@ -180,8 +181,8 @@ interface MonthGroup {
       align-items: center;
       gap: 0.375rem;
       padding: 0.5rem 1rem;
-      background: #2b6cb0;
-      color: #fff;
+      background: var(--blue-700);
+      color: var(--white);
       border: none;
       border-radius: 0.375rem;
       font-size: 0.9375rem;
@@ -189,30 +190,11 @@ interface MonthGroup {
       cursor: pointer;
     }
 
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.4);
-      z-index: 100;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-    .modal {
-      background: #fff;
-      border-radius: 0.75rem;
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 520px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
-    .modal h2 {
+    h2 {
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
     }
   `,
   template: `
@@ -243,7 +225,13 @@ interface MonthGroup {
         }
         @for (grp of months(); track grp.label) {
           <div>
-            <div class="month-header" [class.open]="grp.open" (click)="toggleMonth(grp)">
+            <button
+              type="button"
+              class="month-header"
+              [class.open]="grp.open"
+              [attr.aria-expanded]="grp.open"
+              (click)="toggleMonth(grp)"
+            >
               <div class="month-info">
                 <ng-icon
                   name="heroChevronRight"
@@ -259,11 +247,11 @@ interface MonthGroup {
               <span class="month-total">
                 {{ grp.totalHours.toFixed(2) }} hrs · \${{ grp.totalAmount.toFixed(2) }}
               </span>
-            </div>
+            </button>
             @if (grp.open) {
               <div class="gp-list">
                 @for (entry of grp.entries; track entry.id) {
-                  <div class="gp-row" (click)="openDetail(entry.id)">
+                  <a class="gp-row" [routerLink]="['/guaranteed-payments', entry.id]">
                     <div class="gp-left">
                       <span class="gp-date">{{ entry.work_date }}</span>
                       <span class="gp-desc">{{ entry.work_description }}</span>
@@ -279,7 +267,7 @@ interface MonthGroup {
                         {{ entry.hours_billed }} hrs · \${{ entryAmount(entry).toFixed(2) }}
                       </span>
                     </div>
-                  </div>
+                  </a>
                 }
               </div>
             }
@@ -289,12 +277,10 @@ interface MonthGroup {
     }
 
     @if (showForm()) {
-      <div class="modal-backdrop" (click)="showForm.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Log GP Entry</h2>
-          <app-guaranteed-payment-form (saved)="onSaved()" (cancelled)="showForm.set(false)" />
-        </div>
-      </div>
+      <app-modal label="Form" maxWidth="520px" (closed)="showForm.set(false)">
+        <h2>Log GP Entry</h2>
+        <app-guaranteed-payment-form (saved)="onSaved()" (cancelled)="showForm.set(false)" />
+      </app-modal>
     }
   `,
 })
@@ -308,36 +294,21 @@ export class GuaranteedPaymentsPage implements OnInit {
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly showForm = signal(false);
-  private readonly raw = signal<GuaranteedPayment[]>([]);
+  private readonly allPayments = signal<GuaranteedPayment[]>([]);
   private readonly openMonths = signal<Set<string>>(new Set<string>());
   readonly users = signal<Map<string, string>>(new Map());
 
   readonly months = computed<MonthGroup[]>(() => {
-    const entries = this.raw();
     const open = this.openMonths();
-    const map = new Map<string, MonthGroup>();
-    for (const e of entries) {
-      const d = new Date(e.work_date + 'T00:00:00');
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      if (!map.has(key)) {
-        map.set(key, {
-          year: d.getFullYear(),
-          month: d.getMonth() + 1,
-          label: d.toLocaleString('default', { month: 'long', year: 'numeric' }),
-          entries: [],
-          totalHours: 0,
-          totalAmount: 0,
-          open: open.has(key),
-        });
-      }
-      const grp = map.get(key)!;
-      grp.entries.push(e);
-      grp.totalHours += Number(e.hours_billed);
-      grp.totalAmount += this.entryAmount(e);
-    }
-    return Array.from(map.values()).sort(
-      (a, b) => b.year * 100 + b.month - (a.year * 100 + a.month),
-    );
+    return groupByMonth(this.allPayments(), (e) => e.work_date).map((g) => ({
+      year: Number(g.key.slice(0, 4)),
+      month: Number(g.key.slice(5, 7)),
+      label: g.label,
+      entries: g.items,
+      totalHours: g.items.reduce((sum, e) => sum + Number(e.hours_billed), 0),
+      totalAmount: g.items.reduce((sum, e) => sum + this.entryAmount(e), 0),
+      open: open.has(g.key),
+    }));
   });
 
   readonly hourlyRate = HOURLY_RATE_USD;
@@ -351,9 +322,7 @@ export class GuaranteedPaymentsPage implements OnInit {
         );
   }
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   retryLoad(): void {
     this.loadError.set(null);
@@ -371,7 +340,7 @@ export class GuaranteedPaymentsPage implements OnInit {
     this.loading.set(true);
     this.gpService.getAllPaymentsHistory().subscribe({
       next: (rows) => {
-        this.raw.set(rows);
+        this.allPayments.set(rows);
         if (rows.length > 0 && this.openMonths().size === 0) {
           const d = new Date(rows[0].work_date + 'T00:00:00');
           const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -410,7 +379,7 @@ export class GuaranteedPaymentsPage implements OnInit {
   onSaved(): void {
     this.showForm.set(false);
     this.loading.set(true);
-    this.raw.set([]);
+    this.allPayments.set([]);
     this.openMonths.set(new Set());
     this.loadEntries();
   }

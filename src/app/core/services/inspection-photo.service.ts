@@ -1,12 +1,13 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable, switchMap } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { InspectionPhoto } from '../../features/inspections/inspection.types';
+import { BUCKETS, signedUrl, signedUrls } from './storage-primitives';
+import { unwrap, unwrapList, unwrapVoid } from './unwrap';
 
 @Injectable({ providedIn: 'root' })
 export class InspectionPhotoService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   getPhotosForRoom(roomId: string): Observable<InspectionPhoto[]> {
     return from(
@@ -15,10 +16,7 @@ export class InspectionPhotoService {
         .select('*')
         .eq('room_id', roomId)
         .order('created_at', { ascending: true })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as InspectionPhoto[];
-        }),
+        .then((result) => unwrapList<InspectionPhoto>(result)),
     );
   }
 
@@ -31,10 +29,7 @@ export class InspectionPhotoService {
         .select('*')
         .in('room_id', roomIds)
         .order('created_at', { ascending: true })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as InspectionPhoto[];
-        }),
+        .then((result) => unwrapList<InspectionPhoto>(result)),
     );
   }
 
@@ -51,10 +46,7 @@ export class InspectionPhotoService {
         .insert({ ...data, mime_type: 'image/jpeg' })
         .select()
         .single()
-        .then(({ data: row, error }) => {
-          if (error) throw error;
-          return { ...row, tags: [] } as InspectionPhoto;
-        }),
+        .then((result) => unwrap<InspectionPhoto>(result)),
     );
   }
 
@@ -63,13 +55,7 @@ export class InspectionPhotoService {
     patch: Partial<Pick<InspectionPhoto, 'description' | 'is_flagged'>>,
   ): Observable<void> {
     return from(
-      this.supabase
-        .from('inspection_photos')
-        .update(patch)
-        .eq('id', id)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
+      this.supabase.from('inspection_photos').update(patch).eq('id', id).then(unwrapVoid),
     );
   }
 
@@ -81,43 +67,18 @@ export class InspectionPhotoService {
   ): Observable<void> {
     return deleteStorageFn(storagePath).pipe(
       switchMap(() =>
-        from(
-          this.supabase
-            .from('inspection_photos')
-            .delete()
-            .eq('id', id)
-            .then(({ error }) => {
-              if (error) throw error;
-            }),
-        ),
+        from(this.supabase.from('inspection_photos').delete().eq('id', id).then(unwrapVoid)),
       ),
     );
   }
 
   /** Generate a signed URL for a single inspection photo (1h expiry). */
   getSignedUrl(storagePath: string): Observable<string> {
-    return from(
-      this.supabase.storage
-        .from('inspection-photos')
-        .createSignedUrl(storagePath, 3600)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data!.signedUrl;
-        }),
-    );
+    return from(signedUrl(this.supabase, BUCKETS.inspectionPhotos, storagePath));
   }
 
   /** Batch generate signed URLs for multiple inspection photos. */
   getSignedUrls(storagePaths: string[]): Observable<string[]> {
-    if (storagePaths.length === 0) return from(Promise.resolve([]));
-    return from(
-      this.supabase.storage
-        .from('inspection-photos')
-        .createSignedUrls(storagePaths, 3600)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []).map((item: any) => item.signedUrl as string);
-        }),
-    );
+    return from(signedUrls(this.supabase, BUCKETS.inspectionPhotos, storagePaths));
   }
 }

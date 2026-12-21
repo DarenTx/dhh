@@ -4,10 +4,10 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { SettingsPage } from './settings-page';
 import {
-  SettingsService,
+  ExpenseCategoryService,
   IrsCategory,
   ExpenseSubcategory,
-} from '../../core/services/settings.service';
+} from '../../core/services/expense-category.service';
 import { SUPABASE_CLIENT } from '../../core/auth/supabase.provider';
 
 const mockCategory: IrsCategory = { id: 1, name: 'Advertising' };
@@ -20,7 +20,9 @@ const mockSub: ExpenseSubcategory = {
   created_at: '2024-01-01T00:00:00Z',
 };
 
-function makeSettingsService(overrides: Partial<Record<keyof SettingsService, unknown>> = {}) {
+function makeSettingsService(
+  overrides: Partial<Record<keyof ExpenseCategoryService, unknown>> = {},
+) {
   return {
     getCategories: vi.fn().mockReturnValue(of([mockCategory])),
     getSubcategories: vi.fn().mockReturnValue(of([mockSub])),
@@ -31,12 +33,12 @@ function makeSettingsService(overrides: Partial<Record<keyof SettingsService, un
 }
 
 async function createFixture(serviceOverrides: Parameters<typeof makeSettingsService>[0] = {}) {
-  const settingsService = makeSettingsService(serviceOverrides);
+  const expenseCategoryService = makeSettingsService(serviceOverrides);
 
   await TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: SettingsService, useValue: settingsService },
+      { provide: ExpenseCategoryService, useValue: expenseCategoryService },
       {
         provide: SUPABASE_CLIENT,
         useValue: {
@@ -52,7 +54,7 @@ async function createFixture(serviceOverrides: Parameters<typeof makeSettingsSer
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
-  return { fixture, component: fixture.componentInstance, settingsService };
+  return { fixture, component: fixture.componentInstance, expenseCategoryService };
 }
 
 describe('SettingsPage', () => {
@@ -68,10 +70,10 @@ describe('SettingsPage', () => {
   });
 
   it('toggleCategory expands a category and loads its subcategories', async () => {
-    const { component, settingsService } = await createFixture();
+    const { component, expenseCategoryService } = await createFixture();
     component.toggleCategory(1);
     expect(component.expandedCategory()).toBe(1);
-    expect(settingsService.getSubcategories).toHaveBeenCalledWith(1);
+    expect(expenseCategoryService.getSubcategories).toHaveBeenCalledWith(1);
     expect(component.subcategories()[1]).toHaveLength(1);
   });
 
@@ -83,9 +85,9 @@ describe('SettingsPage', () => {
   });
 
   it('addSub does nothing when newSubName is empty', async () => {
-    const { component, settingsService } = await createFixture();
+    const { component, expenseCategoryService } = await createFixture();
     component.newSubName = '   ';
     component.addSub(1);
-    expect(settingsService.addSubcategory).not.toHaveBeenCalled();
+    expect(expenseCategoryService.addSubcategory).not.toHaveBeenCalled();
   });
 });

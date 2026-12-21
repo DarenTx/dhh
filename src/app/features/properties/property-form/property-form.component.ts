@@ -15,7 +15,7 @@ import {
   PropertyService,
   UpdatePropertyData,
 } from '../../../core/services/property.service';
-import { StorageService } from '../../../core/services/storage.service';
+import { PropertyStorageService } from '../../../core/services/property-storage.service';
 
 const BATHROOM_OPTIONS = ['1', '1.5', '2', '2.5', '3'];
 
@@ -24,22 +24,10 @@ const BATHROOM_OPTIONS = ['1', '1.5', '2', '2.5', '3'];
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule],
   styles: `
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-    }
-
     @media (max-width: 600px) {
       .form-grid {
         grid-template-columns: 1fr;
       }
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
     }
 
     .form-group.full-width {
@@ -49,29 +37,24 @@ const BATHROOM_OPTIONS = ['1', '1.5', '2', '2.5', '3'];
     label {
       font-size: 0.875rem;
       font-weight: 600;
-      color: #4a5568;
+      color: var(--slate-700);
     }
 
     input,
     select {
       padding: 0.5rem 0.75rem;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
       border-radius: 0.375rem;
       font-size: 0.9375rem;
-      color: #2d3748;
+      color: var(--slate-800);
       font-family: inherit;
-      background: #fff;
+      background: var(--white);
 
       &:focus {
         outline: none;
-        border-color: #4299e1;
-        box-shadow: 0 0 0 2px rgb(66 153 225 / 0.2);
+        border-color: var(--blue-500);
+        box-shadow: 0 0 0 2px var(--focus-ring);
       }
-    }
-
-    .error {
-      font-size: 0.8125rem;
-      color: #e53e3e;
     }
 
     .photo-row {
@@ -85,34 +68,27 @@ const BATHROOM_OPTIONS = ['1', '1.5', '2', '2.5', '3'];
       max-height: 180px;
       object-fit: cover;
       border-radius: 0.375rem;
-      border: 1px solid #e2e8f0;
-    }
-
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-      margin-top: 1.5rem;
+      border: 1px solid var(--slate-200);
     }
 
     .btn-cancel {
       padding: 0.5rem 1.25rem;
-      background: #fff;
-      border: 1px solid #e2e8f0;
+      background: var(--white);
+      border: 1px solid var(--slate-200);
       border-radius: 0.375rem;
       font-size: 0.9375rem;
       cursor: pointer;
-      color: #4a5568;
+      color: var(--slate-700);
 
       &:hover {
-        background: #f7fafc;
+        background: var(--slate-50);
       }
     }
 
     .btn-submit {
       padding: 0.5rem 1.25rem;
-      background: #2b6cb0;
-      color: #fff;
+      background: var(--blue-700);
+      color: var(--white);
       border: none;
       border-radius: 0.375rem;
       font-size: 0.9375rem;
@@ -121,7 +97,7 @@ const BATHROOM_OPTIONS = ['1', '1.5', '2', '2.5', '3'];
       transition: background 0.15s;
 
       &:hover:not(:disabled) {
-        background: #2c5282;
+        background: var(--blue-800);
       }
       &:disabled {
         opacity: 0.5;
@@ -226,7 +202,7 @@ export class PropertyFormComponent implements OnInit {
 
   private readonly fb = inject(FormBuilder);
   private readonly propertyService = inject(PropertyService);
-  private readonly storageService = inject(StorageService);
+  private readonly storageService = inject(PropertyStorageService);
 
   readonly form = this.fb.group({
     address_line1: ['', Validators.required],

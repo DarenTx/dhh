@@ -4,19 +4,23 @@ import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import { PropertyCardComponent } from './property-card/property-card.component';
 import { PropertyFormComponent } from './property-form/property-form.component';
-import {
-  Property,
-  PropertyWithOccupancy,
-  PropertyService,
-} from '../../core/services/property.service';
+import { Property, PropertySummary, PropertyService } from '../../core/services/property.service';
 import { RoleService } from '../../core/role/role.service';
-import { StorageService } from '../../core/services/storage.service';
+import { PropertyStorageService } from '../../core/services/property-storage.service';
+import { BUCKETS } from '../../core/services/storage-primitives';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
+import { ModalComponent } from '../../shared/components/modal/modal.component';
 
 @Component({
   selector: 'app-properties-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, NgIconComponent, PropertyCardComponent, PropertyFormComponent],
+  imports: [
+    ModalComponent,
+    LoadErrorComponent,
+    NgIconComponent,
+    PropertyCardComponent,
+    PropertyFormComponent,
+  ],
   styles: `
     .page-header {
       display: flex;
@@ -63,7 +67,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
 
       &.active {
         background: var(--ink);
-        color: #fff;
+        color: var(--white);
         border-color: var(--ink);
       }
     }
@@ -81,7 +85,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       gap: 0.375rem;
       padding: 0.5rem 1rem;
       background: var(--brand-700);
-      color: #fff;
+      color: var(--white);
       border: none;
       border-radius: 999px;
       font-size: 0.9375rem;
@@ -108,28 +112,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       color: var(--muted);
     }
 
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgb(0 0 0 / 0.4);
-      z-index: 100;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-
-    .modal {
-      background: #fff;
-      border-radius: var(--radius);
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 600px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
-
-    .modal h2 {
+    h2 {
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
       font-weight: 700;
@@ -196,22 +179,20 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
     </div>
 
     @if (showForm()) {
-      <div class="modal-backdrop" (click)="closeForm()">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Add a house</h2>
-          <app-property-form
-            [newId]="pendingId()"
-            (saved)="onSaved($event)"
-            (cancelled)="closeForm()"
-          />
-        </div>
-      </div>
+      <app-modal label="Property form" maxWidth="600px" radius="large" (closed)="closeForm()">
+        <h2>Add a house</h2>
+        <app-property-form
+          [newId]="pendingId()"
+          (saved)="onSaved($event)"
+          (cancelled)="closeForm()"
+        />
+      </app-modal>
     }
   `,
 })
 export class PropertiesPage implements OnInit {
   private readonly propertyService = inject(PropertyService);
-  private readonly storageService = inject(StorageService);
+  private readonly storageService = inject(PropertyStorageService);
   private readonly roles = inject(RoleService);
   private readonly title = inject(Title);
   private readonly route = inject(ActivatedRoute);
@@ -219,14 +200,12 @@ export class PropertiesPage implements OnInit {
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly filter = signal<string>('all');
-  readonly allProperties = signal<PropertyWithOccupancy[]>([]);
+  readonly allProperties = signal<PropertySummary[]>([]);
   readonly signedUrls = signal<Record<string, string>>({});
   readonly showForm = signal(false);
   readonly pendingId = signal<string | null>(null);
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   cities(): string[] {
     return [
@@ -238,7 +217,7 @@ export class PropertiesPage implements OnInit {
     ].sort();
   }
 
-  visible(): PropertyWithOccupancy[] {
+  visible(): PropertySummary[] {
     const f = this.filter();
     const all = this.allProperties();
     if (f === 'occupied') return all.filter((p) => p.isOccupied);
@@ -271,7 +250,7 @@ export class PropertiesPage implements OnInit {
         if (withCovers.length > 0) {
           this.storageService
             .getSignedUrls(
-              'property-photos',
+              BUCKETS.propertyPhotos,
               withCovers.map((p) => p.cover_photo_url!),
             )
             .subscribe({

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { of } from 'rxjs';
@@ -26,7 +27,10 @@ describe('DocumentsPage', () => {
       providers: [
         { provide: DocumentService, useValue: documentService },
         { provide: DocumentStorageService, useValue: storageService },
-        { provide: RoleService, useValue: { isManagerOrAbove: () => true } },
+        {
+          provide: RoleService,
+          useValue: { isManagerOrAbove: () => true, canManage: signal(true) },
+        },
         { provide: Title, useValue: { setTitle: vi.fn() } },
       ],
     }).compileComponents();

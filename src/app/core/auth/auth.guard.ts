@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { Router, UrlTree } from '@angular/router';
 import { from, map, Observable, of, switchMap } from 'rxjs';
 import { first } from 'rxjs/operators';
+import { decodeJwtPayload } from '../role/user-role';
 import { AuthenticationService } from './authentication.service';
 
 export function authGuard(): Observable<boolean | UrlTree> {
@@ -14,15 +15,9 @@ export function authGuard(): Observable<boolean | UrlTree> {
       if (!session) {
         return of(router.createUrlTree(['/login']));
       }
-      let isActive = true;
-      try {
-        const payload = JSON.parse(
-          atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')),
-        );
-        isActive = payload?.app_metadata?.['is_active'] !== false;
-      } catch {
-        // default to active if JWT decode fails
-      }
+      const payload = decodeJwtPayload(session.access_token);
+      const metadata = payload?.['app_metadata'] as { is_active?: unknown } | undefined;
+      const isActive = metadata?.is_active !== false;
       if (!isActive) {
         return from(auth.signOutSilent()).pipe(
           map(() =>

@@ -3,6 +3,7 @@
   Component,
   computed,
   inject,
+  input,
   OnInit,
   output,
   signal,
@@ -14,18 +15,20 @@ import {
   ExpenseService,
   CreateExpensePayload,
   Expense,
+  UpdateExpensePayload,
 } from '../../../core/services/expense.service';
 import { ExpenseEvidenceService } from '../../../core/services/expense-evidence.service';
 import {
-  SettingsService,
+  ExpenseCategoryService,
   IrsCategory,
   ExpenseSubcategory,
-} from '../../../core/services/settings.service';
+} from '../../../core/services/expense-category.service';
 import { PropertyService, Property } from '../../../core/services/property.service';
 import {
   AiExtractionService,
   ExpenseExtractionResult,
 } from '../../../core/services/ai-extraction.service';
+import { todayIso } from '../../../shared/format';
 
 type WizardStep = 1 | 2 | 3;
 
@@ -45,14 +48,14 @@ type WizardStep = 1 | 2 | 3;
       align-items: center;
       gap: 0.5rem;
       font-size: 0.875rem;
-      color: #5a6b7a;
+      color: var(--slate-600);
 
       &.active {
-        color: #2b6cb0;
+        color: var(--blue-700);
         font-weight: 600;
       }
       &.done {
-        color: #38a169;
+        color: var(--green-600);
       }
     }
 
@@ -60,8 +63,8 @@ type WizardStep = 1 | 2 | 3;
       width: 1.5rem;
       height: 1.5rem;
       border-radius: 50%;
-      background: #e2e8f0;
-      color: #718096;
+      background: var(--slate-200);
+      color: var(--slate-500);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -69,19 +72,19 @@ type WizardStep = 1 | 2 | 3;
       font-weight: 700;
 
       .active & {
-        background: #2b6cb0;
-        color: #fff;
+        background: var(--blue-700);
+        color: var(--white);
       }
       .done & {
-        background: #38a169;
-        color: #fff;
+        background: var(--green-600);
+        color: var(--white);
       }
     }
 
     .step-sep {
       flex: 1;
       height: 1px;
-      background: #e2e8f0;
+      background: var(--slate-200);
       margin: 0 0.375rem;
       align-self: center;
     }
@@ -91,7 +94,7 @@ type WizardStep = 1 | 2 | 3;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      border: 2px dashed #cbd5e0;
+      border: 2px dashed var(--slate-300);
       border-radius: 0.5rem;
       padding: 2rem;
       text-align: center;
@@ -103,8 +106,8 @@ type WizardStep = 1 | 2 | 3;
 
       &:hover,
       &.dragover {
-        border-color: #63b3ed;
-        background: #ebf8ff;
+        border-color: var(--blue-400);
+        background: var(--blue-100);
       }
     }
 
@@ -113,20 +116,20 @@ type WizardStep = 1 | 2 | 3;
     }
 
     .drop-icon {
-      color: #5a6b7a;
+      color: var(--slate-600);
       margin-bottom: 0.5rem;
       display: flex;
     }
 
     .drop-label {
       font-size: 0.9375rem;
-      color: #4a5568;
+      color: var(--slate-700);
       margin: 0;
     }
 
     .drop-hint {
       font-size: 0.8125rem;
-      color: #5a6b7a;
+      color: var(--slate-600);
       margin: 0.375rem 0 0;
     }
 
@@ -141,8 +144,8 @@ type WizardStep = 1 | 2 | 3;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: #fff;
-      border: 1px solid #e2e8f0;
+      background: var(--white);
+      border: 1px solid var(--slate-200);
       border-radius: 0.375rem;
       padding: 0.375rem 0.625rem;
       font-size: 0.875rem;
@@ -152,7 +155,7 @@ type WizardStep = 1 | 2 | 3;
       background: none;
       border: none;
       cursor: pointer;
-      color: #e53e3e;
+      color: var(--danger);
       padding: 0;
       display: flex;
       align-items: center;
@@ -164,29 +167,29 @@ type WizardStep = 1 | 2 | 3;
       align-items: center;
       gap: 1rem;
       padding: 2rem 0;
-      color: #718096;
+      color: var(--slate-500);
     }
 
     .loading-spinner {
       width: 2rem;
       height: 2rem;
-      border: 3px solid #e2e8f0;
-      border-top-color: #2b6cb0;
+      border: 3px solid var(--slate-200);
+      border-top-color: var(--blue-700);
       border-radius: 50%;
       animation: spin 0.75s linear infinite;
     }
 
     .btn-small {
       padding: 0.35rem 0.75rem;
-      border: 1px solid #cbd5e0;
-      background: #fff;
-      color: #2d3748;
+      border: 1px solid var(--slate-300);
+      background: var(--white);
+      color: var(--slate-800);
       border-radius: 0.375rem;
       font-size: 0.8125rem;
       cursor: pointer;
 
       &:hover {
-        background: #edf2f7;
+        background: var(--slate-100);
       }
       &:disabled {
         opacity: 0.6;
@@ -196,52 +199,40 @@ type WizardStep = 1 | 2 | 3;
 
     .hint {
       font-size: 0.8125rem;
-      color: #4a5568;
+      color: var(--slate-700);
       margin: 0.375rem 0 0;
     }
 
     .warn-msg {
       font-size: 0.8125rem;
-      color: #b7791f;
-    }
-
-    .form {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
+      color: var(--amber-700);
     }
 
     label {
       font-size: 0.875rem;
       font-weight: 500;
-      color: #4a5568;
+      color: var(--slate-700);
     }
 
     input,
     select,
     textarea {
       padding: 0.5rem 0.75rem;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
       border-radius: 0.375rem;
       font-size: 0.9375rem;
-      color: #2d3748;
-      background: #fff;
+      color: var(--slate-800);
+      background: var(--white);
       width: 100%;
       box-sizing: border-box;
 
       &:focus {
-        outline: 2px solid #3182ce;
+        outline: 2px solid var(--blue-600);
         outline-offset: -1px;
       }
 
       &.invalid {
-        border-color: #e53e3e;
+        border-color: var(--danger);
       }
     }
 
@@ -262,14 +253,9 @@ type WizardStep = 1 | 2 | 3;
       }
     }
 
-    .error-msg {
-      font-size: 0.8125rem;
-      color: #e53e3e;
-    }
-
     .confirm-summary {
-      background: #f7fafc;
-      border: 1px solid #e2e8f0;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
       border-radius: 0.5rem;
       padding: 1rem;
       margin-bottom: 1rem;
@@ -279,21 +265,21 @@ type WizardStep = 1 | 2 | 3;
       margin: 0 0 0.5rem;
       font-size: 0.9375rem;
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .confirm-summary p {
       margin: 0.25rem 0;
       font-size: 0.875rem;
-      color: #718096;
+      color: var(--slate-500);
     }
 
     .server-error {
       padding: 0.625rem;
-      background: #fff5f5;
-      border: 1px solid #feb2b2;
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
       border-radius: 0.375rem;
-      color: #c53030;
+      color: var(--danger-dark);
       font-size: 0.875rem;
     }
 
@@ -306,22 +292,22 @@ type WizardStep = 1 | 2 | 3;
 
     .btn-secondary {
       padding: 0.5rem 1rem;
-      background: #edf2f7;
-      color: #4a5568;
+      background: var(--slate-100);
+      color: var(--slate-700);
       border: none;
       border-radius: 0.375rem;
       font-size: 0.9375rem;
       cursor: pointer;
 
       &:hover {
-        background: #e2e8f0;
+        background: var(--slate-200);
       }
     }
 
     .btn-primary {
       padding: 0.5rem 1.25rem;
-      background: #2b6cb0;
-      color: #fff;
+      background: var(--blue-700);
+      color: var(--white);
       border: none;
       border-radius: 0.375rem;
       font-size: 0.9375rem;
@@ -329,7 +315,7 @@ type WizardStep = 1 | 2 | 3;
       cursor: pointer;
 
       &:hover {
-        background: #2c5282;
+        background: var(--blue-800);
       }
       &:disabled {
         opacity: 0.6;
@@ -342,7 +328,7 @@ type WizardStep = 1 | 2 | 3;
       width: 0.875rem;
       height: 0.875rem;
       border: 2px solid rgba(255, 255, 255, 0.4);
-      border-top-color: #fff;
+      border-top-color: var(--white);
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
       vertical-align: text-bottom;
@@ -356,22 +342,24 @@ type WizardStep = 1 | 2 | 3;
     }
   `,
   template: `
-    <div class="wizard-steps">
-      <div class="step-indicator" [class.active]="step() === 1" [class.done]="step() > 1">
-        <span class="step-num">{{ step() > 1 ? '✓' : '1' }}</span>
-        <span>Upload</span>
+    @if (!expense()) {
+      <div class="wizard-steps">
+        <div class="step-indicator" [class.active]="step() === 1" [class.done]="step() > 1">
+          <span class="step-num">{{ step() > 1 ? '✓' : '1' }}</span>
+          <span>Upload</span>
+        </div>
+        <div class="step-sep"></div>
+        <div class="step-indicator" [class.active]="step() === 2" [class.done]="step() > 2">
+          <span class="step-num">{{ step() > 2 ? '✓' : '2' }}</span>
+          <span>Expense</span>
+        </div>
+        <div class="step-sep"></div>
+        <div class="step-indicator" [class.active]="step() === 3">
+          <span class="step-num">3</span>
+          <span>Confirm</span>
+        </div>
       </div>
-      <div class="step-sep"></div>
-      <div class="step-indicator" [class.active]="step() === 2" [class.done]="step() > 2">
-        <span class="step-num">{{ step() > 2 ? '✓' : '2' }}</span>
-        <span>Expense</span>
-      </div>
-      <div class="step-sep"></div>
-      <div class="step-indicator" [class.active]="step() === 3">
-        <span class="step-num">3</span>
-        <span>Confirm</span>
-      </div>
-    </div>
+    }
 
     @if (step() === 1) {
       @if (extractingAi()) {
@@ -552,11 +540,21 @@ type WizardStep = 1 | 2 | 3;
           <p class="error-msg">{{ expenseFormError() }}</p>
         }
 
+        @if (serverError()) {
+          <p class="server-error">{{ serverError() }}</p>
+        }
         <div class="btn-row">
-          <button type="button" class="btn-secondary" (click)="step.set(1)">
-            ← Back to Upload
-          </button>
-          <button type="submit" class="btn-primary">Next: Confirm & Save</button>
+          @if (expense()) {
+            <button type="button" class="btn-secondary" (click)="cancelled.emit()">Cancel</button>
+            <button type="submit" class="btn-primary" [disabled]="saving()">
+              {{ saving() ? 'Saving…' : 'Save Changes' }}
+            </button>
+          } @else {
+            <button type="button" class="btn-secondary" (click)="step.set(1)">
+              ← Back to Upload
+            </button>
+            <button type="submit" class="btn-primary">Next: Confirm & Save</button>
+          }
         </div>
       </form>
     }
@@ -601,13 +599,15 @@ type WizardStep = 1 | 2 | 3;
   `,
 })
 export class ExpenseFormComponent implements OnInit {
+  /** When set, the form edits this expense (no upload/confirm steps). */
+  readonly expense = input<Expense | null>(null);
   readonly saved = output<Expense>();
   readonly cancelled = output<void>();
   readonly llcPropertyValue = '__LLC__';
 
   private readonly expenseService = inject(ExpenseService);
   private readonly evidenceService = inject(ExpenseEvidenceService);
-  private readonly settingsService = inject(SettingsService);
+  private readonly expenseCategoryService = inject(ExpenseCategoryService);
   private readonly propertyService = inject(PropertyService);
   private readonly aiExtractionService = inject(AiExtractionService);
 
@@ -645,7 +645,7 @@ export class ExpenseFormComponent implements OnInit {
   });
 
   readonly form = new FormGroup({
-    date: new FormControl(new Date().toISOString().slice(0, 10), Validators.required),
+    date: new FormControl(todayIso(), Validators.required),
     amount: new FormControl<number | null>(null, [Validators.required, Validators.min(0.01)]),
     description: new FormControl('', Validators.required),
     irs_category_id: new FormControl('', Validators.required),
@@ -654,8 +654,25 @@ export class ExpenseFormComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.settingsService.getCategories().subscribe((cats) => this.categories.set(cats));
+    this.expenseCategoryService.getCategories().subscribe((cats) => this.categories.set(cats));
     this.propertyService.getProperties().subscribe((props) => this.properties.set(props));
+    const existing = this.expense();
+    if (existing) {
+      this.step.set(2);
+      this.form.setValue({
+        date: existing.date,
+        amount: existing.amount,
+        description: existing.description,
+        irs_category_id: String(existing.irs_category_id),
+        subcategory_id: existing.subcategory_id,
+        property_id: existing.property_id ?? this.llcPropertyValue,
+      });
+      if (existing.irs_category_id) {
+        this.expenseCategoryService
+          .getSubcategories(existing.irs_category_id)
+          .subscribe((subs) => this.subcategories.set(subs));
+      }
+    }
   }
 
   proceedFromUpload(): void {
@@ -722,7 +739,11 @@ export class ExpenseFormComponent implements OnInit {
       return;
     }
     this.expenseFormError.set(null);
-    this.step.set(3);
+    if (this.expense()) {
+      this.save();
+    } else {
+      this.step.set(3);
+    }
   }
 
   save(): void {
@@ -740,6 +761,22 @@ export class ExpenseFormComponent implements OnInit {
 
     this.saving.set(true);
     this.serverError.set(null);
+
+    const existing = this.expense();
+    if (existing) {
+      const update: UpdateExpensePayload = { ...payload, property_id: selectedPropertyId };
+      this.expenseService.updateExpense(existing.id, update).subscribe({
+        next: (expense) => {
+          this.saving.set(false);
+          this.saved.emit(expense);
+        },
+        error: (err) => {
+          this.saving.set(false);
+          this.serverError.set(err?.message ?? 'Failed to save changes.');
+        },
+      });
+      return;
+    }
 
     this.expenseService.createExpense(payload).subscribe({
       next: (expense) => {
@@ -778,7 +815,7 @@ export class ExpenseFormComponent implements OnInit {
     this.form.get('subcategory_id')?.setValue('');
     this.subcategories.set([]);
     if (catId) {
-      this.settingsService
+      this.expenseCategoryService
         .getSubcategories(catId)
         .subscribe((subs) => this.subcategories.set(subs));
     }
@@ -866,7 +903,7 @@ export class ExpenseFormComponent implements OnInit {
     }
 
     this.form.patchValue({ irs_category_id: String(category.id) });
-    this.settingsService.getSubcategories(category.id).subscribe((subs) => {
+    this.expenseCategoryService.getSubcategories(category.id).subscribe((subs) => {
       this.subcategories.set(subs);
       if (!subcategoryName || (confidence['subcategory_name'] ?? 0) < categoryThreshold) {
         return;

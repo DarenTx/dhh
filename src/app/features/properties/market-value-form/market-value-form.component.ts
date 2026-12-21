@@ -14,6 +14,7 @@ import {
   CreateMarketValueData,
   UpdateMarketValueData,
 } from '../../../core/services/property-market-value.service';
+import { todayIso } from '../../../shared/format';
 
 const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint: string }[] = [
   { value: 'zillow', label: 'Zillow estimate', hint: 'Default for quick estimate entry' },
@@ -27,22 +28,10 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule],
   styles: `
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-    }
-
     @media (max-width: 600px) {
       .form-grid {
         grid-template-columns: 1fr;
       }
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
     }
 
     .form-group.full-width {
@@ -52,34 +41,29 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
     label {
       font-size: 0.875rem;
       font-weight: 600;
-      color: #4a5568;
+      color: var(--slate-700);
     }
 
     input,
     textarea {
       padding: 0.5rem 0.75rem;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
       border-radius: 0.375rem;
       font-size: 0.9375rem;
-      color: #2d3748;
+      color: var(--slate-800);
       font-family: inherit;
-      background: #fff;
+      background: var(--white);
 
       &:focus {
         outline: none;
-        border-color: #4299e1;
-        box-shadow: 0 0 0 2px rgb(66 153 225 / 0.2);
+        border-color: var(--blue-500);
+        box-shadow: 0 0 0 2px var(--focus-ring);
       }
     }
 
     textarea {
       resize: vertical;
       min-height: 80px;
-    }
-
-    .error {
-      font-size: 0.8125rem;
-      color: #e53e3e;
     }
 
     .source-grid {
@@ -89,10 +73,10 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
     }
 
     .source-option {
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
       border-radius: 0.5rem;
       padding: 0.875rem;
-      background: #fff;
+      background: var(--white);
       cursor: pointer;
       transition:
         border-color 0.15s,
@@ -101,57 +85,50 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
     }
 
     .source-option.active {
-      border-color: #2b6cb0;
-      background: #ebf8ff;
-      box-shadow: 0 0 0 1px rgb(43 108 176 / 0.15);
+      border-color: var(--blue-700);
+      background: var(--blue-100);
+      box-shadow: 0 0 0 1px var(--focus-ring-soft);
     }
 
     .source-option-title {
       display: block;
       font-size: 0.875rem;
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
       margin-bottom: 0.25rem;
     }
 
     .source-option-hint {
       display: block;
       font-size: 0.75rem;
-      color: #718096;
+      color: var(--slate-500);
       line-height: 1.4;
     }
 
     .field-hint {
       font-size: 0.75rem;
-      color: #718096;
+      color: var(--slate-500);
       margin: 0;
-    }
-
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-      margin-top: 1.5rem;
     }
 
     .btn-cancel {
       padding: 0.5rem 1.25rem;
-      background: #fff;
-      color: #4a5568;
-      border: 1px solid #e2e8f0;
+      background: var(--white);
+      color: var(--slate-700);
+      border: 1px solid var(--slate-200);
       border-radius: 0.375rem;
       font-size: 0.9375rem;
       cursor: pointer;
 
       &:hover {
-        background: #f7fafc;
+        background: var(--slate-50);
       }
     }
 
     .btn-save {
       padding: 0.5rem 1.25rem;
-      background: #2b6cb0;
-      color: #fff;
+      background: var(--blue-700);
+      color: var(--white);
       border: none;
       border-radius: 0.375rem;
       font-size: 0.9375rem;
@@ -159,7 +136,7 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
       cursor: pointer;
 
       &:hover {
-        background: #2c5282;
+        background: var(--blue-800);
       }
 
       &:disabled {
@@ -222,7 +199,7 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
       </div>
 
       @if (errorMsg()) {
-        <p style="margin-top:0.75rem;font-size:0.875rem;color:#e53e3e">{{ errorMsg() }}</p>
+        <p style="margin-top:0.75rem;font-size:0.875rem;color:var(--danger)">{{ errorMsg() }}</p>
       }
 
       <div class="actions">
@@ -267,7 +244,7 @@ export class MarketValueFormComponent implements OnInit {
       });
     } else {
       this.form.patchValue({
-        value_date: new Date().toISOString().slice(0, 10),
+        value_date: todayIso(),
         market_value: null,
         source: 'zillow',
       });

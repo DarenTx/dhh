@@ -87,9 +87,7 @@ export class InspectionPageComponent implements OnInit {
     return this.route.snapshot.queryParamMap.get('mode') === 'edit' && this.canManage();
   });
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   ngOnInit(): void {
     this.loadPropertyAddress();

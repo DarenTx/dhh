@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, output, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIconComponent } from '@ng-icons/core';
-import { DocumentService, Document } from '../../../core/services/document.service';
+import { DocumentService, HouseDocument } from '../../../core/services/document.service';
 import { DocumentStorageService } from '../../../core/services/document-storage.service';
 import {
   AiExtractionService,
@@ -28,13 +28,13 @@ type WizardStep = 1 | 2;
       align-items: center;
       gap: 0.5rem;
       font-size: 0.875rem;
-      color: #5a6b7a;
+      color: var(--slate-600);
       &.active {
-        color: #2b6cb0;
+        color: var(--blue-700);
         font-weight: 600;
       }
       &.done {
-        color: #38a169;
+        color: var(--green-600);
       }
     }
     .step-num {
@@ -52,7 +52,7 @@ type WizardStep = 1 | 2;
     .step-sep {
       flex: 1;
       height: 2px;
-      background: #e2e8f0;
+      background: var(--slate-200);
       margin: 0 0.5rem;
     }
     .modal-header {
@@ -65,18 +65,18 @@ type WizardStep = 1 | 2;
       margin: 0;
       font-size: 1.25rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
     }
     .close-btn {
       background: none;
       border: none;
       cursor: pointer;
-      color: #718096;
+      color: var(--slate-500);
       padding: 0.25rem;
       display: flex;
       align-items: center;
       &:hover {
-        color: #2d3748;
+        color: var(--slate-800);
       }
     }
     .drop-zone {
@@ -84,7 +84,7 @@ type WizardStep = 1 | 2;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      border: 2px dashed #cbd5e0;
+      border: 2px dashed var(--slate-300);
       border-radius: 0.5rem;
       padding: 2rem;
       text-align: center;
@@ -94,26 +94,26 @@ type WizardStep = 1 | 2;
         background 0.15s;
       &:hover,
       &.dragover {
-        border-color: #63b3ed;
-        background: #ebf8ff;
+        border-color: var(--blue-400);
+        background: var(--blue-100);
       }
     }
     .drop-zone input[type='file'] {
       display: none;
     }
     .drop-icon {
-      color: #5a6b7a;
+      color: var(--slate-600);
       margin-bottom: 0.5rem;
       display: flex;
     }
     .drop-label {
       font-size: 0.9375rem;
-      color: #4a5568;
+      color: var(--slate-700);
       margin: 0;
     }
     .drop-hint {
       font-size: 0.8125rem;
-      color: #5a6b7a;
+      color: var(--slate-600);
       margin: 0.375rem 0 0;
     }
     .file-list {
@@ -129,7 +129,7 @@ type WizardStep = 1 | 2;
       align-items: center;
       gap: 0.5rem;
       font-size: 0.875rem;
-      color: #2d3748;
+      color: var(--slate-800);
       padding: 0.125rem 0;
     }
     .form-field {
@@ -141,23 +141,23 @@ type WizardStep = 1 | 2;
     label {
       font-size: 0.875rem;
       font-weight: 600;
-      color: #4a5568;
+      color: var(--slate-700);
     }
     input,
     textarea,
     select {
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
       border-radius: 0.375rem;
       padding: 0.5rem 0.75rem;
       font-size: 0.9375rem;
-      color: #2d3748;
-      background: #fff;
+      color: var(--slate-800);
+      background: var(--white);
       width: 100%;
       box-sizing: border-box;
       &:focus {
         outline: none;
-        border-color: #63b3ed;
-        box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2);
+        border-color: var(--blue-400);
+        box-shadow: 0 0 0 3px var(--focus-ring);
       }
     }
     textarea {
@@ -166,7 +166,7 @@ type WizardStep = 1 | 2;
     }
     .field-error {
       font-size: 0.8125rem;
-      color: #e53e3e;
+      color: var(--danger);
     }
     .form-actions {
       display: flex;
@@ -176,22 +176,22 @@ type WizardStep = 1 | 2;
     }
     .btn-cancel {
       padding: 0.5rem 1.25rem;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
       border-radius: 0.375rem;
-      background: #fff;
-      color: #4a5568;
+      background: var(--white);
+      color: var(--slate-700);
       font-size: 0.9375rem;
       cursor: pointer;
       &:hover {
-        background: #f7fafc;
+        background: var(--slate-50);
       }
     }
     .btn-primary {
       padding: 0.5rem 1.25rem;
       border: none;
       border-radius: 0.375rem;
-      background: #2b6cb0;
-      color: #fff;
+      background: var(--blue-700);
+      color: var(--white);
       font-size: 0.9375rem;
       font-weight: 500;
       cursor: pointer;
@@ -200,7 +200,7 @@ type WizardStep = 1 | 2;
         cursor: not-allowed;
       }
       &:hover:not(:disabled) {
-        background: #2c5282;
+        background: var(--blue-800);
       }
     }
     .loading-state {
@@ -209,13 +209,13 @@ type WizardStep = 1 | 2;
       align-items: center;
       gap: 1rem;
       padding: 2rem 0;
-      color: #718096;
+      color: var(--slate-500);
     }
     .spinner {
       width: 2rem;
       height: 2rem;
-      border: 3px solid #e2e8f0;
-      border-top-color: #2b6cb0;
+      border: 3px solid var(--slate-200);
+      border-top-color: var(--blue-700);
       border-radius: 50%;
       animation: spin 0.75s linear infinite;
     }
@@ -225,14 +225,14 @@ type WizardStep = 1 | 2;
       }
     }
     .error-msg {
-      color: #e53e3e;
+      color: var(--danger);
       font-size: 0.875rem;
       margin-top: 0.5rem;
     }
   `,
   template: `
     <div class="modal-header">
-      <h2>Add Document</h2>
+      <h2>Add HouseDocument</h2>
       <button class="close-btn" type="button" (click)="onCancel()">
         <ng-icon name="heroXMark" size="20" />
       </button>
@@ -321,7 +321,12 @@ type WizardStep = 1 | 2;
       <form [formGroup]="form" (ngSubmit)="onSave()">
         <div class="form-field">
           <label for="wiz-title">Title</label>
-          <input id="wiz-title" type="text" formControlName="title" placeholder="Document title" />
+          <input
+            id="wiz-title"
+            type="text"
+            formControlName="title"
+            placeholder="HouseDocument title"
+          />
           @if (form.controls.title.invalid && form.controls.title.touched) {
             <span class="field-error">Title is required.</span>
           }
@@ -353,7 +358,7 @@ type WizardStep = 1 | 2;
         <div class="form-actions">
           <button class="btn-cancel" type="button" (click)="onBack()">Back</button>
           <button class="btn-primary" type="submit" [disabled]="form.invalid || saving()">
-            {{ saving() ? 'Saving…' : 'Save Document' }}
+            {{ saving() ? 'Saving…' : 'Save HouseDocument' }}
           </button>
         </div>
       </form>
@@ -361,7 +366,7 @@ type WizardStep = 1 | 2;
   `,
 })
 export class DocumentUploadWizardComponent implements OnInit {
-  readonly saved = output<Document>();
+  readonly saved = output<HouseDocument>();
   readonly cancelled = output<void>();
 
   private readonly documentService = inject(DocumentService);

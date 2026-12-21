@@ -4,8 +4,8 @@ import { NgIconComponent } from '@ng-icons/core';
 import {
   ExpenseSubcategory,
   IrsCategory,
-  SettingsService,
-} from '../../core/services/settings.service';
+  ExpenseCategoryService,
+} from '../../core/services/expense-category.service';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
@@ -17,16 +17,11 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       display: block;
     }
 
-    .page-header {
-      padding: 2rem 1.5rem 1rem;
-      border-bottom: 1px solid #e2e8f0;
-    }
-
     h1 {
       margin: 0;
       font-size: 1.5rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .section {
@@ -38,12 +33,12 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       font-size: 1.125rem;
       font-weight: 600;
       margin: 0 0 1rem;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .settings-card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
+      background: var(--white);
+      border: 1px solid var(--slate-200);
       border-radius: 0.75rem;
       padding: 1.5rem;
     }
@@ -58,32 +53,32 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
     label {
       font-size: 0.875rem;
       font-weight: 600;
-      color: #4a5568;
+      color: var(--slate-700);
     }
 
     .hint {
       font-size: 0.8125rem;
-      color: #718096;
+      color: var(--slate-500);
     }
 
     input {
       padding: 0.5rem 0.75rem;
-      border: 1px solid #cbd5e0;
+      border: 1px solid var(--slate-300);
       border-radius: 0.375rem;
       font-size: 0.9375rem;
-      color: #2d3748;
+      color: var(--slate-800);
       outline: none;
       width: 12rem;
 
       &:focus {
-        border-color: #4299e1;
-        box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2);
+        border-color: var(--blue-500);
+        box-shadow: 0 0 0 3px var(--focus-ring);
       }
     }
 
     .error-text {
       font-size: 0.8125rem;
-      color: #c53030;
+      color: var(--danger-dark);
     }
 
     .btn {
@@ -104,43 +99,43 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       }
     }
 
-    .btn-primary {
-      background: #2b6cb0;
-      color: #fff;
-    }
     .btn-sm {
       font-size: 0.8125rem;
       padding: 0.25rem 0.625rem;
     }
     .btn-danger {
-      background: #fc8181;
-      color: #fff;
+      background: var(--danger-light);
+      color: var(--white);
     }
 
     .success-msg {
-      color: #276749;
+      color: var(--green-800);
       font-size: 0.9375rem;
       margin-top: 0.75rem;
     }
     .error-msg {
-      color: #c53030;
+      color: var(--danger-dark);
       font-size: 0.9375rem;
       margin-top: 0.75rem;
     }
 
     .category-section {
       margin-bottom: 1.5rem;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
       border-radius: 0.5rem;
       overflow: hidden;
     }
 
     .category-header {
+      width: 100%;
+      font: inherit;
+      text-align: left;
+      border: none;
       padding: 0.625rem 1rem;
-      background: #f7fafc;
+      background: var(--slate-50);
       font-weight: 600;
       font-size: 0.9375rem;
-      color: #2d3748;
+      color: var(--slate-800);
       cursor: pointer;
       display: flex;
       justify-content: space-between;
@@ -156,9 +151,9 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       align-items: center;
       justify-content: space-between;
       padding: 0.375rem 0;
-      border-bottom: 1px solid #edf2f7;
+      border-bottom: 1px solid var(--slate-100);
       font-size: 0.9375rem;
-      color: #4a5568;
+      color: var(--slate-700);
 
       &:last-of-type {
         border-bottom: none;
@@ -189,10 +184,15 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
 
       @for (cat of categories(); track cat.id) {
         <div class="category-section">
-          <div class="category-header" (click)="toggleCategory(cat.id)">
+          <button
+            type="button"
+            class="category-header"
+            [attr.aria-expanded]="expandedCategory() === cat.id"
+            (click)="toggleCategory(cat.id)"
+          >
             <span>{{ cat.name }}</span>
             <span>{{ expandedCategory() === cat.id ? '▲' : '▼' }}</span>
-          </div>
+          </button>
 
           @if (expandedCategory() === cat.id) {
             <div class="subcategory-list">
@@ -205,7 +205,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
                 </div>
               }
               @if ((subcategories()[cat.id] ?? []).length === 0) {
-                <p style="color: #718096; font-size: 0.875rem; margin: 0;">
+                <p style="color: var(--slate-500); font-size: 0.875rem; margin: 0;">
                   No active subcategories.
                 </p>
               }
@@ -230,7 +230,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
   `,
 })
 export class SettingsPage {
-  private readonly settingsService = inject(SettingsService);
+  private readonly expenseCategoryService = inject(ExpenseCategoryService);
 
   readonly categories = signal<IrsCategory[]>([]);
   readonly loadError = signal<string | null>(null);
@@ -249,7 +249,7 @@ export class SettingsPage {
   }
 
   private loadCategories(): void {
-    this.settingsService.getCategories().subscribe({
+    this.expenseCategoryService.getCategories().subscribe({
       next: (cats) => this.categories.set(cats),
       error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
     });
@@ -267,7 +267,7 @@ export class SettingsPage {
   }
 
   private loadSubcategories(catId: number): void {
-    this.settingsService.getSubcategories(catId).subscribe({
+    this.expenseCategoryService.getSubcategories(catId).subscribe({
       next: (subs) => this.subcategories.update((prev) => ({ ...prev, [catId]: subs })),
       error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
     });
@@ -276,7 +276,7 @@ export class SettingsPage {
   addSub(catId: number): void {
     const name = this.newSubName.trim();
     if (!name) return;
-    this.settingsService.addSubcategory(catId, name).subscribe({
+    this.expenseCategoryService.addSubcategory(catId, name).subscribe({
       next: () => {
         this.newSubName = '';
         this.loadSubcategories(catId);
@@ -286,7 +286,7 @@ export class SettingsPage {
   }
 
   disableSub(catId: number, sub: ExpenseSubcategory): void {
-    this.settingsService.disableSubcategory(sub.id).subscribe({
+    this.expenseCategoryService.disableSubcategory(sub.id).subscribe({
       next: () => this.loadSubcategories(catId),
       error: (err) => this.loadError.set(err?.message ?? 'Could not disable subcategory.'),
     });
