@@ -47,13 +47,13 @@ function describeAuditRow(row: AuditRow): string {
       const hours = d['hours_billed'];
       const desc = d['work_description'] ?? '';
       if (op === 'INSERT') return `${actor} logged ${hours} hrs — ${desc}`;
-      if (op === 'DELETE') return `${actor} deleted a guaranteed payment (${hours} hrs)`;
+      if (op === 'DELETE') return `${actor} deleted an hours entry (${hours} hrs)`;
       if (op === 'UPDATE') {
         if (d['status'] === 'approved' && prev['status'] !== 'approved')
-          return `${actor} approved a guaranteed payment (${hours} hrs)`;
+          return `${actor} approved an hours entry (${hours} hrs)`;
         if (d['status'] === 'rejected' && prev['status'] !== 'rejected')
-          return `${actor} rejected a guaranteed payment (${hours} hrs)`;
-        return `${actor} updated a guaranteed payment (${hours} hrs)`;
+          return `${actor} rejected an hours entry (${hours} hrs)`;
+        return `${actor} updated an hours entry (${hours} hrs)`;
       }
       break;
     }
