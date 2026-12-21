@@ -86,6 +86,8 @@ const SERIES_COLORS = [
     }
     .msg {
       max-width: 88%;
+      min-width: 0;
+      overflow-wrap: break-word;
       padding: 0.75rem 1rem;
       border-radius: 1rem;
       white-space: pre-wrap;
@@ -93,14 +95,14 @@ const SERIES_COLORS = [
     }
     .msg.user {
       align-self: flex-end;
-      background: var(--brand-700, var(--brand-700));
+      background: var(--brand-700);
       color: var(--white);
       border-bottom-right-radius: 0.25rem;
     }
     .msg.assistant {
       align-self: flex-start;
-      background: var(--card, var(--white));
-      border: 1px solid var(--line, var(--sand-200));
+      background: var(--card);
+      border: 1px solid var(--line);
       border-bottom-left-radius: 0.25rem;
       width: min(88%, 44rem);
     }
@@ -109,29 +111,29 @@ const SERIES_COLORS = [
       flex-wrap: wrap;
       gap: 0.5rem;
       margin-top: 0.75rem;
+      max-width: 100%;
+      min-width: 0;
     }
     .composer {
       display: flex;
       gap: 0.5rem;
       align-items: flex-end;
       padding: 0.75rem 0 1rem;
-      border-top: 1px solid var(--line, var(--sand-200));
+      border-top: 1px solid var(--line);
     }
+    /* Input look comes from the global .dhh-input class. */
     .composer textarea {
       flex: 1;
+      min-width: 0;
       resize: none;
-      border: 1px solid var(--line, var(--sand-200));
       border-radius: 1rem;
       padding: 0.75rem 1rem;
       font-size: 1rem;
-      font-family: inherit;
-      background: var(--card, var(--white));
-      color: inherit;
       min-height: 3.25rem;
       max-height: 9rem;
     }
     .thinking {
-      color: var(--muted, var(--slate-500));
+      color: var(--muted);
       font-style: italic;
     }
     .chart {
@@ -146,7 +148,7 @@ const SERIES_COLORS = [
       gap: 1rem;
       flex-wrap: wrap;
       font-size: 0.8125rem;
-      color: var(--muted, var(--slate-500));
+      color: var(--muted);
       margin-top: 0.375rem;
     }
     .legend span::before {
@@ -167,7 +169,7 @@ const SERIES_COLORS = [
       display: flex;
       align-items: center;
       gap: 0.75rem;
-      border: 1px solid var(--line, var(--sand-200));
+      border: 1px solid var(--line);
       border-radius: 0.75rem;
       padding: 0.625rem 0.875rem;
       background: var(--white);
@@ -181,7 +183,7 @@ const SERIES_COLORS = [
     }
     .doc-card .doc-meta {
       font-size: 0.8125rem;
-      color: var(--muted, var(--slate-500));
+      color: var(--muted);
     }
   `,
   template: `
@@ -327,6 +329,7 @@ const SERIES_COLORS = [
 
       <form class="composer" (ngSubmit)="send()">
         <textarea
+          class="dhh-input"
           name="question"
           [(ngModel)]="question"
           rows="2"

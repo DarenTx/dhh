@@ -77,16 +77,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
       box-shadow: var(--shadow);
       flex: 1 1 24rem;
       max-width: 34rem;
+      min-width: 0;
     }
+    /* Input look comes from the global .dhh-input class — the textarea
+       must read as editable inside this card, not as static text. */
     .ask textarea {
-      border: 0;
-      outline: 0;
-      background: transparent;
       resize: none;
       font-size: 1.0625rem;
-      font-family: inherit;
-      color: var(--ink);
       min-height: 3.5rem;
+      padding: 0.75rem 1rem;
+      border-radius: 1rem;
+      width: 100%;
     }
     .ask-actions {
       display: flex;
@@ -191,6 +192,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
         </div>
         <form class="ask" (ngSubmit)="ask()">
           <textarea
+            class="dhh-input"
             name="question"
             [(ngModel)]="question"
             rows="2"

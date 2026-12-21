@@ -46,20 +46,11 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
       flex-wrap: wrap;
     }
 
+    /* Input look comes from the global .dhh-input class. */
     .search-input {
       flex: 1;
       min-width: 200px;
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--slate-300);
-      border-radius: 0.375rem;
       font-size: 0.9375rem;
-      color: var(--slate-800);
-
-      &:focus {
-        outline: none;
-        border-color: var(--brand-500);
-        box-shadow: 0 0 0 2px var(--focus-ring-strong);
-      }
     }
 
     .tenant-list {
@@ -128,7 +119,7 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
     <div class="toolbar">
       <input
-        class="search-input"
+        class="search-input dhh-input"
         type="search"
         placeholder="Search by name or email…"
         [(ngModel)]="searchQuery"

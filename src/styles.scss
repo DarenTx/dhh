@@ -30,6 +30,13 @@
   --radius-sm: 12px;
   --shadow: 0 10px 30px rgba(60, 50, 30, 0.08);
 
+  /* Text inputs must read as editable, not as static cards (Daren,
+     2026-12-20): white inset surface, border stronger than the card
+     --line, subtle inner shadow. Used by .dhh-input and app-field. */
+  --input-bg: #fff;
+  --input-border: #8fae97;
+  --input-shadow: inset 0 1px 3px rgba(38, 49, 42, 0.1);
+
   /* Legacy palette, tokenized 2026-12-20: exact values the older
      components hardcoded, now named so a future palette change is
      one edit here instead of ~750 hex literals. */
@@ -164,6 +171,34 @@ body {
   color: var(--muted);
   margin: 0;
   font-size: 1rem;
+}
+
+/* Standalone text input/textarea outside app-field (Ask composer,
+   dashboard ask box, search, notes). Same treatment app-field gives
+   its projected controls, so every editable box looks editable. */
+.dhh-input {
+  font: inherit;
+  color: var(--ink);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--input-shadow);
+  padding: 0.5625rem 0.75rem;
+  box-sizing: border-box;
+}
+
+.dhh-input::placeholder {
+  color: var(--muted);
+  font-style: italic;
+  opacity: 1;
+}
+
+.dhh-input:focus {
+  outline: none;
+  border-color: var(--brand-700);
+  box-shadow:
+    var(--input-shadow),
+    0 0 0 3px var(--brand-soft);
 }
 
 body::before {

@@ -40,19 +40,28 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
     :host ::ng-deep textarea {
       font: inherit;
       padding: 0.5625rem 0.75rem;
-      border: 1px solid var(--line);
+      border: 1px solid var(--input-border);
       border-radius: var(--radius-sm);
-      background: var(--white);
+      background: var(--input-bg);
+      box-shadow: var(--input-shadow);
       color: var(--ink);
       width: 100%;
       box-sizing: border-box;
+    }
+    :host ::ng-deep input::placeholder,
+    :host ::ng-deep textarea::placeholder {
+      color: var(--muted);
+      font-style: italic;
+      opacity: 1;
     }
     :host ::ng-deep input:focus,
     :host ::ng-deep select:focus,
     :host ::ng-deep textarea:focus {
       outline: none;
-      border-color: var(--brand-500);
-      box-shadow: 0 0 0 3px var(--brand-soft);
+      border-color: var(--brand-700);
+      box-shadow:
+        var(--input-shadow),
+        0 0 0 3px var(--brand-soft);
     }
     .hint {
       margin: 0;
