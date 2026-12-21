@@ -1,10 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  EventEmitter,
   inject,
+  input,
   OnInit,
-  Output,
+  computed,
+  output,
   signal,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -12,40 +13,33 @@ import {
   GuaranteedPaymentService,
   CreateGuaranteedPaymentPayload,
   GuaranteedPayment,
+  UpdateGuaranteedPaymentPayload,
 } from '../../../core/services/guaranteed-payment.service';
+import { todayIso } from '../../../shared/format';
+import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
 
 @Component({
   selector: 'app-guaranteed-payment-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule],
   styles: `
-    .form {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
-    }
     label {
       font-size: 0.875rem;
       font-weight: 500;
-      color: #4a5568;
+      color: var(--slate-700);
     }
     input,
     textarea {
       padding: 0.5rem 0.75rem;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
       border-radius: 0.375rem;
       font-size: 0.9375rem;
-      color: #2d3748;
-      background: #fff;
+      color: var(--slate-800);
+      background: var(--white);
       width: 100%;
       box-sizing: border-box;
       &:focus {
-        outline: 2px solid #3182ce;
+        outline: 2px solid var(--blue-600);
         outline-offset: -1px;
       }
     }
@@ -58,39 +52,49 @@ import {
       grid-template-columns: 1fr 1fr;
       gap: 1rem;
     }
-    .error-msg {
-      font-size: 0.8125rem;
-      color: #e53e3e;
-    }
     .hours-preview {
       padding: 0.5rem 0.75rem;
-      background: #ebf4ff;
-      border: 1px solid #bee3f8;
+      background: var(--blue-50);
+      border: 1px solid var(--blue-200);
       border-radius: 0.375rem;
       font-size: 0.875rem;
-      color: #2b6cb0;
+      color: var(--blue-700);
+    }
+    .amount-preview {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 0.625rem 0.75rem;
+      background: #f0fff4;
+      border: 1px solid #c6f6d5;
+      border-radius: 0.375rem;
+      font-size: 0.875rem;
+      color: #276749;
+    }
+    .amount-preview strong {
+      font-size: 1.0625rem;
     }
     .actions {
       display: flex;
       gap: 0.75rem;
       justify-content: flex-end;
       padding-top: 0.5rem;
-      border-top: 1px solid #e2e8f0;
+      border-top: 1px solid var(--slate-200);
       margin-top: 0.5rem;
     }
     .btn-cancel {
       padding: 0.5rem 1rem;
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
       border-radius: 0.375rem;
-      background: #fff;
-      color: #4a5568;
+      background: var(--white);
+      color: var(--slate-700);
       font-size: 0.9375rem;
       cursor: pointer;
     }
     .btn-submit {
       padding: 0.5rem 1.25rem;
-      background: #2b6cb0;
-      color: #fff;
+      background: var(--brand-700);
+      color: var(--white);
       border: none;
       border-radius: 0.375rem;
       font-size: 0.9375rem;
@@ -103,10 +107,10 @@ import {
     }
     .server-error {
       padding: 0.625rem;
-      background: #fff5f5;
-      border: 1px solid #feb2b2;
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
       border-radius: 0.375rem;
-      color: #c53030;
+      color: var(--danger-dark);
       font-size: 0.875rem;
     }
   `,
@@ -147,6 +151,13 @@ import {
         </div>
       </div>
 
+      <div class="amount-preview">
+        <span>Rate: \${{ hourlyRate.toFixed(2) }}/hour</span>
+        <span>
+          Amount: <strong>\${{ amountPreview().toFixed(2) }}</strong>
+        </span>
+      </div>
+
       @if (monthlyHoursPreview() !== null) {
         <div class="hours-preview">
           Monthly total after this entry:
@@ -171,26 +182,31 @@ import {
       <div class="actions">
         <button type="button" class="btn-cancel" (click)="cancelled.emit()">Cancel</button>
         <button type="submit" class="btn-submit" [disabled]="saving()">
-          {{ saving() ? 'Saving…' : 'Log Entry' }}
+          {{ saving() ? 'Saving…' : payment() ? 'Save Changes' : 'Log Entry' }}
         </button>
       </div>
     </form>
   `,
 })
 export class GuaranteedPaymentFormComponent implements OnInit {
-  @Output() saved = new EventEmitter<GuaranteedPayment>();
-  @Output() cancelled = new EventEmitter<void>();
+  /** When set, the form edits this entry instead of creating one. */
+  readonly payment = input<GuaranteedPayment | null>(null);
+  readonly saved = output<GuaranteedPayment>();
+  readonly cancelled = output<void>();
 
   private readonly gpService = inject(GuaranteedPaymentService);
 
   readonly saving = signal(false);
   readonly serverError = signal<string | null>(null);
+  readonly hourlyRate = HOURLY_RATE_USD;
+  private readonly hoursInput = signal(0);
+  readonly amountPreview = computed(() => guaranteedPaymentAmount(this.hoursInput()));
   readonly monthlyHoursPreview = signal<number | null>(null);
   readonly hourCap = signal<number | null>(null);
   private currentMonthlyHours = 0;
 
   readonly form = new FormGroup({
-    work_date: new FormControl(new Date().toISOString().slice(0, 10), Validators.required),
+    work_date: new FormControl(todayIso(), Validators.required),
     hours_billed: new FormControl<number | null>(null, [
       Validators.required,
       Validators.min(0.25),
@@ -200,6 +216,14 @@ export class GuaranteedPaymentFormComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    const existing = this.payment();
+    if (existing) {
+      this.form.setValue({
+        work_date: existing.work_date,
+        hours_billed: existing.hours_billed,
+        work_description: existing.work_description,
+      });
+    }
     const now = new Date();
     this.gpService.getMonthlyHours(now.getFullYear(), now.getMonth() + 1).subscribe((hours) => {
       this.currentMonthlyHours = hours;
@@ -208,6 +232,7 @@ export class GuaranteedPaymentFormComponent implements OnInit {
 
   updatePreview(): void {
     const hours = Number(this.form.get('hours_billed')?.value ?? 0);
+    this.hoursInput.set(hours);
     if (hours > 0) {
       this.monthlyHoursPreview.set(this.currentMonthlyHours + hours);
     } else {
@@ -228,6 +253,22 @@ export class GuaranteedPaymentFormComponent implements OnInit {
 
     this.saving.set(true);
     this.serverError.set(null);
+
+    const existing = this.payment();
+    if (existing) {
+      const update: UpdateGuaranteedPaymentPayload = payload;
+      this.gpService.updatePayment(existing.id, update).subscribe({
+        next: (gp) => {
+          this.saving.set(false);
+          this.saved.emit(gp);
+        },
+        error: (err) => {
+          this.saving.set(false);
+          this.serverError.set(err?.message ?? 'Failed to save changes.');
+        },
+      });
+      return;
+    }
 
     this.gpService.createPayment(payload).subscribe({
       next: (gp) => {
