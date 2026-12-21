@@ -45,6 +45,9 @@ export class AuditService {
       )
       .order('performed_at', { ascending: false })
       .neq('table_name', 'ai_extraction_drafts')
+      // Login profile-sync floods user_roles with no-op updates; role
+      // changes remain in the DB audit trail but are not shown here.
+      .neq('table_name', 'user_roles')
       .neq('table_name', 'approval_requirements')
       .neq('table_name', 'inspection_rooms')
       .range(start, end);

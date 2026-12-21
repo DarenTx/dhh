@@ -23,7 +23,7 @@ function moneyOrRaw(val: unknown): string {
 }
 
 function describeAuditRow(row: AuditRow): string {
-  const actor = row.performer_display ?? '(system)';
+  const actor = row.performer_display ?? 'Automatic';
   const d = fmt(row.new_data ?? row.old_data);
   const prev = fmt(row.old_data);
   const op = row.operation;
@@ -106,22 +106,6 @@ function describeAuditRow(row: AuditRow): string {
       return `${actor} updated a note`;
     }
 
-    case 'user_roles': {
-      const email = d['email'] ?? 'a user';
-      const role = d['role'] ?? '';
-      if (op === 'INSERT') return `${actor} invited ${email} as ${role}`;
-      if (op === 'DELETE') return `${actor} removed user ${email}`;
-      if (op === 'UPDATE') {
-        if (d['is_active'] === false && prev['is_active'] !== false)
-          return `${actor} deactivated user ${email}`;
-        if (d['is_active'] === true && prev['is_active'] !== true)
-          return `${actor} reactivated user ${email}`;
-        if (d['role'] !== prev['role']) return `${actor} changed ${email}'s role to ${role}`;
-        return `${actor} updated user ${email}`;
-      }
-      break;
-    }
-
     case 'app_settings': {
       if (op === 'UPDATE') return `${actor} updated application settings`;
       break;
@@ -137,12 +121,6 @@ function describeAuditRow(row: AuditRow): string {
         return `${actor} updated expense subcategory: ${name}`;
       }
       break;
-    }
-
-    case 'approval_requirements': {
-      if (op === 'INSERT') return `${actor} added an approval requirement`;
-      if (op === 'DELETE') return `${actor} removed an approval requirement`;
-      return `${actor} updated an approval requirement`;
     }
 
     case 'documents': {
@@ -398,41 +376,39 @@ function describeAuditRow(row: AuditRow): string {
           </thead>
           <tbody>
             @for (row of rows(); track row.id) {
-              @if (row.performer_display) {
-                <tr
-                  class="expandable"
-                  tabindex="0"
-                  [attr.aria-expanded]="expandedRowId() === row.id"
-                  (click)="toggleRow(row.id)"
-                  (keydown.enter)="toggleRow(row.id)"
-                  (keydown.space)="$event.preventDefault(); toggleRow(row.id)"
-                >
-                  <td>{{ row.performed_at | date: 'M/d/yy h:mm a' }}</td>
-                  <td>{{ describe(row) }}</td>
+              <tr
+                class="expandable"
+                tabindex="0"
+                [attr.aria-expanded]="expandedRowId() === row.id"
+                (click)="toggleRow(row.id)"
+                (keydown.enter)="toggleRow(row.id)"
+                (keydown.space)="$event.preventDefault(); toggleRow(row.id)"
+              >
+                <td>{{ row.performed_at | date: 'M/d/yy h:mm a' }}</td>
+                <td>{{ describe(row) }}</td>
+              </tr>
+              @if (expandedRowId() === row.id) {
+                <tr class="diff-row">
+                  <td colspan="3">
+                    <div class="diff-meta">
+                      <span class="diff-table">{{ row.table_name }}</span>
+                      <app-badge
+                        [variant]="
+                          row.operation === 'INSERT'
+                            ? 'success'
+                            : row.operation === 'UPDATE'
+                              ? 'info'
+                              : 'danger'
+                        "
+                        >{{ row.operation }}</app-badge
+                      >
+                    </div>
+                    <strong>Before:</strong>
+                    <pre>{{ row.old_data | json }}</pre>
+                    <strong>After:</strong>
+                    <pre>{{ row.new_data | json }}</pre>
+                  </td>
                 </tr>
-                @if (expandedRowId() === row.id) {
-                  <tr class="diff-row">
-                    <td colspan="3">
-                      <div class="diff-meta">
-                        <span class="diff-table">{{ row.table_name }}</span>
-                        <app-badge
-                          [variant]="
-                            row.operation === 'INSERT'
-                              ? 'success'
-                              : row.operation === 'UPDATE'
-                                ? 'info'
-                                : 'danger'
-                          "
-                          >{{ row.operation }}</app-badge
-                        >
-                      </div>
-                      <strong>Before:</strong>
-                      <pre>{{ row.old_data | json }}</pre>
-                      <strong>After:</strong>
-                      <pre>{{ row.new_data | json }}</pre>
-                    </td>
-                  </tr>
-                }
               }
             }
           </tbody>

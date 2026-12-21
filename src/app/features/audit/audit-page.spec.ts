@@ -10,11 +10,11 @@ import { SUPABASE_CLIENT } from '../../core/auth/supabase.provider';
 
 const mockRow: AuditRow = {
   id: 'row-1',
-  table_name: 'user_roles',
+  table_name: 'expenses',
   record_id: 'rec-1',
   operation: 'INSERT',
   old_data: null,
-  new_data: { email: 'a@b.com', role: 'view_only' },
+  new_data: { amount: 45, description: 'Amtrak ticket' },
   performed_by: 'user-1',
   performed_at: '2024-06-01T12:00:00Z',
   performer_display: 'Daren Dahl',
@@ -71,7 +71,7 @@ describe('AuditPage', () => {
     const { component, auditService } = await createFixture();
     expect(auditService.loadAudit).toHaveBeenCalled();
     expect(component.rows()).toHaveLength(1);
-    expect(component.rows()[0].table_name).toBe('user_roles');
+    expect(component.rows()[0].table_name).toBe('expenses');
   });
 
   it('sets totalCount from the service result', async () => {
@@ -115,6 +115,16 @@ describe('AuditPage', () => {
   it('sets loading to false after data loads', async () => {
     const { component } = await createFixture();
     expect(component.loading()).toBe(false);
+  });
+
+  it('labels unattributed rows as Automatic', async () => {
+    const { fixture } = await createFixture({
+      rows: [{ ...mockRow, performer_display: null }],
+      totalCount: 1,
+    });
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.textContent).toContain('Automatic submitted an expense for $45.00');
   });
 
   it('shows empty state when rows is empty', async () => {
