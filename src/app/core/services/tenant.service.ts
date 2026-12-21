@@ -1,7 +1,9 @@
 import { inject, Injectable } from '@angular/core';
-import { from, Observable } from 'rxjs';
+import { filter, firstValueFrom, from, Observable, take } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { unwrap, unwrapList, unwrapVoid } from './unwrap';
+import { AuthenticationService } from '../auth/authentication.service';
+import { roleFromSession } from '../role/user-role';
 
 export interface Tenant {
   id: string;
@@ -22,27 +24,63 @@ export type UpdateTenantData = Partial<CreateTenantData>;
 @Injectable({ providedIn: 'root' })
 export class TenantService {
   private readonly supabase = inject(SUPABASE_CLIENT);
+  private readonly auth = inject(AuthenticationService);
+
+  /**
+   * Full tenant rows include email/phone and are RLS-restricted to
+   * admin/manager. View-only reads the contact-free tenants_public view.
+   * Wait for the session so the role is known before choosing.
+   */
+  private async tenantTable(): Promise<'tenants' | 'tenants_public'> {
+    const session = await firstValueFrom(
+      this.auth.getSession().pipe(
+        filter((value) => value !== null),
+        take(1),
+      ),
+    );
+    const role = roleFromSession(session);
+    return role === 'admin' || role === 'manager' ? 'tenants' : 'tenants_public';
+  }
 
   getTenants(): Observable<Tenant[]> {
     return from(
-      this.supabase
-        .from('tenants')
-        .select('*')
-        .eq('is_active', true)
-        .order('last_name')
-        .order('first_name')
-        .then((result) => unwrapList<Tenant>(result)),
+      this.tenantTable().then((table) =>
+        table === 'tenants'
+          ? this.supabase
+              .from('tenants')
+              .select('*')
+              .eq('is_active', true)
+              .order('last_name')
+              .order('first_name')
+              .then((result) => unwrapList<Tenant>(result))
+          : this.supabase
+              .from('tenants_public')
+              .select('*')
+              .eq('is_active', true)
+              .order('last_name')
+              .order('first_name')
+              .then((result) => unwrapList<Tenant>(result)),
+      ),
     );
   }
 
   getTenant(id: string): Observable<Tenant> {
     return from(
-      this.supabase
-        .from('tenants')
-        .select('*')
-        .eq('id', id)
-        .single()
-        .then((result) => unwrap<Tenant>(result)),
+      this.tenantTable().then((table) =>
+        table === 'tenants'
+          ? this.supabase
+              .from('tenants')
+              .select('*')
+              .eq('id', id)
+              .single()
+              .then((result) => unwrap<Tenant>(result))
+          : this.supabase
+              .from('tenants_public')
+              .select('*')
+              .eq('id', id)
+              .single()
+              .then((result) => unwrap<Tenant>(result)),
+      ),
     );
   }
 
@@ -79,11 +117,12 @@ export class TenantService {
     return from(
       this.supabase
         .from('lease_tenants')
-        .select('tenant:tenant_id(*)')
+        .select('tenant_id')
         .eq('lease_id', leaseId)
-        .then((result) =>
-          unwrapList(result).map((row) => (row as unknown as { tenant: Tenant }).tenant),
-        ),
+        .then(async (result) => {
+          const ids = unwrapList<{ tenant_id: string }>(result).map((row) => row.tenant_id);
+          return this.getTenantsByIds(ids);
+        }),
     );
   }
 
@@ -93,17 +132,31 @@ export class TenantService {
     return from(
       this.supabase
         .from('lease_tenants')
-        .select('lease_id, tenant:tenant_id(*)')
+        .select('lease_id, tenant_id')
         .in('lease_id', leaseIds)
-        .then((result) => {
+        .then(async (result) => {
+          const links = unwrapList<{ lease_id: string; tenant_id: string }>(result);
+          const tenants = await this.getTenantsByIds([...new Set(links.map((l) => l.tenant_id))]);
+          const byId = new Map(tenants.map((tenant) => [tenant.id, tenant]));
           const byLease: Record<string, Tenant[]> = {};
           for (const id of leaseIds) byLease[id] = [];
-          for (const row of unwrapList<{ lease_id: string; tenant: Tenant }>(result)) {
-            (byLease[row.lease_id] ??= []).push(row.tenant);
+          for (const link of links) {
+            const tenant = byId.get(link.tenant_id);
+            if (tenant) byLease[link.lease_id].push(tenant);
           }
           return byLease;
         }),
     );
+  }
+
+  private async getTenantsByIds(ids: string[]): Promise<Tenant[]> {
+    if (ids.length === 0) return [];
+    const table = await this.tenantTable();
+    const result =
+      table === 'tenants'
+        ? await this.supabase.from('tenants').select('*').in('id', ids)
+        : await this.supabase.from('tenants_public').select('*').in('id', ids);
+    return unwrapList<Tenant>(result);
   }
 
   linkTenantToLease(leaseId: string, tenantId: string): Observable<void> {

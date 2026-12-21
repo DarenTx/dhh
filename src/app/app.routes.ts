@@ -31,6 +31,7 @@ export const routes: Routes = [
       {
         path: 'inbox',
         loadComponent: () => import('./features/inbox/inbox-page').then((m) => m.InboxPage),
+        canActivate: [managerGuard],
       },
       {
         path: 'properties/:id',
@@ -98,6 +99,7 @@ export const routes: Routes = [
         path: 'documents',
         loadComponent: () =>
           import('./features/documents/documents-page').then((m) => m.DocumentsPage),
+        canActivate: [managerGuard],
       },
       {
         path: 'properties/:propertyId/inspections/:inspectionId',
