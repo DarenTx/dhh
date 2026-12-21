@@ -12,7 +12,7 @@ import { DecimalPipe, CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/com
 import { NgIconComponent } from '@ng-icons/core';
 import {
   Property,
-  PropertyWithOccupancy,
+  PropertySummary,
   PropertyService,
 } from '../../../core/services/property.service';
 import { Lease, LeaseService } from '../../../core/services/lease.service';
@@ -20,7 +20,10 @@ import { Tenant, TenantService } from '../../../core/services/tenant.service';
 import { RoleService } from '../../../core/role/role.service';
 import { ExpenseService, ExpenseWithCategory } from '../../../core/services/expense.service';
 import { NotesSectionComponent } from '../../../shared/components/notes-section/notes-section.component';
-import { DocumentService, DocumentWithProperty } from '../../../core/services/document.service';
+import {
+  DocumentService,
+  HouseDocumentWithProperty,
+} from '../../../core/services/document.service';
 import { DocumentUploadWizardComponent } from '../../documents/document-upload-wizard/document-upload-wizard.component';
 import { DocumentEditModalComponent } from '../../documents/document-edit-modal/document-edit-modal.component';
 import { PropertyFormComponent } from '../property-form/property-form.component';
@@ -32,24 +35,29 @@ import {
   PropertyMarketValue,
   PropertyMarketValueService,
 } from '../../../core/services/property-market-value.service';
-import { StorageService } from '../../../core/services/storage.service';
+import { PropertyStorageService } from '../../../core/services/property-storage.service';
 import { InspectionsTabComponent } from '../../inspections/inspections-tab/inspections-tab.component';
 import { NotesService, Note } from '../../../core/services/notes.service';
 import { InspectionService } from '../../../core/services/inspection.service';
+import { BUCKETS } from '../../../core/services/storage-primitives';
 import { InspectionWithRollup } from '../../inspections/inspection.types';
 import {
   MonthlyStatement,
   MonthlyStatementService,
 } from '../../../core/services/monthly-statement.service';
 import { LoadErrorComponent } from '../../../shared/components/load-error/load-error.component';
-
-interface TimelineEvent {
-  icon: string;
-  title: string;
-  body: string;
-  date: string;
-  source: string;
-}
+import { money, moneyWhole } from '../../../shared/format';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ModalComponent } from '../../../shared/components/modal/modal.component';
+import { HouseStoryComponent, TimelineEvent } from './house-story.component';
+import { PropertyExpensesTabComponent } from './property-expenses-tab.component';
+import { PropertyMarketValuesTabComponent } from './property-market-values-tab.component';
+import { PropertyDocumentsTabComponent } from './property-documents-tab.component';
+import { LeaseCardComponent } from './lease-card.component';
+import { BadgeComponent } from '../../../shared/ui/badge.component';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { CardComponent } from '../../../shared/ui/card.component';
+import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 
 type TabId =
   'overview' | 'leases' | 'notes' | 'expenses' | 'market-values' | 'documents' | 'inspections';
@@ -68,6 +76,17 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
   selector: 'app-property-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BadgeComponent,
+    ButtonComponent,
+    CardComponent,
+    EmptyStateComponent,
+    LeaseCardComponent,
+    PropertyDocumentsTabComponent,
+    PropertyMarketValuesTabComponent,
+    PropertyExpensesTabComponent,
+    HouseStoryComponent,
+    ModalComponent,
+    ConfirmDialogComponent,
     LoadErrorComponent,
     RouterLink,
     DecimalPipe,
@@ -92,15 +111,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       gap: 0.375rem;
       padding: 1rem 1.5rem 0;
       font-size: 0.875rem;
-      color: #718096;
-
-      a {
-        color: #2b6cb0;
-        text-decoration: none;
-        &:hover {
-          text-decoration: underline;
-        }
-      }
+      color: var(--slate-500);
     }
 
     .header {
@@ -125,8 +136,8 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       height: 148px;
       object-fit: cover;
       border-radius: 0.875rem;
-      border: 1px solid #e2e8f0;
-      background: #edf2f7;
+      border: 1px solid var(--slate-200);
+      background: var(--slate-100);
       display: block;
       flex-shrink: 0;
     }
@@ -141,7 +152,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
     }
 
     .header-photo-button:focus-visible {
-      outline: 2px solid #2b6cb0;
+      outline: 2px solid var(--brand-700);
       outline-offset: 3px;
     }
 
@@ -153,9 +164,9 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       width: 200px;
       height: 148px;
       border-radius: 0.875rem;
-      border: 1px solid #e2e8f0;
-      background: linear-gradient(135deg, #f7fafc, #edf2f7);
-      color: #5a6b7a;
+      border: 1px solid var(--slate-200);
+      background: linear-gradient(135deg, var(--slate-50), var(--slate-100));
+      color: var(--slate-600);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -170,13 +181,13 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       margin: 0;
       font-size: 1.375rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .sub {
       margin: 0;
       font-size: 0.9375rem;
-      color: #718096;
+      color: var(--slate-500);
     }
 
     .overview-row {
@@ -188,10 +199,6 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
     }
 
     .overview-summary {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.75rem;
-      padding: 1.25rem;
       display: grid;
       gap: 0.875rem;
       flex: 1 1 280px;
@@ -204,44 +211,27 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       font-weight: 600;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: #718096;
+      color: var(--slate-500);
     }
 
     .hero-stat-value {
       margin: 0;
       font-size: 1.125rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .hero-stat-meta {
       margin: 0.2rem 0 0;
       font-size: 0.8125rem;
-      color: #718096;
-    }
-
-    .badge {
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 0.2rem 0.5rem;
-      border-radius: 9999px;
-      align-self: flex-start;
-    }
-
-    .badge-occupied {
-      background: #c6f6d5;
-      color: #276749;
-    }
-    .badge-vacant {
-      background: #fed7d7;
-      color: #9b2c2c;
+      color: var(--slate-500);
     }
 
     .tab-bar {
       display: flex;
-      gap: 0;
-      border-bottom: 1px solid #e2e8f0;
-      padding: 0 1.5rem;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--slate-200);
+      padding: 0 1.5rem 0.75rem;
       margin-top: 1rem;
       overflow-x: auto;
       overflow-y: hidden;
@@ -251,30 +241,6 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
 
     .tab-bar::-webkit-scrollbar {
       display: none;
-    }
-
-    .tab-btn {
-      padding: 0.625rem 1rem;
-      background: none;
-      border: none;
-      border-bottom: 2px solid transparent;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      color: #718096;
-      cursor: pointer;
-      white-space: nowrap;
-      transition:
-        color 0.15s,
-        border-color 0.15s;
-      margin-bottom: -1px;
-
-      &:hover {
-        color: #2d3748;
-      }
-      &.active {
-        color: #2b6cb0;
-        border-bottom-color: #2b6cb0;
-      }
     }
 
     .tab-content {
@@ -297,12 +263,12 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
 
     .detail-label {
       font-size: 0.8125rem;
-      color: #5a6b7a;
+      color: var(--slate-600);
       margin: 0;
     }
     .detail-value {
       font-size: 1rem;
-      color: #2d3748;
+      color: var(--slate-800);
       margin: 0;
       font-weight: 500;
     }
@@ -313,133 +279,15 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       margin-bottom: 1rem;
     }
 
-    .btn-primary {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: #2b6cb0;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-
-      &:hover {
-        background: #2c5282;
-      }
-    }
-
-    .btn-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.375rem;
-      min-height: 2.25rem;
-      padding: 0.375rem 0.75rem;
-      font-size: 0.875rem;
-      font-weight: 600;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      background: #fff;
-      cursor: pointer;
-      color: #4a5568;
-      &:hover {
-        background: #f7fafc;
-      }
-    }
-
-    .btn-icon-primary {
-      color: #2b6cb0;
-      border-color: #bee3f8;
-      &:hover {
-        background: #ebf8ff;
-      }
-    }
-
-    .btn-icon-danger {
-      color: #e53e3e;
-      border-color: #fed7d7;
-      &:hover {
-        background: #fff5f5;
-      }
-    }
-
-    .lease-card,
-    .tenant-card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.5rem;
-      padding: 1rem;
-      margin-bottom: 0.75rem;
-    }
-
-    .lease-card h3,
-    .tenant-card h3 {
-      margin: 0 0 0.5rem;
-      font-size: 1rem;
-      font-weight: 600;
-      color: #2d3748;
-    }
-
-    .lease-meta,
-    .tenant-meta {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 0.5rem 1.5rem;
-      font-size: 0.875rem;
-      color: #718096;
-    }
-
-    .doc-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      margin-top: 0.75rem;
-      font-size: 0.875rem;
-      color: #2b6cb0;
-      text-decoration: none;
-      font-weight: 500;
-    }
-
-    .doc-link:hover {
-      text-decoration: underline;
-    }
-
     .loading {
-      color: #718096;
-    }
-    .empty {
-      color: #5a6b7a;
+      color: var(--slate-500);
     }
 
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgb(0 0 0 / 0.4);
-      z-index: 100;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-
-    .modal {
-      background: #fff;
-      border-radius: 0.75rem;
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 560px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
-
-    .modal h2 {
+    h2 {
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .image-preview-modal {
@@ -457,14 +305,14 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      color: #fff;
+      color: var(--white);
     }
 
     .image-preview-title {
       margin: 0;
       font-size: 0.9375rem;
       font-weight: 600;
-      color: #fff;
+      color: var(--white);
     }
 
     .image-preview-close {
@@ -476,7 +324,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       border-radius: 9999px;
       border: 1px solid rgb(255 255 255 / 0.18);
       background: rgb(255 255 255 / 0.08);
-      color: #fff;
+      color: var(--white);
       cursor: pointer;
     }
 
@@ -495,7 +343,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       max-height: calc(90vh - 92px);
       object-fit: contain;
       border-radius: 0.75rem;
-      background: #111827;
+      background: var(--slate-950);
     }
 
     .overview-card-header {
@@ -518,30 +366,12 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       flex-direction: column;
       gap: 0.125rem;
       font-size: 0.9375rem;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .overview-tenant-meta {
       font-size: 0.8125rem;
-      color: #718096;
-    }
-
-    .btn-ghost {
-      display: flex;
-      align-items: center;
-      gap: 0.25rem;
-      padding: 0.25rem 0.6rem;
-      background: none;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      color: #4a5568;
-      cursor: pointer;
-
-      &:hover {
-        background: #f7fafc;
-      }
+      color: var(--slate-500);
     }
 
     @media (max-width: 820px) {
@@ -550,95 +380,6 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       }
     }
 
-    .story {
-      padding: 1rem 1.5rem 0;
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 1rem;
-    }
-    .story-facts {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 0.75rem;
-    }
-    @media (max-width: 900px) {
-      .story-facts {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-    .fact {
-      background: #f3efe4;
-      border-radius: 14px;
-      padding: 0.8125rem;
-    }
-    .fact .label {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.07em;
-      color: var(--muted);
-      font-weight: 700;
-    }
-    .fact .value {
-      font-size: 1.125rem;
-      font-weight: 740;
-      margin-top: 0.1875rem;
-      color: var(--ink);
-    }
-    .story h2 {
-      font-family: inherit;
-      font-size: 1.3125rem;
-      margin: 0.5rem 0 0;
-    }
-    .statement-rows {
-      display: flex;
-      flex-direction: column;
-    }
-    .statement-row {
-      display: grid;
-      grid-template-columns: 6.5rem 1fr auto;
-      gap: 0.75rem;
-      padding: 0.5rem 0;
-      border-bottom: 1px solid var(--line, #e5e0d5);
-      align-items: baseline;
-    }
-    .statement-row:last-child {
-      border-bottom: none;
-    }
-    .statement-month {
-      font-weight: 600;
-    }
-    .negative {
-      color: #b3261e;
-    }
-    .timeline {
-      display: grid;
-    }
-    .event {
-      display: grid;
-      grid-template-columns: 2.125rem 1fr;
-      gap: 0.75rem;
-      padding: 0.875rem 0;
-      border-bottom: 1px solid var(--line);
-    }
-    .event:last-child {
-      border-bottom: 0;
-    }
-    .dot {
-      width: 2.125rem;
-      height: 2.125rem;
-      border-radius: 50%;
-      background: var(--brand-soft);
-      color: var(--brand-700);
-      display: grid;
-      place-items: center;
-    }
-    .event p {
-      margin: 0.125rem 0;
-    }
-    .event .source {
-      font-size: 0.8125rem;
-      color: var(--muted);
-    }
     .details-heading {
       padding: 1.5rem 1.5rem 0;
       font-family: inherit;
@@ -669,15 +410,15 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       <app-load-error what="this house" [detail]="loadError()" (retry)="retryLoad()" />
     }
     <nav class="breadcrumb">
-      <a routerLink="/properties">Houses</a>
+      <a app-button variant="link" size="sm" routerLink="/properties">Houses</a>
       <span>/</span>
       <span>{{ property()?.address_line1 ?? 'Loading…' }}</span>
     </nav>
 
     @if (loading()) {
-      <p style="padding: 2rem 1.5rem; color: #718096;">Loading…</p>
+      <p style="padding: 2rem 1.5rem; color: var(--slate-500);">Loading…</p>
     } @else if (!property()) {
-      <p style="padding: 2rem 1.5rem; color: #e53e3e;">Property not found.</p>
+      <p style="padding: 2rem 1.5rem; color: var(--danger);">Property not found.</p>
     } @else {
       <div class="header">
         <div class="header-main">
@@ -707,16 +448,12 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
               style="margin-top:0.5rem;display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;"
             >
               @if (property()!.isOccupied) {
-                <span class="badge badge-occupied">Rented</span>
+                <app-badge variant="rented">Rented</app-badge>
               } @else {
-                <span class="badge badge-vacant">Vacant</span>
+                <app-badge variant="vacant">Vacant</app-badge>
               }
               @if (canManage()) {
-                <button
-                  class="btn-primary"
-                  style="padding:0.3rem 0.75rem;font-size:0.875rem"
-                  (click)="editProperty()"
-                >
+                <button app-button variant="primary" size="sm" (click)="editProperty()">
                   <ng-icon name="heroPencilSquare" size="15" />
                   Edit Property
                 </button>
@@ -726,120 +463,14 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
         </div>
       </div>
 
-      <!-- House story: plain-language summary + timeline -->
-      <section class="story">
-        <div class="dhh-card">
-          <div class="story-facts">
-            <div class="fact">
-              <div class="label">Rent</div>
-              <div class="value">
-                @if (property()!.monthlyRent) {
-                  {{ property()!.monthlyRent | currency: 'USD' : 'symbol' : '1.0-0' }}/mo
-                } @else {
-                  —
-                }
-              </div>
-            </div>
-            <div class="fact">
-              <div class="label">Lease ends</div>
-              <div class="value">
-                @if (activeLease()?.end_date) {
-                  {{ activeLease()!.end_date | date: 'mediumDate' }}
-                } @else {
-                  —
-                }
-              </div>
-            </div>
-            <div class="fact">
-              <div class="label">Renters</div>
-              <div class="value" style="font-size:1rem">
-                @if (activeLeaseTenants().length > 0) {
-                  @for (t of activeLeaseTenants(); track t.id) {
-                    <span>{{ t.first_name }} {{ t.last_name }}</span>
-                    @if (!$last) {
-                      <span>, </span>
-                    }
-                  }
-                } @else {
-                  —
-                }
-              </div>
-            </div>
-            <div class="fact">
-              <div class="label">Worth about</div>
-              <div class="value">
-                @if (property()!.latestMarketValue) {
-                  {{
-                    property()!.latestMarketValue!.market_value
-                      | currency: 'USD' : 'symbol' : '1.0-0'
-                  }}
-                } @else {
-                  —
-                }
-              </div>
-            </div>
-          </div>
-          <p style="color:var(--muted);margin:0.875rem 0 0">
-            These details come from the leases and records below. As automatic filing from email and
-            group texts comes online, they'll fill themselves in — each item showing where it came
-            from.
-          </p>
-        </div>
-
-        @if (canManage() && statements().length > 0) {
-          <h2>Payment history</h2>
-          <div class="dhh-card">
-            <p style="color:var(--muted);margin:0 0 0.75rem">
-              From Momentum Real Estate monthly statements.
-              {{ statementsYearLabel() }} disbursements total
-              <strong>{{ statementsDisbursementTotal() | currency: 'USD' }}</strong>.
-            </p>
-            <div class="statement-rows">
-              @for (st of statements(); track st.id) {
-                <div class="statement-row">
-                  <span class="statement-month">{{ st.period_start | date: 'MMM yyyy' }}</span>
-                  <span>
-                    @if (st.total_income > 0) {
-                      {{ st.total_income | currency: 'USD' }} in
-                    } @else {
-                      <strong>No income</strong>
-                    }
-                    · {{ st.total_expenses | currency: 'USD' }} expenses
-                  </span>
-                  <strong [class.negative]="st.disbursement < 0">
-                    {{ st.disbursement | currency: 'USD' }}
-                  </strong>
-                </div>
-              }
-            </div>
-          </div>
-        }
-
-        <h2>What's happened here</h2>
-        <div class="dhh-card">
-          @if (timeline().length === 0) {
-            <p style="color:var(--muted);margin:0">
-              Nothing on record yet. Leases, notes, documents, expenses, and inspections for this
-              house will appear here as a story.
-            </p>
-          } @else {
-            <div class="timeline">
-              @for (event of timeline(); track event.title + event.date + event.source) {
-                <div class="event">
-                  <span class="dot"><ng-icon [name]="event.icon" size="17" /></span>
-                  <span>
-                    <p>
-                      <strong>{{ event.title }}</strong>
-                    </p>
-                    <p>{{ event.body }}</p>
-                    <p class="source">{{ event.date | date: 'mediumDate' }} · {{ event.source }}</p>
-                  </span>
-                </div>
-              }
-            </div>
-          }
-        </div>
-      </section>
+      <app-house-story
+        [property]="property()!"
+        [activeLease]="activeLease()"
+        [activeLeaseTenants]="activeLeaseTenants()"
+        [statements]="statements()"
+        [timeline]="timeline()"
+        [canManage]="canManage()"
+      />
 
       <h2 class="details-heading">Details &amp; editing</h2>
       <p class="details-sub">The full records, for when you need them.</p>
@@ -848,8 +479,9 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       <div class="tab-bar">
         @for (tab of visibleTabs(); track tab.id) {
           <button
-            class="tab-btn"
-            [class.active]="activeTab() === tab.id"
+            app-button
+            variant="chip"
+            [active]="activeTab() === tab.id"
             (click)="activeTab.set(tab.id)"
           >
             {{ tab.label }}
@@ -864,85 +496,26 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
             <div class="overview-row">
               <!-- Active lease -->
               @if (leasesLoading() || tenantsLoading()) {
-                <div class="lease-card" style="flex:1 1 280px;margin-bottom:0">
+                <app-card padding="sm" style="flex:1 1 280px">
                   <p class="loading" style="margin:0">Loading…</p>
-                </div>
+                </app-card>
               } @else if (activeLease()) {
-                <div class="lease-card" style="flex:1 1 280px;margin-bottom:0">
-                  <h3>Lease — {{ activeLease()!.status | titlecase }}</h3>
-                  <div class="lease-meta">
-                    <span>Start: {{ activeLease()!.start_date | date: 'mediumDate' }}</span>
-                    @if (activeLease()!.end_date) {
-                      <span>End: {{ activeLease()!.end_date | date: 'mediumDate' }}</span>
-                    }
-                    <span>Rent: {{ activeLease()!.monthly_rent | currency }}</span>
-                    <span>Deposit: {{ activeLease()!.security_deposit | currency }}</span>
-                  </div>
-
-                  <div style="margin-top:0.75rem">
-                    <p
-                      style="font-size:0.75rem;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:0.04em;margin:0 0 0.375rem"
-                    >
-                      Tenants
-                    </p>
-                    @if (activeLeaseTenants().length === 0) {
-                      <p style="font-size:0.875rem;color:#5a6b7a;margin:0">None</p>
-                    } @else {
-                      <div style="display:flex;flex-direction:column;gap:0.125rem">
-                        @for (t of activeLeaseTenants(); track t.id) {
-                          <span style="font-size:0.9375rem;color:#2d3748"
-                            >{{ t.first_name }} {{ t.last_name }}</span
-                          >
-                        }
-                      </div>
-                    }
-                  </div>
-
-                  <div
-                    style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:0.75rem"
-                  >
-                    @if (leaseDocumentLinks()[activeLease()!.id]) {
-                      <a
-                        class="doc-link"
-                        [href]="leaseDocumentLinks()[activeLease()!.id]"
-                        target="_blank"
-                        rel="noopener"
-                      >
-                        <ng-icon name="heroDocument" size="14" />
-                        View lease document
-                      </a>
-                    } @else {
-                      <span></span>
-                    }
-
-                    @if (canManage()) {
-                      <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-                        <button
-                          class="btn-primary"
-                          style="padding:0.375rem 0.75rem;font-size:0.8125rem"
-                          (click)="editLease(activeLease()!)"
-                        >
-                          <ng-icon name="heroPencilSquare" size="14" />
-                          Edit Lease
-                        </button>
-                        <button
-                          class="btn-ghost"
-                          style="padding:0.375rem 0.75rem;font-size:0.8125rem"
-                          (click)="editTenants(activeLease()!)"
-                        >
-                          <ng-icon name="heroUsers" size="14" />
-                          Edit Tenants
-                        </button>
-                      </div>
-                    }
-                  </div>
-                </div>
+                <app-lease-card
+                  [lease]="activeLease()!"
+                  [tenants]="activeLeaseTenants()"
+                  [documentLink]="leaseDocumentLinks()[activeLease()!.id] ?? null"
+                  [canManage]="canManage()"
+                  [compact]="true"
+                  (editLease)="editLease($event)"
+                  (editTenants)="editTenants($event)"
+                />
               } @else {
-                <div class="lease-card" style="flex:1 1 280px;margin-bottom:0">
-                  <p style="margin:0;color:#5a6b7a;font-size:0.9375rem">No active lease</p>
+                <app-card padding="sm" style="flex:1 1 280px">
+                  <p style="margin:0;color:var(--slate-600);font-size:0.9375rem">No active lease</p>
                   @if (canManage()) {
                     <button
-                      class="btn-primary"
+                      app-button
+                      variant="primary"
                       style="margin-top:0.5rem"
                       (click)="startNewTenancy()"
                     >
@@ -950,11 +523,11 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                       Start New Tenancy
                     </button>
                   }
-                </div>
+                </app-card>
               }
 
               <!-- Card 2: Property profile -->
-              <section class="overview-summary">
+              <app-card class="overview-summary">
                 <div>
                   <p class="hero-stat-label">Latest market value</p>
                   <p class="hero-stat-value">
@@ -993,14 +566,14 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                     <p class="hero-stat-value">{{ property()!.year_built }}</p>
                   </div>
                 }
-              </section>
+              </app-card>
             </div>
           }
 
           @case ('leases') {
             @if (canManage()) {
               <div class="action-bar">
-                <button class="btn-primary" (click)="addLease()">
+                <button app-button variant="primary" (click)="addLease()">
                   <ng-icon name="heroPlus" size="16" />
                   Add lease
                 </button>
@@ -1009,81 +582,18 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
             @if (leasesLoading()) {
               <p class="loading">Loading leases…</p>
             } @else if (leases().length === 0) {
-              <p class="empty">No leases on record.</p>
+              <app-empty-state message="No leases on record." />
             } @else {
               @for (lease of leases(); track lease.id) {
-                <div class="lease-card">
-                  <h3>Lease — {{ lease.status | titlecase }}</h3>
-                  <div class="lease-meta">
-                    <span>Start: {{ lease.start_date | date: 'mediumDate' }}</span>
-                    @if (lease.end_date) {
-                      <span>End: {{ lease.end_date | date: 'mediumDate' }}</span>
-                    }
-                    <span>Rent: {{ lease.monthly_rent | currency }}</span>
-                    <span>Deposit: {{ lease.security_deposit | currency }}</span>
-                  </div>
-
-                  <!-- Tenants for this lease -->
-                  <div style="margin-top:0.75rem">
-                    <p
-                      style="font-size:0.75rem;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:0.04em;margin:0 0 0.375rem"
-                    >
-                      Tenants
-                    </p>
-                    @if (tenantsLoading()) {
-                      <p style="font-size:0.875rem;color:#5a6b7a;margin:0">Loading…</p>
-                    } @else if ((leaseTenants()[lease.id]?.length ?? 0) === 0) {
-                      <p style="font-size:0.875rem;color:#5a6b7a;margin:0">None</p>
-                    } @else {
-                      <div style="display:flex;flex-direction:column;gap:0.125rem">
-                        @for (t of leaseTenants()[lease.id]; track t.id) {
-                          <span style="font-size:0.9375rem;color:#2d3748"
-                            >{{ t.first_name }} {{ t.last_name }}</span
-                          >
-                        }
-                      </div>
-                    }
-                  </div>
-
-                  <div
-                    style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:0.75rem"
-                  >
-                    @if (leaseDocumentLinks()[lease.id]) {
-                      <a
-                        class="doc-link"
-                        [href]="leaseDocumentLinks()[lease.id]"
-                        target="_blank"
-                        rel="noopener"
-                      >
-                        <ng-icon name="heroDocument" size="14" />
-                        View lease document
-                      </a>
-                    } @else {
-                      <span></span>
-                    }
-
-                    @if (canManage()) {
-                      <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-                        <button
-                          class="btn-primary"
-                          style="padding:0.375rem 0.75rem;font-size:0.8125rem"
-                          (click)="editLease(lease)"
-                        >
-                          <ng-icon name="heroPencilSquare" size="14" />
-                          Edit Lease
-                        </button>
-                        <button
-                          class="btn-ghost"
-                          style="padding:0.375rem 0.75rem;font-size:0.8125rem"
-                          (click)="editTenants(lease)"
-                        >
-                          <ng-icon name="heroUsers" size="14" />
-                          Edit Tenants
-                        </button>
-                      </div>
-                    }
-                  </div>
-                </div>
+                <app-lease-card
+                  [lease]="lease"
+                  [tenants]="leaseTenants()[lease.id] ?? []"
+                  [tenantsLoading]="tenantsLoading()"
+                  [documentLink]="leaseDocumentLinks()[lease.id] ?? null"
+                  [canManage]="canManage()"
+                  (editLease)="editLease($event)"
+                  (editTenants)="editTenants($event)"
+                />
               }
             }
           }
@@ -1095,148 +605,34 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
           }
 
           @case ('expenses') {
-            @if (expensesLoading()) {
-              <p class="loading">Loading expenses…</p>
-            } @else {
-              <div style="margin-bottom:1rem">
-                <p style="margin:0 0 0.25rem;font-size:0.8125rem;color:#5a6b7a">
-                  YTD total ({{ currentYear }})
-                </p>
-                <p style="margin:0;font-size:1.5rem;font-weight:700;color:#2d3748">
-                  {{ ytdTotal() | currency }}
-                </p>
-              </div>
-
-              @if (topCategories().length > 0) {
-                <div style="margin-bottom:1rem">
-                  <p style="margin:0 0 0.5rem;font-size:0.8125rem;color:#5a6b7a">Top categories</p>
-                  @for (cat of topCategories(); track cat.name) {
-                    <div
-                      style="display:flex;justify-content:space-between;padding:0.375rem 0;border-bottom:1px solid #f7fafc;font-size:0.9375rem"
-                    >
-                      <span style="color:#4a5568">{{ cat.name }}</span>
-                      <span style="font-weight:600;color:#2d3748">{{ cat.total | currency }}</span>
-                    </div>
-                  }
-                </div>
-              } @else {
-                <p class="empty">No expenses recorded for this property this year.</p>
-              }
-
-              <a
-                [routerLink]="['/expenses']"
-                [queryParams]="{ property: property()!.id }"
-                style="display:inline-flex;align-items:center;gap:0.375rem;font-size:0.875rem;color:#2b6cb0;text-decoration:none"
-              >
-                <ng-icon name="heroCreditCard" size="14" />
-                View all expenses
-              </a>
-            }
+            <app-property-expenses-tab
+              [propertyId]="property()!.id"
+              [expenses]="propertyExpenses()"
+              [loading]="expensesLoading()"
+            />
           }
 
           @case ('market-values') {
-            @if (canManage()) {
-              <div class="action-bar">
-                <button class="btn-primary" (click)="addMarketValue()">
-                  <ng-icon name="heroPlus" size="16" />
-                  Add value
-                </button>
-              </div>
-            }
-            @if (marketValuesLoading()) {
-              <p class="loading">Loading market values…</p>
-            } @else if (marketValues().length === 0) {
-              <p class="empty">No market values on record.</p>
-            } @else {
-              @for (mv of marketValues(); track mv.id) {
-                <div
-                  class="lease-card"
-                  style="display:flex;align-items:center;justify-content:space-between;gap:1rem;"
-                >
-                  <div>
-                    <p style="margin:0;font-size:1rem;font-weight:600;color:#2d3748">
-                      {{ mv.market_value | currency: 'USD' : 'symbol' : '1.0-0' }}
-                    </p>
-                    <p style="margin:0;font-size:0.875rem;color:#718096">
-                      {{ marketValueSourceLabel(mv.source) }} ·
-                      {{ mv.value_date | date: 'mediumDate' }}
-                    </p>
-                    @if (mv.notes) {
-                      <p style="margin:0.25rem 0 0;font-size:0.8125rem;color:#5a6b7a">
-                        {{ mv.notes }}
-                      </p>
-                    }
-                  </div>
-                  @if (canManage()) {
-                    <button
-                      class="btn-icon btn-icon-primary"
-                      title="Edit"
-                      style="flex-shrink:0"
-                      (click)="editMarketValue(mv)"
-                    >
-                      <ng-icon name="heroPencilSquare" size="14" />
-                      Edit
-                    </button>
-                  }
-                </div>
-              }
-            }
+            <app-property-market-values-tab
+              [values]="marketValues()"
+              [loading]="marketValuesLoading()"
+              [canManage]="canManage()"
+              (add)="addMarketValue()"
+              (edit)="editMarketValue($event)"
+            />
           }
 
           @case ('documents') {
-            @if (canManage()) {
-              <div class="action-bar">
-                <button class="btn-primary" (click)="showDocumentWizard.set(true)">
-                  <ng-icon name="heroPlus" size="16" />
-                  Add Document
-                </button>
-              </div>
-            }
-            @if (propertyDocsLoading()) {
-              <p class="loading">Loading documents…</p>
-            } @else if (propertyDocs().length === 0) {
-              <p class="empty">No documents uploaded for this property.</p>
-            } @else {
-              @for (doc of propertyDocs(); track doc.id) {
-                <div
-                  class="lease-card"
-                  style="display:flex;align-items:center;justify-content:space-between;gap:1rem;"
-                >
-                  <div>
-                    <p style="margin:0;font-size:1rem;font-weight:600;color:#2d3748">
-                      {{ doc.title }}
-                    </p>
-                    @if (doc.description) {
-                      <p style="margin:0;font-size:0.875rem;color:#718096">{{ doc.description }}</p>
-                    }
-                    <p style="margin:0.125rem 0 0;font-size:0.8125rem;color:#5a6b7a">
-                      {{ doc.created_at | date: 'mediumDate' }}
-                    </p>
-                  </div>
-                  @if (canManage()) {
-                    <div style="display:flex;gap:0.5rem;flex-shrink:0">
-                      <button
-                        class="btn-icon btn-icon-primary"
-                        title="Edit"
-                        (click)="editingPropertyDoc.set(doc)"
-                      >
-                        <ng-icon name="heroPencilSquare" size="14" />
-                        Edit
-                      </button>
-                      <button
-                        class="btn-icon btn-icon-danger"
-                        title="Delete"
-                        (click)="onDeletePropertyDoc(doc)"
-                      >
-                        <ng-icon name="heroTrash" size="14" />
-                        Delete
-                      </button>
-                    </div>
-                  }
-                </div>
-              }
-            }
+            <app-property-documents-tab
+              [documents]="propertyDocs()"
+              [loading]="propertyDocsLoading()"
+              [canManage]="canManage()"
+              (add)="showDocumentWizard.set(true)"
+              (edit)="editingPropertyDoc.set($event)"
+              (delete)="onDeletePropertyDoc($event)"
+            />
           }
+
           @case ('inspections') {
             <app-inspections-tab
               [propertyId]="property()!.id"
@@ -1251,125 +647,124 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
 
     <!-- Edit property modal -->
     @if (showPropertyForm()) {
-      <div class="modal-backdrop" (click)="showPropertyForm.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Edit property</h2>
-          <app-property-form
-            [property]="property()"
-            (saved)="onPropertySaved($event)"
-            (cancelled)="showPropertyForm.set(false)"
-          />
-        </div>
-      </div>
+      <app-modal label="Edit property" maxWidth="560px" (closed)="showPropertyForm.set(false)">
+        <h2>Edit property</h2>
+        <app-property-form
+          [property]="property()"
+          (saved)="onPropertySaved($event)"
+          (cancelled)="showPropertyForm.set(false)"
+        />
+      </app-modal>
     }
 
     <!-- Add lease modal -->
     @if (showLeaseForm()) {
-      <div class="modal-backdrop" (click)="closeLeaseForm()">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>{{ editingLease() ? 'Edit lease' : 'Add lease' }}</h2>
-          <app-lease-form
-            [lease]="editingLease()"
-            [propertyId]="property()!.id"
-            (saved)="onLeaseSaved($event)"
-            (cancelled)="closeLeaseForm()"
-          />
-        </div>
-      </div>
+      <app-modal label="Lease form" maxWidth="560px" (closed)="closeLeaseForm()">
+        <h2>{{ editingLease() ? 'Edit lease' : 'Add lease' }}</h2>
+        <app-lease-form
+          [lease]="editingLease()"
+          [propertyId]="property()!.id"
+          (saved)="onLeaseSaved($event)"
+          (cancelled)="closeLeaseForm()"
+        />
+      </app-modal>
     }
 
     <!-- Manage lease tenants modal -->
     @if (showLeaseTenantForm() && editingLeaseTenants()) {
-      <div class="modal-backdrop" (click)="closeLeaseTenantForm()">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Manage tenants — {{ editingLeaseTenants()!.status | titlecase }} lease</h2>
-          <app-lease-tenant-form
-            [lease]="editingLeaseTenants()!"
-            (done)="closeLeaseTenantForm()"
-            (changed)="onLeaseTenantChanged(editingLeaseTenants()!, $event)"
-          />
-        </div>
-      </div>
+      <app-modal label="Manage tenants" maxWidth="560px" (closed)="closeLeaseTenantForm()">
+        <h2>Manage tenants — {{ editingLeaseTenants()!.status | titlecase }} lease</h2>
+        <app-lease-tenant-form
+          [lease]="editingLeaseTenants()!"
+          (done)="closeLeaseTenantForm()"
+          (changed)="onLeaseTenantChanged(editingLeaseTenants()!, $event)"
+        />
+      </app-modal>
     }
 
     <!-- New tenancy wizard modal -->
     @if (showWizard()) {
-      <div class="modal-backdrop" (click)="showWizard.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Start new tenancy</h2>
-          <app-new-tenancy-wizard
-            [propertyId]="property()!.id"
-            (saved)="onWizardSaved($event)"
-            (cancelled)="showWizard.set(false)"
-          />
-        </div>
-      </div>
+      <app-modal label="Upload document" maxWidth="560px" (closed)="showWizard.set(false)">
+        <h2>Start new tenancy</h2>
+        <app-new-tenancy-wizard
+          [propertyId]="property()!.id"
+          (saved)="onWizardSaved($event)"
+          (cancelled)="showWizard.set(false)"
+        />
+      </app-modal>
     }
 
     <!-- Market value form modal -->
     @if (showMarketValueForm()) {
-      <div class="modal-backdrop" (click)="showMarketValueForm.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>{{ editingMarketValue() ? 'Edit market value' : 'Add market value' }}</h2>
-          <app-market-value-form
-            [propertyId]="property()!.id"
-            [marketValue]="editingMarketValue()"
-            (saved)="onMarketValueSaved($event)"
-            (cancelled)="showMarketValueForm.set(false)"
-          />
-        </div>
-      </div>
+      <app-modal label="Market value" maxWidth="560px" (closed)="showMarketValueForm.set(false)">
+        <h2>{{ editingMarketValue() ? 'Edit market value' : 'Add market value' }}</h2>
+        <app-market-value-form
+          [propertyId]="property()!.id"
+          [marketValue]="editingMarketValue()"
+          (saved)="onMarketValueSaved($event)"
+          (cancelled)="showMarketValueForm.set(false)"
+        />
+      </app-modal>
     }
 
-    <!-- Document upload wizard modal -->
+    <!-- HouseDocument upload wizard modal -->
     @if (showDocumentWizard()) {
-      <div class="modal-backdrop" (click)="showDocumentWizard.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <app-document-upload-wizard
-            (saved)="onPropertyDocSaved()"
-            (cancelled)="showDocumentWizard.set(false)"
-          />
-        </div>
-      </div>
+      <app-modal label="Upload document" maxWidth="560px" (closed)="showDocumentWizard.set(false)">
+        <app-document-upload-wizard
+          (saved)="onPropertyDocSaved()"
+          (cancelled)="showDocumentWizard.set(false)"
+        />
+      </app-modal>
     }
 
-    <!-- Document edit modal -->
+    <!-- HouseDocument edit modal -->
     @if (editingPropertyDoc()) {
-      <div class="modal-backdrop" (click)="editingPropertyDoc.set(null)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <app-document-edit-modal
-            [document]="editingPropertyDoc()!"
-            (saved)="onPropertyDocEditSaved()"
-            (cancelled)="editingPropertyDoc.set(null)"
-          />
-        </div>
-      </div>
+      <app-modal label="Edit document" maxWidth="560px" (closed)="editingPropertyDoc.set(null)">
+        <app-document-edit-modal
+          [document]="editingPropertyDoc()!"
+          (saved)="onPropertyDocEditSaved()"
+          (cancelled)="editingPropertyDoc.set(null)"
+        />
+      </app-modal>
+    }
+
+    @if (pendingDeleteDoc()) {
+      <app-confirm-dialog
+        title="Delete document?"
+        (confirmed)="confirmDeletePropertyDoc()"
+        (cancelled)="pendingDeleteDoc.set(null)"
+      >
+        Delete "{{ pendingDeleteDoc()!.title }}"? This action cannot be undone.
+      </app-confirm-dialog>
     }
 
     @if (showImagePreview() && coverPhotoUrl()) {
-      <div class="modal-backdrop" (click)="closeImagePreview()">
-        <div class="image-preview-modal" (click)="$event.stopPropagation()">
-          <div class="image-preview-header">
-            <p class="image-preview-title">{{ property()!.address_line1 }}</p>
-            <button
-              type="button"
-              class="image-preview-close"
-              (click)="closeImagePreview()"
-              aria-label="Close image preview"
-            >
-              <ng-icon name="heroXMark" size="18" />
-            </button>
-          </div>
-
-          <div class="image-preview-body">
-            <img
-              class="image-preview-photo"
-              [src]="coverPhotoUrl()!"
-              [alt]="property()!.address_line1"
-            />
-          </div>
+      <app-modal
+        label="Image preview"
+        maxWidth="1080px"
+        [bare]="true"
+        (closed)="closeImagePreview()"
+      >
+        <div class="image-preview-header">
+          <p class="image-preview-title">{{ property()!.address_line1 }}</p>
+          <button
+            type="button"
+            class="image-preview-close"
+            (click)="closeImagePreview()"
+            aria-label="Close image preview"
+          >
+            <ng-icon name="heroXMark" size="18" />
+          </button>
         </div>
-      </div>
+
+        <div class="image-preview-body">
+          <img
+            class="image-preview-photo"
+            [src]="coverPhotoUrl()!"
+            [alt]="property()!.address_line1"
+          />
+        </div>
+      </app-modal>
     }
   `,
 })
@@ -1380,14 +775,14 @@ export class PropertyDetailPage implements OnInit {
   private readonly tenantService = inject(TenantService);
   private readonly expenseService = inject(ExpenseService);
   private readonly marketValueService = inject(PropertyMarketValueService);
-  private readonly storage = inject(StorageService);
+  private readonly storage = inject(PropertyStorageService);
   private readonly roles = inject(RoleService);
   private readonly title = inject(Title);
 
   readonly tabs = TABS;
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
-  readonly property = signal<PropertyWithOccupancy | null>(null);
+  readonly property = signal<PropertySummary | null>(null);
 
   readonly activeTab = signal<TabId>('overview');
 
@@ -1404,26 +799,8 @@ export class PropertyDetailPage implements OnInit {
 
   readonly propertyExpenses = signal<ExpenseWithCategory[]>([]);
   readonly expensesLoading = signal(false);
-  readonly currentYear = new Date().getFullYear();
+  private readonly currentYear = new Date().getFullYear();
   readonly coverPhotoUrl = signal<string | null>(null);
-
-  readonly ytdTotal = computed(() =>
-    this.propertyExpenses()
-      .filter((e) => e.status !== 'rejected')
-      .reduce((sum, e) => sum + e.amount, 0),
-  );
-
-  readonly topCategories = computed(() => {
-    const totals = new Map<string, number>();
-    for (const e of this.propertyExpenses().filter((e) => e.status !== 'rejected')) {
-      const name = e.irs_expense_categories?.name ?? 'Other';
-      totals.set(name, (totals.get(name) ?? 0) + e.amount);
-    }
-    return [...totals.entries()]
-      .map(([name, total]) => ({ name, total }))
-      .sort((a, b) => b.total - a.total)
-      .slice(0, 3);
-  });
 
   readonly activeLease = computed(() => this.leases().find((l) => l.status === 'active') ?? null);
 
@@ -1455,10 +832,10 @@ export class PropertyDetailPage implements OnInit {
     }
   }
 
-  readonly propertyDocs = signal<DocumentWithProperty[]>([]);
+  readonly propertyDocs = signal<HouseDocumentWithProperty[]>([]);
   readonly propertyDocsLoading = signal(false);
   readonly showDocumentWizard = signal(false);
-  readonly editingPropertyDoc = signal<DocumentWithProperty | null>(null);
+  readonly editingPropertyDoc = signal<HouseDocumentWithProperty | null>(null);
 
   private readonly documentService = inject(DocumentService);
   private readonly notesService = inject(NotesService);
@@ -1467,13 +844,6 @@ export class PropertyDetailPage implements OnInit {
 
   readonly propertyNotes = signal<Note[]>([]);
   readonly statements = signal<MonthlyStatement[]>([]);
-  readonly statementsDisbursementTotal = computed(() =>
-    this.statements().reduce((sum, st) => sum + Number(st.disbursement), 0),
-  );
-  readonly statementsYearLabel = computed(() => {
-    const years = [...new Set(this.statements().map((st) => st.period_start.slice(0, 4)))];
-    return years.length === 1 ? `${years[0]} ` : '';
-  });
   readonly propertyInspections = signal<InspectionWithRollup[]>([]);
 
   /** Merged, newest-first story from records already loaded for this house. */
@@ -1482,7 +852,7 @@ export class PropertyDetailPage implements OnInit {
       ...this.leases().map((lease) => ({
         icon: 'heroKey',
         title: lease.status === 'active' ? 'Lease started' : 'Earlier lease',
-        body: `$${Number(lease.monthly_rent).toLocaleString()}/month${lease.end_date ? `, ends ${lease.end_date}` : ''}`,
+        body: `${moneyWhole(lease.monthly_rent)}/month${lease.end_date ? `, ends ${lease.end_date}` : ''}`,
         date: lease.start_date,
         source: 'From the lease record',
       })),
@@ -1496,7 +866,7 @@ export class PropertyDetailPage implements OnInit {
       ...this.propertyDocs().map((doc) => ({
         icon: 'heroDocumentText',
         title: doc.title,
-        body: doc.description ?? 'Document filed for this house.',
+        body: doc.description ?? 'HouseDocument filed for this house.',
         date: doc.created_at.slice(0, 10),
         source: 'From documents',
       })),
@@ -1515,8 +885,8 @@ export class PropertyDetailPage implements OnInit {
           title: `${new Date(st.period_start + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} statement`,
           body:
             st.total_income > 0
-              ? `$${Number(st.total_income).toFixed(2)} in, $${Number(st.total_expenses).toFixed(2)} expenses, $${Number(st.disbursement).toFixed(2)} disbursed.`
-              : `No income, $${Number(st.total_expenses).toFixed(2)} expenses, $${Number(st.disbursement).toFixed(2)} disbursed.`,
+              ? `${money(st.total_income)} in, ${money(st.total_expenses)} expenses, ${money(st.disbursement)} disbursed.`
+              : `No income, ${money(st.total_expenses)} expenses, ${money(st.disbursement)} disbursed.`,
           date: st.period_start,
           source: 'From Momentum Real Estate statement',
         })),
@@ -1525,7 +895,7 @@ export class PropertyDetailPage implements OnInit {
         ...this.propertyExpenses().map((exp) => ({
           icon: 'heroBanknotes',
           title: `Expense: ${exp.description}`,
-          body: `$${Number(exp.amount).toFixed(2)} · ${exp.status}`,
+          body: `${money(exp.amount)} · ${exp.status}`,
           date: exp.date,
           source: 'From expenses',
         })),
@@ -1534,12 +904,7 @@ export class PropertyDetailPage implements OnInit {
     return events.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
   });
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
-  canViewPII(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   visibleTabs() {
     return TABS.filter((t) => !t.managerOnly || this.canManage());
@@ -1603,8 +968,16 @@ export class PropertyDetailPage implements OnInit {
     this.loadPropertyDocs(id);
   }
 
-  onDeletePropertyDoc(doc: DocumentWithProperty): void {
-    if (!confirm(`Delete "${doc.title}"? This action cannot be undone.`)) return;
+  readonly pendingDeleteDoc = signal<HouseDocumentWithProperty | null>(null);
+
+  onDeletePropertyDoc(doc: HouseDocumentWithProperty): void {
+    this.pendingDeleteDoc.set(doc);
+  }
+
+  confirmDeletePropertyDoc(): void {
+    const doc = this.pendingDeleteDoc();
+    if (!doc) return;
+    this.pendingDeleteDoc.set(null);
     this.documentService.delete(doc.id, doc.storage_path).subscribe({
       next: () => {
         const id = this.route.snapshot.paramMap.get('id')!;
@@ -1636,7 +1009,7 @@ export class PropertyDetailPage implements OnInit {
       return;
     }
 
-    this.storage.getSignedUrl('property-photos', path).subscribe({
+    this.storage.getSignedUrl(BUCKETS.propertyPhotos, path).subscribe({
       next: (url) => this.coverPhotoUrl.set(url),
       error: () => this.coverPhotoUrl.set(null),
     });
@@ -1693,7 +1066,7 @@ export class PropertyDetailPage implements OnInit {
     }
     this.storage
       .getSignedUrls(
-        'lease-documents',
+        BUCKETS.leaseDocuments,
         toSign.map((l) => l.document_url!),
       )
       .subscribe({

@@ -60,8 +60,8 @@ import { PwaInstallService } from '../../../core/services/pwa-install.service';
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      background: #fff;
-      border: 1px solid #e2e8f0;
+      background: var(--white);
+      border: 1px solid var(--slate-200);
       border-radius: 0.75rem;
       padding: 0.875rem 1rem;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
@@ -91,7 +91,7 @@ import { PwaInstallService } from '../../../core/services/pwa-install.service';
     .banner__title {
       font-size: 0.875rem;
       font-weight: 600;
-      color: #1a202c;
+      color: var(--slate-900);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -99,7 +99,7 @@ import { PwaInstallService } from '../../../core/services/pwa-install.service';
 
     .banner__subtitle {
       font-size: 0.75rem;
-      color: #718096;
+      color: var(--slate-500);
     }
 
     .banner__actions {
@@ -121,23 +121,23 @@ import { PwaInstallService } from '../../../core/services/pwa-install.service';
     }
 
     .banner__btn--install {
-      background: #2d6a4f;
-      color: #fff;
+      background: var(--brand-750);
+      color: var(--white);
     }
 
     .banner__btn--install:hover {
-      background: #1b4332;
+      background: var(--brand-950);
     }
 
     .banner__btn--dismiss {
       background: transparent;
-      color: #718096;
+      color: var(--slate-500);
       font-size: 1.25rem;
       padding: 0.25rem 0.5rem;
     }
 
     .banner__btn--dismiss:hover {
-      color: #1a202c;
+      color: var(--slate-900);
     }
   `,
 })

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, vi } from 'vitest';
 import { of } from 'rxjs';
@@ -29,7 +30,10 @@ function setup(opts: { notes?: Note[]; canManage?: boolean } = {}) {
     deactivateNote: vi.fn().mockReturnValue(of(undefined)),
   };
 
-  const mockRoles = { isManagerOrAbove: vi.fn().mockReturnValue(canManage) };
+  const mockRoles = {
+    isManagerOrAbove: vi.fn().mockReturnValue(canManage),
+    canManage: signal(canManage),
+  };
 
   const mockAuth = {
     getSession: vi.fn().mockReturnValue(of({ user: { email: 'test@example.com' } })),
@@ -95,13 +99,13 @@ describe('NotesSectionComponent', () => {
 
   it('shows deactivate button for manager+', () => {
     const { fixture } = setup({ notes: [NOTE_STUB], canManage: true });
-    const btn = fixture.nativeElement.querySelector('.deactivate-btn');
+    const btn = fixture.nativeElement.querySelector('button[title="Remove note"]');
     expect(btn).not.toBeNull();
   });
 
   it('hides deactivate button for view_only', () => {
     const { fixture } = setup({ notes: [NOTE_STUB], canManage: false });
-    const btn = fixture.nativeElement.querySelector('.deactivate-btn');
+    const btn = fixture.nativeElement.querySelector('button[title="Remove note"]');
     expect(btn).toBeNull();
   });
 

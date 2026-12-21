@@ -7,6 +7,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { ButtonComponent } from '../../../shared/ui/button.component';
 import { Router } from '@angular/router';
 import { DatePipe, TitleCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -22,11 +23,20 @@ import {
   InspectionWithRollup,
 } from '../inspection.types';
 import { LoadErrorComponent } from '../../../shared/components/load-error/load-error.component';
+import { ModalComponent } from '../../../shared/components/modal/modal.component';
 
 @Component({
   selector: 'app-inspections-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, DatePipe, TitleCasePipe, FormsModule, NgIconComponent],
+  imports: [
+    ButtonComponent,
+    ModalComponent,
+    LoadErrorComponent,
+    DatePipe,
+    TitleCasePipe,
+    FormsModule,
+    NgIconComponent,
+  ],
   styles: `
     :host {
       display: block;
@@ -171,43 +181,16 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
       max-width: 32rem;
       margin: 0 auto 1rem;
     }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(34, 57, 45, 0.45);
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 300;
-      padding: 1rem;
-    }
     @media (min-width: 640px) {
-      .modal-backdrop {
-        align-items: center;
-      }
     }
-    .modal {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 30rem;
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      max-height: 90dvh;
-      overflow-y: auto;
-    }
-    .modal h2 {
+    h2 {
       font-family: inherit;
       margin: 0;
       font-size: 1.375rem;
       font-weight: 750;
       color: var(--ink);
     }
-    .modal .sub {
+    .sub {
       margin: -0.5rem 0 0;
       color: var(--muted);
     }
@@ -228,7 +211,7 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
       border-radius: var(--radius-sm);
       font-size: 1rem;
       color: var(--ink);
-      background: #fff;
+      background: var(--white);
       outline: none;
       min-height: 2.875rem;
     }
@@ -251,7 +234,7 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
       border: 1px solid var(--line);
       border-radius: var(--radius-sm);
       padding: 0.875rem 0.625rem;
-      background: #fff;
+      background: var(--white);
       cursor: pointer;
       text-align: center;
       min-height: 3.5rem;
@@ -303,7 +286,7 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
           </p>
         </div>
         @if (canManage()) {
-          <button class="dhh-btn dhh-btn--primary" (click)="openStartModal()">
+          <button app-button variant="primary" (click)="openStartModal()">
             <ng-icon name="heroPlus" size="18" />
             Start inspection
           </button>
@@ -321,7 +304,7 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
             anything that needs attention. It takes a few minutes and settles questions later.
           </p>
           @if (canManage()) {
-            <button class="dhh-btn dhh-btn--primary" (click)="openStartModal()">
+            <button app-button variant="primary" (click)="openStartModal()">
               <ng-icon name="heroCamera" size="18" />
               Start the first inspection
             </button>
@@ -373,17 +356,18 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
                   }
                 </div>
                 <div class="actions">
-                  <button class="dhh-btn dhh-btn--primary" (click)="viewInspection(insp)">
+                  <button app-button variant="primary" (click)="viewInspection(insp)">
                     <ng-icon name="heroEye" size="16" />
                     View report
                   </button>
                   @if (canManage()) {
-                    <button class="dhh-btn" (click)="editInspection(insp)">
+                    <button app-button variant="secondary" (click)="editInspection(insp)">
                       <ng-icon name="heroPencilSquare" size="16" />
                       Edit
                     </button>
                     <button
-                      class="dhh-btn dhh-btn--danger"
+                      app-button
+                      variant="danger-ghost"
                       [disabled]="deleting() === insp.id"
                       (click)="deleteInspection(insp)"
                     >
@@ -400,72 +384,73 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
     </div>
 
     @if (showStartModal()) {
-      <div class="modal-backdrop" (click)="closeStartModal()">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Start an inspection</h2>
-          <p class="sub">
-            You'll walk room by room taking photos. You can stop and come back within 48 hours.
-          </p>
+      <app-modal
+        label="Start an inspection"
+        maxWidth="30rem"
+        surface="card"
+        radius="large"
+        align="end"
+        (closed)="closeStartModal()"
+      >
+        <h2>Start an inspection</h2>
+        <p class="sub">
+          You'll walk room by room taking photos. You can stop and come back within 48 hours.
+        </p>
 
-          <div class="form-group">
-            <label for="insp-title">Name</label>
-            <input
-              id="insp-title"
-              type="text"
-              [(ngModel)]="newTitle"
-              placeholder="We'll name it for you if blank"
-            />
-          </div>
+        <div class="form-group">
+          <label for="insp-title">Name</label>
+          <input
+            id="insp-title"
+            type="text"
+            [(ngModel)]="newTitle"
+            placeholder="We'll name it for you if blank"
+          />
+        </div>
 
-          <div class="form-group">
-            <label>What kind of inspection?</label>
-            <div class="type-grid">
-              @for (t of inspectionTypes; track t.value) {
-                <button
-                  type="button"
-                  class="type-option"
-                  [class.active]="newType === t.value"
-                  (click)="newType = t.value"
-                >
-                  <span class="type-option-label">{{ t.label }}</span>
-                  <span class="type-option-hint">{{ t.hint }}</span>
-                </button>
-              }
-            </div>
-          </div>
-
-          @if (activeLeases().length > 0) {
-            <div class="form-group">
-              <label for="insp-lease">Link to lease (optional)</label>
-              <select id="insp-lease" [(ngModel)]="newLeaseId">
-                <option value="">Not linked</option>
-                @for (lease of activeLeases(); track lease.id) {
-                  <option [value]="lease.id">
-                    {{ lease.status | titlecase }} — started
-                    {{ lease.start_date | date: 'mediumDate' }}
-                  </option>
-                }
-              </select>
-            </div>
-          }
-
-          @if (startError()) {
-            <p class="error-msg">{{ startError() }}</p>
-          }
-
-          <div class="modal-actions">
-            <button class="dhh-btn" (click)="closeStartModal()">Cancel</button>
-            <button
-              class="dhh-btn dhh-btn--primary"
-              [disabled]="starting()"
-              (click)="startInspection()"
-            >
-              <ng-icon name="heroCamera" size="16" />
-              {{ starting() ? 'Starting…' : 'Start walkthrough' }}
-            </button>
+        <div class="form-group">
+          <label>What kind of inspection?</label>
+          <div class="type-grid">
+            @for (t of inspectionTypes; track t.value) {
+              <button
+                type="button"
+                class="type-option"
+                [class.active]="newType === t.value"
+                (click)="newType = t.value"
+              >
+                <span class="type-option-label">{{ t.label }}</span>
+                <span class="type-option-hint">{{ t.hint }}</span>
+              </button>
+            }
           </div>
         </div>
-      </div>
+
+        @if (activeLeases().length > 0) {
+          <div class="form-group">
+            <label for="insp-lease">Link to lease (optional)</label>
+            <select id="insp-lease" [(ngModel)]="newLeaseId">
+              <option value="">Not linked</option>
+              @for (lease of activeLeases(); track lease.id) {
+                <option [value]="lease.id">
+                  {{ lease.status | titlecase }} — started
+                  {{ lease.start_date | date: 'mediumDate' }}
+                </option>
+              }
+            </select>
+          </div>
+        }
+
+        @if (startError()) {
+          <p class="error-msg">{{ startError() }}</p>
+        }
+
+        <div class="modal-actions">
+          <button app-button variant="secondary" (click)="closeStartModal()">Cancel</button>
+          <button app-button variant="primary" [disabled]="starting()" (click)="startInspection()">
+            <ng-icon name="heroCamera" size="16" />
+            {{ starting() ? 'Starting…' : 'Start walkthrough' }}
+          </button>
+        </div>
+      </app-modal>
     }
   `,
 })
@@ -502,9 +487,7 @@ export class InspectionsTabComponent implements OnInit {
 
   readonly activeLeases = computed(() => this.leases().filter((l) => l.status === 'active'));
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   typeLabel(type: string): string {
     return INSPECTION_TYPE_LABELS[type as InspectionType] ?? type;

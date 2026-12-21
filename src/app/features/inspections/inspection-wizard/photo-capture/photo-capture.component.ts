@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { ButtonComponent } from '../../../../shared/ui/button.component';
 import { FormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -22,7 +23,7 @@ import { InspectionPhoto } from '../../inspection.types';
 @Component({
   selector: 'app-photo-capture',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, NgIconComponent],
+  imports: [ButtonComponent, FormsModule, NgIconComponent],
   styles: `
     :host {
       display: block;
@@ -37,7 +38,7 @@ import { InspectionPhoto } from '../../inspection.types';
       min-height: 4rem;
       padding: 1rem;
       background: var(--brand-700);
-      color: #fff;
+      color: var(--white);
       border: none;
       border-radius: var(--radius);
       font-size: 1.125rem;
@@ -115,7 +116,7 @@ import { InspectionPhoto } from '../../inspection.types';
       align-items: center;
       gap: 0.25rem;
       background: var(--red);
-      color: #fff;
+      color: var(--white);
       font-size: 0.875rem;
       font-weight: 700;
       padding: 0.3125rem 0.75rem;
@@ -129,7 +130,7 @@ import { InspectionPhoto } from '../../inspection.types';
       align-items: center;
       gap: 0.25rem;
       background: var(--brand-900);
-      color: #fff;
+      color: var(--white);
       font-size: 0.875rem;
       font-weight: 700;
       padding: 0.3125rem 0.75rem;
@@ -177,7 +178,7 @@ import { InspectionPhoto } from '../../inspection.types';
       width: 100%;
       box-sizing: border-box;
       outline: none;
-      background: #fff;
+      background: var(--white);
     }
     textarea:focus {
       border-color: var(--brand-700);
@@ -212,7 +213,13 @@ import { InspectionPhoto } from '../../inspection.types';
       (change)="onFileSelected($event)"
     />
 
-    <button class="capture-btn" [disabled]="uploading()" (click)="fileInput.click()">
+    <button
+      app-button
+      variant="primary"
+      class="capture-btn"
+      [disabled]="uploading()"
+      (click)="fileInput.click()"
+    >
       <ng-icon name="heroCamera" size="24" />
       {{ uploading() ? 'Uploading photo…' : 'Add a photo' }}
     </button>
@@ -267,19 +274,25 @@ import { InspectionPhoto } from '../../inspection.types';
             <div class="photo-body">
               <div class="photo-actions">
                 <button
-                  class="dhh-btn"
+                  app-button
+                  variant="secondary"
                   [class.flag-on]="photo.is_flagged"
                   (click)="toggleFlag(photo)"
                 >
                   <ng-icon name="heroFlag" size="16" />
                   {{ photo.is_flagged ? 'Concern flagged' : 'Flag concern' }}
                 </button>
-                <button class="dhh-btn" [class.is-on]="isCover(photo)" (click)="setCover(photo)">
+                <button
+                  app-button
+                  variant="secondary"
+                  [active]="isCover(photo)"
+                  (click)="setCover(photo)"
+                >
                   <ng-icon name="heroStar" size="16" />
                   {{ isCover(photo) ? 'Cover photo' : 'Make cover' }}
                 </button>
                 @if (canDelete(photo)) {
-                  <button class="dhh-btn dhh-btn--danger" (click)="deletePhoto(photo)">
+                  <button app-button variant="danger-ghost" (click)="deletePhoto(photo)">
                     <ng-icon name="heroTrash" size="16" />
                     Delete
                   </button>

@@ -9,56 +9,30 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Lease, LeaseService, CreateLeaseData } from '../../../core/services/lease.service';
-import { StorageService } from '../../../core/services/storage.service';
+import { PropertyStorageService } from '../../../core/services/property-storage.service';
+import { BUCKETS } from '../../../core/services/storage-primitives';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { FieldComponent } from '../../../shared/ui/field.component';
 
 @Component({
   selector: 'app-lease-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ButtonComponent, FieldComponent, ReactiveFormsModule],
   styles: `
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-    }
-
     @media (max-width: 600px) {
       .form-grid {
         grid-template-columns: 1fr;
       }
     }
 
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
-    .form-group.full-width {
+    .full-width {
       grid-column: 1 / -1;
     }
 
     label {
       font-size: 0.875rem;
       font-weight: 600;
-      color: #4a5568;
-    }
-
-    input,
-    select {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      color: #2d3748;
-      font-family: inherit;
-      background: #fff;
-
-      &:focus {
-        outline: none;
-        border-color: #4299e1;
-        box-shadow: 0 0 0 2px rgb(66 153 225 / 0.2);
-      }
+      color: var(--slate-700);
     }
 
     input[type='file'] {
@@ -71,7 +45,7 @@ import { StorageService } from '../../../core/services/storage.service';
       align-items: center;
       gap: 0.5rem;
       font-size: 0.9375rem;
-      color: #2d3748;
+      color: var(--slate-800);
       cursor: pointer;
       user-select: none;
 
@@ -87,94 +61,52 @@ import { StorageService } from '../../../core/services/storage.service';
       }
     }
 
-    .error {
-      font-size: 0.8125rem;
-      color: #e53e3e;
-    }
-
     .field-hint {
       font-size: 0.75rem;
-      color: #718096;
+      color: var(--slate-500);
       margin: 0;
-    }
-
-    .doc-link {
-      font-size: 0.8125rem;
-      color: #2b6cb0;
-      text-decoration: none;
-      width: fit-content;
-    }
-
-    .doc-link:hover {
-      text-decoration: underline;
-    }
-
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-      margin-top: 1.5rem;
-    }
-
-    .btn-cancel {
-      padding: 0.5rem 1.25rem;
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      cursor: pointer;
-      color: #4a5568;
-
-      &:hover {
-        background: #f7fafc;
-      }
-    }
-
-    .btn-submit {
-      padding: 0.5rem 1.25rem;
-      background: #2b6cb0;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-
-      &:hover:not(:disabled) {
-        background: #2c5282;
-      }
-      &:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
     }
   `,
   template: `
     <form [formGroup]="form" (ngSubmit)="submit()">
       <div class="form-grid">
-        <div class="form-group">
-          <label for="start">Start date *</label>
+        <app-field
+          label="Start date *"
+          forId="start"
+          [error]="
+            form.controls.start_date.invalid && form.controls.start_date.touched
+              ? 'Start date is required'
+              : null
+          "
+        >
           <input id="start" type="date" formControlName="start_date" />
-          @if (form.controls.start_date.invalid && form.controls.start_date.touched) {
-            <span class="error">Start date is required</span>
-          }
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="end">End date</label>
+        <app-field label="End date" forId="end">
           <input id="end" type="date" formControlName="end_date" />
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="rent">Monthly rent *</label>
+        <app-field
+          label="Monthly rent *"
+          forId="rent"
+          [error]="
+            form.controls.monthly_rent.invalid && form.controls.monthly_rent.touched
+              ? 'Monthly rent is required'
+              : null
+          "
+        >
           <input id="rent" type="number" min="0" step="0.01" formControlName="monthly_rent" />
-          @if (form.controls.monthly_rent.invalid && form.controls.monthly_rent.touched) {
-            <span class="error">Monthly rent is required</span>
-          }
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="deposit">Security deposit *</label>
+        <app-field
+          label="Security deposit *"
+          forId="deposit"
+          [error]="
+            form.controls.security_deposit.invalid && form.controls.security_deposit.touched
+              ? 'Security deposit is required'
+              : null
+          "
+        >
           <input
             id="deposit"
             type="number"
@@ -182,10 +114,7 @@ import { StorageService } from '../../../core/services/storage.service';
             step="0.01"
             formControlName="security_deposit"
           />
-          @if (form.controls.security_deposit.invalid && form.controls.security_deposit.touched) {
-            <span class="error">Security deposit is required</span>
-          }
-        </div>
+        </app-field>
 
         <div class="form-group">
           <label>Status</label>
@@ -195,8 +124,7 @@ import { StorageService } from '../../../core/services/storage.service';
           </label>
         </div>
 
-        <div class="form-group full-width">
-          <label for="doc-upload">Lease document</label>
+        <app-field class="full-width" label="Lease document" forId="doc-upload">
           <input
             id="doc-upload"
             type="file"
@@ -207,11 +135,18 @@ import { StorageService } from '../../../core/services/storage.service';
             <p class="field-hint">Selected file: {{ selectedDocumentName() }}</p>
           }
           @if (existingDocumentUrl()) {
-            <a class="doc-link" [href]="existingDocumentUrl()" target="_blank" rel="noopener">
+            <a
+              app-button
+              variant="link"
+              size="sm"
+              [href]="existingDocumentUrl()"
+              target="_blank"
+              rel="noopener"
+            >
               View current lease document
             </a>
           }
-        </div>
+        </app-field>
       </div>
 
       @if (serverError()) {
@@ -219,8 +154,16 @@ import { StorageService } from '../../../core/services/storage.service';
       }
 
       <div class="actions">
-        <button type="button" class="btn-cancel" (click)="cancelled.emit()">Cancel</button>
-        <button type="submit" class="btn-submit" [disabled]="saving()">
+        <button app-button variant="secondary" type="button" (click)="cancelled.emit()">
+          Cancel
+        </button>
+        <button
+          app-button
+          variant="primary"
+          type="submit"
+          [disabled]="saving()"
+          [loading]="saving()"
+        >
           {{ saving() ? 'Saving…' : lease() ? 'Save changes' : 'Create lease' }}
         </button>
       </div>
@@ -241,7 +184,7 @@ export class LeaseFormComponent implements OnInit {
 
   private readonly fb = inject(FormBuilder);
   private readonly leaseService = inject(LeaseService);
-  private readonly storage = inject(StorageService);
+  private readonly storage = inject(PropertyStorageService);
 
   readonly form = this.fb.group({
     start_date: ['', Validators.required],
@@ -268,7 +211,7 @@ export class LeaseFormComponent implements OnInit {
         if (/^https?:\/\//i.test(l.document_url)) {
           this.existingDocumentUrl.set(l.document_url);
         } else {
-          this.storage.getSignedUrl('lease-documents', l.document_url).subscribe({
+          this.storage.getSignedUrl(BUCKETS.leaseDocuments, l.document_url).subscribe({
             next: (url) => this.existingDocumentUrl.set(url),
             error: () => this.existingDocumentUrl.set(null),
           });

@@ -8,93 +8,65 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
 import { NgIconComponent } from '@ng-icons/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import {
   GuaranteedPaymentService,
   GuaranteedPayment,
-  UpdateGuaranteedPaymentPayload,
 } from '../../../core/services/guaranteed-payment.service';
 import { RoleService } from '../../../core/role/role.service';
 import { AuthenticationService } from '../../../core/auth/authentication.service';
-import { SettingsService } from '../../../core/services/settings.service';
+import { ExpenseCategoryService } from '../../../core/services/expense-category.service';
 import { LoadErrorComponent } from '../../../shared/components/load-error/load-error.component';
 import { AdminService } from '../../../core/services/admin.service';
+import { ModalComponent } from '../../../shared/components/modal/modal.component';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { GuaranteedPaymentFormComponent } from '../guaranteed-payment-form/guaranteed-payment-form.component';
+import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { CardComponent } from '../../../shared/ui/card.component';
 
 @Component({
   selector: 'app-guaranteed-payment-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, NgIconComponent, ReactiveFormsModule],
+  imports: [
+    GuaranteedPaymentFormComponent,
+    ConfirmDialogComponent,
+    ModalComponent,
+    LoadErrorComponent,
+    NgIconComponent,
+    ButtonComponent,
+    CardComponent,
+  ],
   styles: `
+    .page > button[app-button] {
+      margin-bottom: 1.25rem;
+    }
+    app-card {
+      margin-bottom: 1rem;
+    }
     .page {
       padding: 1.5rem;
       max-width: 40rem;
-    }
-    .back-btn {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: #4a5568;
-      font-size: 0.875rem;
-      padding: 0;
-      margin-bottom: 1.25rem;
-    }
-    h1 {
-      margin: 0 0 0.25rem;
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: #2d3748;
-    }
-    .meta {
-      color: #718096;
-      font-size: 0.9375rem;
-      margin-bottom: 1.5rem;
-    }
-
-    .card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.75rem;
-      padding: 1.25rem;
-      margin-bottom: 1rem;
-    }
-    .card-title {
-      font-size: 1rem;
-      font-weight: 600;
-      color: #2d3748;
-      margin: 0 0 1rem;
     }
 
     .expense-header {
       margin-bottom: 1.25rem;
       padding-bottom: 1rem;
-      border-bottom: 1px solid #edf2f7;
+      border-bottom: 1px solid var(--slate-100);
     }
     .expense-title {
       font-size: 1.25rem;
       font-weight: 700;
-      color: #1a202c;
+      color: var(--slate-900);
       margin: 0 0 0.3rem;
     }
     .expense-amount {
       font-size: 1.125rem;
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
       margin: 0;
-    }
-
-    .section-label {
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #5a6b7a;
-      margin: 0 0 0.75rem;
     }
 
     .detail-grid {
@@ -104,32 +76,11 @@ import { AdminService } from '../../../core/services/admin.service';
       font-size: 0.9375rem;
     }
     .dl {
-      color: #718096;
+      color: var(--slate-500);
       font-weight: 500;
     }
     .dv {
-      color: #2d3748;
-    }
-
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.25rem 0.625rem;
-      border-radius: 9999px;
-      font-size: 0.8125rem;
-      font-weight: 600;
-    }
-    .status-pending {
-      background: #fef3c7;
-      color: #92400e;
-    }
-    .status-approved {
-      background: #d1fae5;
-      color: #065f46;
-    }
-    .status-rejected {
-      background: #fee2e2;
-      color: #991b1b;
+      color: var(--slate-800);
     }
 
     .action-row {
@@ -137,160 +88,7 @@ import { AdminService } from '../../../core/services/admin.service';
       gap: 0.75rem;
       margin-top: 1rem;
       padding-top: 1rem;
-      border-top: 1px solid #edf2f7;
-    }
-    .btn-edit {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: #fff;
-      color: #2b6cb0;
-      border: 1px solid #bee3f8;
-      border-radius: 0.375rem;
-      font-size: 0.875rem;
-      cursor: pointer;
-      &:hover {
-        background: #ebf4ff;
-      }
-    }
-    .btn-delete {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: #fff;
-      color: #c53030;
-      border: 1px solid #feb2b2;
-      border-radius: 0.375rem;
-      font-size: 0.875rem;
-      cursor: pointer;
-      &:hover {
-        background: #fff5f5;
-      }
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.4);
-      z-index: 200;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-    .modal {
-      background: #fff;
-      border-radius: 0.75rem;
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 480px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
-    .modal h3 {
-      margin: 0 0 1.25rem;
-      font-size: 1.125rem;
-      font-weight: 700;
-      color: #2d3748;
-    }
-
-    .form {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
-    }
-    .field label {
-      font-size: 0.875rem;
-      font-weight: 500;
-      color: #4a5568;
-    }
-    .field input,
-    .field textarea {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      color: #2d3748;
-      background: #fff;
-      width: 100%;
-      box-sizing: border-box;
-      &:focus {
-        outline: 2px solid #3182ce;
-        outline-offset: -1px;
-      }
-      &.invalid {
-        border-color: #e53e3e;
-      }
-    }
-    .form-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-    }
-    .error-msg {
-      font-size: 0.8125rem;
-      color: #e53e3e;
-    }
-    .btn-row {
-      display: flex;
-      gap: 0.75rem;
-      justify-content: flex-end;
-      margin-top: 0.5rem;
-    }
-    .btn-secondary {
-      padding: 0.5rem 1rem;
-      background: #edf2f7;
-      color: #4a5568;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      cursor: pointer;
-    }
-    .btn-primary {
-      padding: 0.5rem 1.25rem;
-      background: #2b6cb0;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-    }
-    .btn-danger {
-      padding: 0.5rem 1.25rem;
-      background: #e53e3e;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    .confirm-body {
-      font-size: 0.9375rem;
-      color: #4a5568;
-      margin-bottom: 1.5rem;
-      line-height: 1.5;
-    }
-    .server-error {
-      padding: 0.625rem;
-      background: #fff5f5;
-      border: 1px solid #feb2b2;
-      border-radius: 0.375rem;
-      color: #c53030;
-      font-size: 0.875rem;
-      margin-bottom: 0.75rem;
+      border-top: 1px solid var(--slate-100);
     }
   `,
   template: `
@@ -298,24 +96,39 @@ import { AdminService } from '../../../core/services/admin.service';
       <app-load-error what="this entry" [detail]="loadError()" (retry)="retryLoad()" />
     }
     <div class="page">
-      <button class="back-btn" (click)="back()">
+      <button app-button variant="link" (click)="back()">
         <ng-icon name="heroChevronLeft" size="16" />
         Back to Guaranteed Payments
       </button>
 
       @if (loading()) {
-        <p style="color:#718096">Loading…</p>
+        <p style="color:var(--slate-500)">Loading…</p>
       } @else if (!payment()) {
-        <p style="color:#718096">Entry not found.</p>
+        <p style="color:var(--slate-500)">Entry not found.</p>
       } @else {
-        <div class="card">
+        <app-card>
           <div class="expense-header">
             <p class="expense-title">{{ submitterName() ?? 'Unknown Submitter' }}</p>
-            <p class="expense-amount">{{ payment()!.hours_billed }} hrs</p>
+            <p class="expense-amount">
+              {{ payment()!.hours_billed }} hrs · \${{ entryAmount().toFixed(2) }}
+            </p>
           </div>
           <div class="detail-grid">
             <span class="dl">Work Date</span>
             <span class="dv">{{ payment()!.work_date }}</span>
+            <span class="dl">Rate</span>
+            <span class="dv">\${{ entryRate().toFixed(2) }}/hour</span>
+            <span class="dl">Amount</span>
+            <span class="dv">\${{ entryAmount().toFixed(2) }}</span>
+            @if (payment()!.reimbursed_at) {
+              <span class="dl">Paid</span>
+              <span class="dv">
+                {{ payment()!.reimbursed_at }}
+                @if (payment()!.reimbursed_via) {
+                  · {{ payment()!.reimbursed_via }}
+                }
+              </span>
+            }
             <span class="dl">Description</span>
             <span class="dv">{{ payment()!.work_description }}</span>
           </div>
@@ -323,117 +136,49 @@ import { AdminService } from '../../../core/services/admin.service';
           @if (canEdit() || canDelete()) {
             <div class="action-row">
               @if (canEdit()) {
-                <button class="btn-edit" (click)="openEdit()">
+                <button app-button variant="ghost" size="sm" (click)="openEdit()">
                   <ng-icon name="heroPencilSquare" size="14" />
                   Edit
                 </button>
               }
               @if (canDelete()) {
-                <button class="btn-delete" (click)="showDeleteConfirm.set(true)">
+                <button
+                  app-button
+                  variant="danger-ghost"
+                  size="sm"
+                  (click)="showDeleteConfirm.set(true)"
+                >
                   <ng-icon name="heroTrash" size="14" />
                   Delete
                 </button>
               }
             </div>
           }
-        </div>
+        </app-card>
       }
     </div>
 
     @if (showEditForm()) {
-      <div class="modal-backdrop" (click)="showEditForm.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h3>Edit Entry</h3>
-          @if (editError()) {
-            <p class="server-error">{{ editError() }}</p>
-          }
-          <form class="form" [formGroup]="editForm" (ngSubmit)="saveEdit()">
-            <div class="form-row">
-              <div class="field">
-                <label for="edit-date">Work Date *</label>
-                <input
-                  id="edit-date"
-                  type="date"
-                  formControlName="work_date"
-                  [class.invalid]="
-                    editForm.get('work_date')?.touched && editForm.get('work_date')?.invalid
-                  "
-                />
-                @if (
-                  editForm.get('work_date')?.touched &&
-                  editForm.get('work_date')?.hasError('required')
-                ) {
-                  <span class="error-msg">Date is required.</span>
-                }
-              </div>
-              <div class="field">
-                <label for="edit-hours">Hours *</label>
-                <input
-                  id="edit-hours"
-                  type="number"
-                  step="0.25"
-                  min="0.25"
-                  formControlName="hours_billed"
-                  [class.invalid]="
-                    editForm.get('hours_billed')?.touched && editForm.get('hours_billed')?.invalid
-                  "
-                />
-                @if (
-                  editForm.get('hours_billed')?.touched &&
-                  editForm.get('hours_billed')?.hasError('required')
-                ) {
-                  <span class="error-msg">Hours are required.</span>
-                }
-              </div>
-            </div>
-            <div class="field">
-              <label for="edit-desc">Work Description *</label>
-              <textarea
-                id="edit-desc"
-                formControlName="work_description"
-                rows="3"
-                [class.invalid]="
-                  editForm.get('work_description')?.touched &&
-                  editForm.get('work_description')?.invalid
-                "
-              ></textarea>
-              @if (
-                editForm.get('work_description')?.touched &&
-                editForm.get('work_description')?.hasError('required')
-              ) {
-                <span class="error-msg">Description is required.</span>
-              }
-            </div>
-            <div class="btn-row">
-              <button type="button" class="btn-secondary" (click)="showEditForm.set(false)">
-                Cancel
-              </button>
-              <button type="submit" class="btn-primary" [disabled]="editSaving()">
-                {{ editSaving() ? 'Saving…' : 'Save Changes' }}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
+      <app-modal label="Edit entry" maxWidth="480px" (closed)="showEditForm.set(false)">
+        <h3>Edit Entry</h3>
+        <app-guaranteed-payment-form
+          [payment]="payment()"
+          (saved)="onEditSaved()"
+          (cancelled)="showEditForm.set(false)"
+        />
+      </app-modal>
     }
 
     @if (showDeleteConfirm()) {
-      <div class="modal-backdrop" (click)="showDeleteConfirm.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h3>Delete Entry?</h3>
-          <p class="confirm-body">
-            This will permanently remove the entry for
-            <strong>{{ payment()!.hours_billed }} hrs</strong> on {{ payment()!.work_date }}. This
-            cannot be undone.
-          </p>
-          <div class="btn-row">
-            <button type="button" class="btn-secondary" (click)="showDeleteConfirm.set(false)">
-              Cancel
-            </button>
-            <button type="button" class="btn-danger" (click)="confirmDelete()">Delete</button>
-          </div>
-        </div>
-      </div>
+      <app-confirm-dialog
+        title="Delete Entry?"
+        (confirmed)="confirmDelete()"
+        (cancelled)="showDeleteConfirm.set(false)"
+      >
+        This will permanently remove the entry for
+        <strong>{{ payment()!.hours_billed }} hrs</strong> on {{ payment()!.work_date }}. This
+        cannot be undone.
+      </app-confirm-dialog>
     }
   `,
 })
@@ -445,7 +190,7 @@ export class GuaranteedPaymentDetailPage implements OnInit {
   private readonly roles = inject(RoleService);
   private readonly authService = inject(AuthenticationService);
   private readonly adminService = inject(AdminService);
-  private readonly settingsService = inject(SettingsService);
+  private readonly expenseCategoryService = inject(ExpenseCategoryService);
 
   readonly currentUserId = toSignal(
     this.authService.getSession().pipe(map((s) => s?.user?.id ?? null)),
@@ -466,23 +211,22 @@ export class GuaranteedPaymentDetailPage implements OnInit {
 
   readonly canDelete = computed(() => this.canManage());
 
-  // Edit state
   readonly showEditForm = signal(false);
-  readonly editSaving = signal(false);
-  readonly editError = signal<string | null>(null);
 
-  readonly editForm = new FormGroup({
-    work_date: new FormControl('', Validators.required),
-    hours_billed: new FormControl<number | null>(null, [Validators.required, Validators.min(0.25)]),
-    work_description: new FormControl('', Validators.required),
+  readonly entryRate = computed(() => Number(this.payment()?.hourly_rate ?? HOURLY_RATE_USD));
+  readonly entryAmount = computed(() => {
+    const gp = this.payment();
+    if (!gp) return 0;
+    return gp.amount != null
+      ? Number(gp.amount)
+      : guaranteedPaymentAmount(Number(gp.hours_billed), this.entryRate());
   });
+  readonly Number = Number;
 
   // Delete state
   readonly showDeleteConfirm = signal(false);
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   retryLoad(): void {
     this.loadError.set(null);
@@ -523,38 +267,12 @@ export class GuaranteedPaymentDetailPage implements OnInit {
   }
 
   openEdit(): void {
-    const gp = this.payment()!;
-    this.editForm.setValue({
-      work_date: gp.work_date,
-      hours_billed: gp.hours_billed,
-      work_description: gp.work_description,
-    });
-    this.editError.set(null);
     this.showEditForm.set(true);
   }
 
-  saveEdit(): void {
-    this.editForm.markAllAsTouched();
-    if (this.editForm.invalid) return;
-    const v = this.editForm.getRawValue();
-    const payload: UpdateGuaranteedPaymentPayload = {
-      work_date: v.work_date!,
-      hours_billed: Number(v.hours_billed),
-      work_description: v.work_description!,
-    };
-    this.editSaving.set(true);
-    this.editError.set(null);
-    this.gpService.updatePayment(this.payment()!.id, payload).subscribe({
-      next: () => {
-        this.editSaving.set(false);
-        this.showEditForm.set(false);
-        this.load(this.payment()!.id);
-      },
-      error: (err) => {
-        this.editSaving.set(false);
-        this.editError.set(err?.message ?? 'Failed to save changes.');
-      },
-    });
+  onEditSaved(): void {
+    this.showEditForm.set(false);
+    this.load(this.payment()!.id);
   }
 
   confirmDelete(): void {

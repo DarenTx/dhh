@@ -8,101 +8,81 @@
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
 import { NgIconComponent } from '@ng-icons/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
-import {
-  ExpenseService,
-  ExpenseWithCategory,
-  UpdateExpensePayload,
-} from '../../../core/services/expense.service';
+import { ExpenseService, ExpenseWithCategory } from '../../../core/services/expense.service';
 import {
   ExpenseEvidenceService,
   ExpenseEvidence,
 } from '../../../core/services/expense-evidence.service';
 import { RoleService } from '../../../core/role/role.service';
 import { AuthenticationService } from '../../../core/auth/authentication.service';
-import {
-  SettingsService,
-  IrsCategory,
-  ExpenseSubcategory,
-} from '../../../core/services/settings.service';
-import { PropertyService } from '../../../core/services/property.service';
 import { LoadErrorComponent } from '../../../shared/components/load-error/load-error.component';
+import { money } from '../../../shared/format';
+import { ModalComponent } from '../../../shared/components/modal/modal.component';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ExpenseFormComponent } from '../expense-form/expense-form.component';
+import { MileageFormComponent } from '../mileage-form/mileage-form.component';
+import { mileageRateLabel } from '../../../core/config';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { CardComponent } from '../../../shared/ui/card.component';
+import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 
 @Component({
   selector: 'app-expense-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, NgIconComponent, ReactiveFormsModule],
+  imports: [
+    ExpenseFormComponent,
+    MileageFormComponent,
+    ConfirmDialogComponent,
+    ModalComponent,
+    LoadErrorComponent,
+    NgIconComponent,
+    ButtonComponent,
+    CardComponent,
+    EmptyStateComponent,
+  ],
   styles: `
+    .page > button[app-button] {
+      margin-bottom: 1.25rem;
+    }
+    app-card {
+      margin-bottom: 1rem;
+    }
+    .evidence-item > button[app-button] {
+      position: absolute;
+      top: 0.375rem;
+      right: 0.375rem;
+    }
     .page {
       padding: 1.5rem;
       max-width: 48rem;
     }
-    .back-btn {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: #4a5568;
-      font-size: 0.875rem;
-      padding: 0;
-      margin-bottom: 1.25rem;
-    }
-    h1 {
-      margin: 0 0 0.25rem;
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: #2d3748;
-    }
-    .meta {
-      color: #718096;
-      font-size: 0.9375rem;
-      margin-bottom: 1.5rem;
-    }
 
-    .card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.75rem;
-      padding: 1.25rem;
-      margin-bottom: 1rem;
-    }
     .card-title {
       font-size: 1.125rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
       margin: 0 0 1rem;
     }
 
     .expense-header {
       margin-bottom: 1.25rem;
       padding-bottom: 1rem;
-      border-bottom: 1px solid #edf2f7;
+      border-bottom: 1px solid var(--slate-100);
     }
     .expense-title {
       font-size: 1.25rem;
       font-weight: 700;
-      color: #1a202c;
+      color: var(--slate-900);
       margin: 0 0 0.3rem;
     }
     .expense-amount {
       font-size: 1.125rem;
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
       margin: 0;
-    }
-
-    .section-label {
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #5a6b7a;
-      margin: 0 0 0.75rem;
     }
 
     .detail-grid {
@@ -112,32 +92,11 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
       font-size: 0.9375rem;
     }
     .dl {
-      color: #718096;
+      color: var(--slate-500);
       font-weight: 500;
     }
     .dv {
-      color: #2d3748;
-    }
-
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.25rem 0.625rem;
-      border-radius: 9999px;
-      font-size: 0.8125rem;
-      font-weight: 600;
-    }
-    .status-pending {
-      background: #fef3c7;
-      color: #92400e;
-    }
-    .status-approved {
-      background: #d1fae5;
-      color: #065f46;
-    }
-    .status-rejected {
-      background: #fee2e2;
-      color: #991b1b;
+      color: var(--slate-800);
     }
 
     .evidence-grid {
@@ -146,7 +105,7 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
       gap: 0.75rem;
     }
     .evidence-item {
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
       border-radius: 0.5rem;
       overflow: hidden;
       position: relative;
@@ -163,30 +122,17 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #f7fafc;
-      color: #718096;
+      background: var(--slate-50);
+      color: var(--slate-500);
       font-size: 0.8125rem;
     }
     .evidence-label {
       padding: 0.375rem 0.5rem;
       font-size: 0.75rem;
-      color: #4a5568;
+      color: var(--slate-700);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-    }
-    .evidence-delete {
-      position: absolute;
-      top: 0.375rem;
-      right: 0.375rem;
-      background: rgba(0, 0, 0, 0.5);
-      border: none;
-      border-radius: 9999px;
-      color: #fff;
-      cursor: pointer;
-      padding: 0.25rem;
-      display: flex;
-      align-items: center;
     }
 
     .action-row {
@@ -194,164 +140,7 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
       gap: 0.75rem;
       margin-top: 1rem;
       padding-top: 1rem;
-      border-top: 1px solid #edf2f7;
-    }
-    .btn-edit {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: #fff;
-      color: #2b6cb0;
-      border: 1px solid #bee3f8;
-      border-radius: 0.375rem;
-      font-size: 0.875rem;
-      cursor: pointer;
-      &:hover {
-        background: #ebf4ff;
-      }
-    }
-    .btn-delete {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: #fff;
-      color: #c53030;
-      border: 1px solid #feb2b2;
-      border-radius: 0.375rem;
-      font-size: 0.875rem;
-      cursor: pointer;
-      &:hover {
-        background: #fff5f5;
-      }
-    }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.4);
-      z-index: 200;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-    .modal {
-      background: #fff;
-      border-radius: 0.75rem;
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 520px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
-    .modal h3 {
-      margin: 0 0 1.25rem;
-      font-size: 1.125rem;
-      font-weight: 700;
-      color: #2d3748;
-    }
-
-    .form {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
-    }
-    .field label {
-      font-size: 0.875rem;
-      font-weight: 500;
-      color: #4a5568;
-    }
-    .field input,
-    .field select,
-    .field textarea {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      color: #2d3748;
-      background: #fff;
-      width: 100%;
-      box-sizing: border-box;
-      &:focus {
-        outline: 2px solid #3182ce;
-        outline-offset: -1px;
-      }
-      &.invalid {
-        border-color: #e53e3e;
-      }
-    }
-    .form-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-    }
-    .error-msg {
-      font-size: 0.8125rem;
-      color: #e53e3e;
-    }
-    .btn-row {
-      display: flex;
-      gap: 0.75rem;
-      justify-content: flex-end;
-      margin-top: 0.5rem;
-    }
-    .btn-secondary {
-      padding: 0.5rem 1rem;
-      background: #edf2f7;
-      color: #4a5568;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      cursor: pointer;
-    }
-    .btn-primary {
-      padding: 0.5rem 1.25rem;
-      background: #2b6cb0;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-    }
-    .btn-danger {
-      padding: 0.5rem 1.25rem;
-      background: #e53e3e;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-    }
-    .confirm-body {
-      font-size: 0.9375rem;
-      color: #4a5568;
-      margin-bottom: 1.5rem;
-      line-height: 1.5;
-    }
-    .server-error {
-      padding: 0.625rem;
-      background: #fff5f5;
-      border: 1px solid #feb2b2;
-      border-radius: 0.375rem;
-      color: #c53030;
-      font-size: 0.875rem;
-      margin-bottom: 0.75rem;
+      border-top: 1px solid var(--slate-100);
     }
   `,
   template: `
@@ -359,20 +148,20 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
       <app-load-error what="this expense" [detail]="loadError()" (retry)="retryLoad()" />
     }
     <div class="page">
-      <button class="back-btn" (click)="back()">
+      <button app-button variant="link" (click)="back()">
         <ng-icon name="heroChevronLeft" size="16" />
         Back to Expenses
       </button>
 
       @if (loading()) {
-        <p style="color:#718096">Loading…</p>
+        <p style="color:var(--slate-500)">Loading…</p>
       } @else if (!expense()) {
-        <p style="color:#718096">Expense not found.</p>
+        <p style="color:var(--slate-500)">Expense not found.</p>
       } @else {
-        <div class="card">
+        <app-card>
           <div class="expense-header">
             <p class="expense-title">{{ expense()!.description }}</p>
-            <p class="expense-amount">\${{ expense()!.amount.toFixed(2) }}</p>
+            <p class="expense-amount">{{ money(expense()!.amount) }}</p>
           </div>
           <div class="detail-grid">
             <span class="dl">Date</span>
@@ -383,209 +172,110 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
             <span class="dv">{{ expense()!.expense_subcategories?.name ?? '—' }}</span>
             <span class="dl">Property</span>
             <span class="dv">{{ expense()!.properties?.address_line1 ?? 'LLC-wide' }}</span>
+            @if (expense()!.miles !== null) {
+              <span class="dl">Miles</span>
+              <span class="dv">{{ expense()!.miles }} mi</span>
+              <span class="dl">IRS rate</span>
+              <span class="dv">{{ mileageRateLabel(expense()!.mileage_rate!) }}</span>
+            }
           </div>
 
           @if (canEdit() || canDelete()) {
             <div class="action-row">
               @if (canEdit()) {
-                <button class="btn-edit" (click)="openEdit()">
+                <button app-button variant="ghost" size="sm" (click)="openEdit()">
                   <ng-icon name="heroPencilSquare" size="14" />
                   Edit
                 </button>
               }
               @if (canDelete()) {
-                <button class="btn-delete" (click)="showDeleteConfirm.set(true)">
+                <button
+                  app-button
+                  variant="danger-ghost"
+                  size="sm"
+                  (click)="showDeleteConfirm.set(true)"
+                >
                   <ng-icon name="heroTrash" size="14" />
                   Delete
                 </button>
               }
             </div>
           }
-        </div>
+        </app-card>
 
-        <div class="card">
-          <p class="card-title">Evidence ({{ evidence().length }})</p>
-          @if (evidence().length === 0) {
-            <p style="color:#718096;font-size:0.875rem;">No files attached.</p>
-          } @else {
-            <div class="evidence-grid">
-              @for (ev of evidence(); track ev.id) {
-                <div class="evidence-item">
-                  @if (ev.mime_type === 'application/pdf') {
-                    <div class="evidence-pdf">
-                      <ng-icon name="heroDocument" size="32" />
-                    </div>
-                  } @else {
-                    <img [src]="getSignedUrl(ev.id)" [alt]="ev.file_name" />
-                  }
-                  <div class="evidence-label">{{ ev.file_name }}</div>
-                  @if (canManage()) {
-                    <button
-                      class="evidence-delete"
-                      (click)="deleteEvidence(ev)"
-                      aria-label="Delete file"
-                    >
-                      <ng-icon name="heroXMark" size="12" />
-                    </button>
-                  }
-                </div>
-              }
-            </div>
-          }
-        </div>
+        @if (expense()!.miles === null) {
+          <app-card>
+            <p class="card-title">Evidence ({{ evidence().length }})</p>
+            @if (evidence().length === 0) {
+              <app-empty-state message="No files attached." />
+            } @else {
+              <div class="evidence-grid">
+                @for (ev of evidence(); track ev.id) {
+                  <div class="evidence-item">
+                    @if (ev.mime_type === 'application/pdf') {
+                      <div class="evidence-pdf">
+                        <ng-icon name="heroDocument" size="32" />
+                      </div>
+                    } @else {
+                      <img [src]="getSignedUrl(ev.id)" [alt]="ev.file_name" />
+                    }
+                    <div class="evidence-label">{{ ev.file_name }}</div>
+                    @if (canManage()) {
+                      <button
+                        app-button
+                        variant="icon-danger"
+                        (click)="deleteEvidence(ev)"
+                        aria-label="Delete file"
+                      >
+                        <ng-icon name="heroXMark" size="12" />
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </app-card>
+        } @else {
+          <app-card>
+            <p class="card-title">Mileage log</p>
+            <p style="color:var(--slate-500);font-size:0.875rem;">
+              No receipt required — this entry (date, miles, purpose) is the IRS record. Standard
+              mileage already covers fuel/charging for this trip.
+            </p>
+          </app-card>
+        }
       }
     </div>
 
     @if (showEditForm()) {
-      <div class="modal-backdrop" (click)="showEditForm.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
+      <app-modal label="Edit expense" maxWidth="520px" (closed)="showEditForm.set(false)">
+        @if (expense()?.miles !== null) {
+          <h3>Edit Mileage</h3>
+          <app-mileage-form
+            [expense]="expense()"
+            (saved)="onEditSaved()"
+            (cancelled)="showEditForm.set(false)"
+          />
+        } @else {
           <h3>Edit Expense</h3>
-          @if (editError()) {
-            <p class="server-error">{{ editError() }}</p>
-          }
-          <form class="form" [formGroup]="editForm" (ngSubmit)="saveEdit()">
-            <div class="form-row">
-              <div class="field">
-                <label for="edit-date">Date *</label>
-                <input
-                  id="edit-date"
-                  type="date"
-                  formControlName="date"
-                  [class.invalid]="editForm.get('date')?.touched && editForm.get('date')?.invalid"
-                />
-                @if (editForm.get('date')?.touched && editForm.get('date')?.hasError('required')) {
-                  <span class="error-msg">Date is required.</span>
-                }
-              </div>
-              <div class="field">
-                <label for="edit-amount">Amount ($) *</label>
-                <input
-                  id="edit-amount"
-                  type="number"
-                  min="0.01"
-                  formControlName="amount"
-                  [class.invalid]="
-                    editForm.get('amount')?.touched && editForm.get('amount')?.invalid
-                  "
-                />
-                @if (
-                  editForm.get('amount')?.touched && editForm.get('amount')?.hasError('required')
-                ) {
-                  <span class="error-msg">Amount is required.</span>
-                }
-              </div>
-            </div>
-            <div class="field">
-              <label for="edit-desc">Description *</label>
-              <textarea
-                id="edit-desc"
-                formControlName="description"
-                rows="2"
-                [class.invalid]="
-                  editForm.get('description')?.touched && editForm.get('description')?.invalid
-                "
-              >
-              </textarea>
-              @if (
-                editForm.get('description')?.touched &&
-                editForm.get('description')?.hasError('required')
-              ) {
-                <span class="error-msg">Description is required.</span>
-              }
-            </div>
-            <div class="form-row">
-              <div class="field">
-                <label for="edit-cat">IRS Category *</label>
-                <select
-                  id="edit-cat"
-                  formControlName="irs_category_id"
-                  (change)="onEditCategoryChange()"
-                  [class.invalid]="
-                    editForm.get('irs_category_id')?.touched &&
-                    editForm.get('irs_category_id')?.invalid
-                  "
-                >
-                  <option value="">Select category…</option>
-                  @for (cat of editCategories(); track cat.id) {
-                    <option [value]="cat.id">{{ cat.name }}</option>
-                  }
-                </select>
-              </div>
-              <div class="field">
-                <label for="edit-sub">Sub-category *</label>
-                <select
-                  id="edit-sub"
-                  formControlName="subcategory_id"
-                  [class.invalid]="
-                    editForm.get('subcategory_id')?.touched &&
-                    editForm.get('subcategory_id')?.invalid
-                  "
-                >
-                  <option value="">Select sub-category…</option>
-                  @for (sub of editSubcategories(); track sub.id) {
-                    <option [value]="sub.id">{{ sub.name }}</option>
-                  }
-                </select>
-                @if (
-                  editForm.get('subcategory_id')?.touched &&
-                  editForm.get('subcategory_id')?.hasError('required')
-                ) {
-                  <span class="error-msg">Sub-category is required.</span>
-                }
-              </div>
-            </div>
-            <div class="field">
-              <label for="edit-prop">Property *</label>
-              <select
-                id="edit-prop"
-                formControlName="property_id"
-                [class.invalid]="
-                  editForm.get('property_id')?.touched && editForm.get('property_id')?.invalid
-                "
-              >
-                <option value="">Select property or LLC…</option>
-                <option [value]="llcPropertyValue">LLC-wide</option>
-                @for (prop of editProperties(); track prop.id) {
-                  <option [value]="prop.id">{{ prop.address_line1 }}</option>
-                }
-              </select>
-              @if (
-                editForm.get('property_id')?.touched &&
-                editForm.get('property_id')?.hasError('required')
-              ) {
-                <span class="error-msg">Property or LLC is required.</span>
-              }
-            </div>
-            <div class="btn-row">
-              <button type="button" class="btn-secondary" (click)="showEditForm.set(false)">
-                Cancel
-              </button>
-              <button type="submit" class="btn-primary" [disabled]="editSaving()">
-                {{ editSaving() ? 'Saving…' : 'Save Changes' }}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
+          <app-expense-form
+            [expense]="expense()"
+            (saved)="onEditSaved()"
+            (cancelled)="showEditForm.set(false)"
+          />
+        }
+      </app-modal>
     }
 
     @if (showDeleteConfirm()) {
-      <div class="modal-backdrop" (click)="showDeleteConfirm.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h3>Delete Expense?</h3>
-          <p class="confirm-body">
-            This will permanently remove
-            <strong>\${{ expense()!.amount.toFixed(2) }}</strong> logged on {{ expense()!.date }}.
-            This cannot be undone.
-          </p>
-          <div class="btn-row">
-            <button type="button" class="btn-secondary" (click)="showDeleteConfirm.set(false)">
-              Cancel
-            </button>
-            <button type="button" class="btn-danger" (click)="confirmDelete()">Delete</button>
-          </div>
-        </div>
-      </div>
+      <app-confirm-dialog
+        title="Delete Expense?"
+        (confirmed)="confirmDelete()"
+        (cancelled)="showDeleteConfirm.set(false)"
+      >
+        This will permanently remove <strong>{{ money(expense()!.amount) }}</strong> logged on
+        {{ expense()!.date }}. This cannot be undone.
+      </app-confirm-dialog>
     }
   `,
 })
@@ -597,14 +287,14 @@ export class ExpenseDetailPage implements OnInit {
   private readonly evidenceService = inject(ExpenseEvidenceService);
   private readonly roles = inject(RoleService);
   private readonly authService = inject(AuthenticationService);
-  private readonly settingsService = inject(SettingsService);
-  private readonly propertyService = inject(PropertyService);
 
   readonly currentUserId = toSignal(
     this.authService.getSession().pipe(map((s) => s?.user?.id ?? null)),
     { initialValue: null as string | null },
   );
 
+  readonly money = money;
+  readonly mileageRateLabel = mileageRateLabel;
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly expense = signal<ExpenseWithCategory | null>(null);
@@ -624,30 +314,12 @@ export class ExpenseDetailPage implements OnInit {
 
   readonly canDelete = computed(() => this.canManage());
 
-  // Edit state
   readonly showEditForm = signal(false);
-  readonly llcPropertyValue = '__LLC__';
-  readonly editSaving = signal(false);
-  readonly editError = signal<string | null>(null);
-  readonly editCategories = signal<IrsCategory[]>([]);
-  readonly editSubcategories = signal<ExpenseSubcategory[]>([]);
-  readonly editProperties = signal<{ id: string; address_line1: string }[]>([]);
-
-  readonly editForm = new FormGroup({
-    date: new FormControl('', Validators.required),
-    amount: new FormControl<number | null>(null, [Validators.required, Validators.min(0.01)]),
-    description: new FormControl('', Validators.required),
-    irs_category_id: new FormControl('', Validators.required),
-    subcategory_id: new FormControl('', Validators.required),
-    property_id: new FormControl('', Validators.required),
-  });
 
   // Delete state
   readonly showDeleteConfirm = signal(false);
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   retryLoad(): void {
     this.loadError.set(null);
@@ -698,65 +370,12 @@ export class ExpenseDetailPage implements OnInit {
   }
 
   openEdit(): void {
-    const e = this.expense()!;
-    this.editForm.setValue({
-      date: e.date,
-      amount: e.amount,
-      description: e.description,
-      irs_category_id: String(e.irs_category_id),
-      subcategory_id: e.subcategory_id,
-      property_id: e.property_id ?? this.llcPropertyValue,
-    });
-    this.settingsService.getCategories().subscribe((cats) => this.editCategories.set(cats));
-    this.propertyService
-      .getProperties()
-      .subscribe((props) =>
-        this.editProperties.set(props.map((p) => ({ id: p.id, address_line1: p.address_line1 }))),
-      );
-    if (e.irs_category_id) {
-      this.settingsService
-        .getSubcategories(e.irs_category_id)
-        .subscribe((subs) => this.editSubcategories.set(subs));
-    }
-    this.editError.set(null);
     this.showEditForm.set(true);
   }
 
-  onEditCategoryChange(): void {
-    const catId = Number(this.editForm.get('irs_category_id')?.value);
-    if (catId) {
-      this.editForm.patchValue({ subcategory_id: '' });
-      this.settingsService
-        .getSubcategories(catId)
-        .subscribe((subs) => this.editSubcategories.set(subs));
-    }
-  }
-
-  saveEdit(): void {
-    this.editForm.markAllAsTouched();
-    if (this.editForm.invalid) return;
-    const v = this.editForm.getRawValue();
-    const payload: UpdateExpensePayload = {
-      date: v.date!,
-      amount: Number(v.amount),
-      description: v.description!,
-      irs_category_id: Number(v.irs_category_id),
-      subcategory_id: v.subcategory_id!,
-      property_id: v.property_id && v.property_id !== this.llcPropertyValue ? v.property_id : null,
-    };
-    this.editSaving.set(true);
-    this.editError.set(null);
-    this.expenseService.updateExpense(this.expense()!.id, payload).subscribe({
-      next: () => {
-        this.editSaving.set(false);
-        this.showEditForm.set(false);
-        this.load(this.expense()!.id);
-      },
-      error: (err) => {
-        this.editSaving.set(false);
-        this.editError.set(err?.message ?? 'Failed to save changes.');
-      },
-    });
+  onEditSaved(): void {
+    this.showEditForm.set(false);
+    this.load(this.expense()!.id);
   }
 
   confirmDelete(): void {

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ButtonComponent } from '../../ui/button.component';
 import { NgIconComponent } from '@ng-icons/core';
 
 /**
@@ -10,7 +11,7 @@ import { NgIconComponent } from '@ng-icons/core';
 @Component({
   selector: 'app-load-error',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIconComponent],
+  imports: [ButtonComponent, NgIconComponent],
   styles: `
     .load-error {
       display: flex;
@@ -52,7 +53,7 @@ import { NgIconComponent } from '@ng-icons/core';
           <p class="detail">{{ detail() }}</p>
         }
       </div>
-      <button type="button" class="dhh-btn" (click)="retry.emit()">
+      <button type="button" app-button variant="secondary" (click)="retry.emit()">
         <ng-icon name="heroArrowPath" size="15" />
         Try again
       </button>

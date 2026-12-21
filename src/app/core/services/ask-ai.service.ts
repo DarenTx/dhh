@@ -1,5 +1,4 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { extractFunctionErrorMessage } from './function-error';
@@ -31,7 +30,7 @@ export interface AskMessage {
 
 @Injectable({ providedIn: 'root' })
 export class AskAiService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   ask(messages: AskMessage[]): Observable<AskResult> {
     return from(

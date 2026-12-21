@@ -4,68 +4,39 @@ import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import { PropertyCardComponent } from './property-card/property-card.component';
 import { PropertyFormComponent } from './property-form/property-form.component';
-import {
-  Property,
-  PropertyWithOccupancy,
-  PropertyService,
-} from '../../core/services/property.service';
+import { Property, PropertySummary, PropertyService } from '../../core/services/property.service';
 import { RoleService } from '../../core/role/role.service';
-import { StorageService } from '../../core/services/storage.service';
+import { PropertyStorageService } from '../../core/services/property-storage.service';
+import { BUCKETS } from '../../core/services/storage-primitives';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
+import { ModalComponent } from '../../shared/components/modal/modal.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-properties-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, NgIconComponent, PropertyCardComponent, PropertyFormComponent],
+  imports: [
+    ButtonComponent,
+    EmptyStateComponent,
+    PageHeaderComponent,
+    ModalComponent,
+    LoadErrorComponent,
+    NgIconComponent,
+    PropertyCardComponent,
+    PropertyFormComponent,
+  ],
   styles: `
     .page-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.75rem;
       padding: 1.5rem 1.5rem 0;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.625rem;
+      margin-bottom: 0;
     }
 
     .filter-row {
       display: flex;
       gap: 0.5rem;
       padding: 1rem 1.5rem 0;
-    }
-
-    .filter-btn {
-      padding: 0.375rem 0.875rem;
-      border-radius: 9999px;
-      border: 1px solid var(--line);
-      background: var(--card);
-      font-size: 0.875rem;
-      font-weight: 500;
-      cursor: pointer;
-      color: var(--ink);
-      transition: all 0.15s;
-
-      &:hover {
-        background: var(--brand-soft);
-      }
-
-      &.active {
-        background: var(--ink);
-        color: #fff;
-        border-color: var(--ink);
-      }
     }
 
     .grid {
@@ -75,30 +46,8 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       padding: 1rem 1.5rem 4rem;
     }
 
-    .btn-add {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: var(--brand-700);
-      color: #fff;
-      border: none;
-      border-radius: 999px;
-      font-size: 0.9375rem;
-      font-weight: 650;
-      cursor: pointer;
-      transition: background 0.15s;
-
-      &:hover {
-        background: var(--brand-600);
-      }
-    }
-
     .empty-state {
       grid-column: 1 / -1;
-      text-align: center;
-      padding: 3rem 1rem;
-      color: var(--muted);
     }
 
     .loading {
@@ -108,28 +57,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       color: var(--muted);
     }
 
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgb(0 0 0 / 0.4);
-      z-index: 100;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-
-    .modal {
-      background: #fff;
-      border-radius: var(--radius);
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 600px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
-
-    .modal h2 {
+    h2 {
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
       font-weight: 700;
@@ -140,44 +68,41 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
     @if (loadError()) {
       <app-load-error what="your houses" [detail]="loadError()" (retry)="retryLoad()" />
     }
-    <div class="page-header">
-      <div>
-        <h1 class="dhh-page-title">Our houses</h1>
-        <p class="dhh-page-sub">
-          Tap a house to see who's renting it, what it rents for, and everything that's happened
-          there.
-        </p>
-      </div>
-      <div class="header-actions">
-        @if (canManage()) {
-          <button class="btn-add" (click)="openCreate()">
-            <ng-icon name="heroPlus" size="16" />
-            Add a house
-          </button>
-        }
-      </div>
-    </div>
+    <app-page-header
+      class="page-header"
+      title="Our houses"
+      subtitle="Tap a house to see who's renting it, what it rents for, and everything that's happened there."
+    >
+      @if (canManage()) {
+        <button app-button variant="primary" (click)="openCreate()">
+          <ng-icon name="heroPlus" size="16" />
+          Add a house
+        </button>
+      }
+    </app-page-header>
 
     <div class="filter-row">
-      <button class="filter-btn" [class.active]="filter() === 'all'" (click)="filter.set('all')">
+      <button app-button variant="chip" [active]="filter() === 'all'" (click)="filter.set('all')">
         All {{ allProperties().length }}
       </button>
       <button
-        class="filter-btn"
-        [class.active]="filter() === 'occupied'"
+        app-button
+        variant="chip"
+        [active]="filter() === 'occupied'"
         (click)="filter.set('occupied')"
       >
         Rented
       </button>
       <button
-        class="filter-btn"
-        [class.active]="filter() === 'vacant'"
+        app-button
+        variant="chip"
+        [active]="filter() === 'vacant'"
         (click)="filter.set('vacant')"
       >
         Vacant
       </button>
       @for (city of cities(); track city) {
-        <button class="filter-btn" [class.active]="filter() === city" (click)="filter.set(city)">
+        <button app-button variant="chip" [active]="filter() === city" (click)="filter.set(city)">
           {{ city }}
         </button>
       }
@@ -187,7 +112,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       @if (loading()) {
         <p class="loading">Loading our houses…</p>
       } @else if (visible().length === 0) {
-        <p class="empty-state">No houses match that filter.</p>
+        <app-empty-state class="empty-state" message="No houses match that filter." />
       } @else {
         @for (p of visible(); track p.id) {
           <app-property-card [property]="p" [signedPhotoUrl]="signedUrls()[p.id] || null" />
@@ -196,22 +121,20 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
     </div>
 
     @if (showForm()) {
-      <div class="modal-backdrop" (click)="closeForm()">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Add a house</h2>
-          <app-property-form
-            [newId]="pendingId()"
-            (saved)="onSaved($event)"
-            (cancelled)="closeForm()"
-          />
-        </div>
-      </div>
+      <app-modal label="Property form" maxWidth="600px" radius="large" (closed)="closeForm()">
+        <h2>Add a house</h2>
+        <app-property-form
+          [newId]="pendingId()"
+          (saved)="onSaved($event)"
+          (cancelled)="closeForm()"
+        />
+      </app-modal>
     }
   `,
 })
 export class PropertiesPage implements OnInit {
   private readonly propertyService = inject(PropertyService);
-  private readonly storageService = inject(StorageService);
+  private readonly storageService = inject(PropertyStorageService);
   private readonly roles = inject(RoleService);
   private readonly title = inject(Title);
   private readonly route = inject(ActivatedRoute);
@@ -219,14 +142,12 @@ export class PropertiesPage implements OnInit {
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly filter = signal<string>('all');
-  readonly allProperties = signal<PropertyWithOccupancy[]>([]);
+  readonly allProperties = signal<PropertySummary[]>([]);
   readonly signedUrls = signal<Record<string, string>>({});
   readonly showForm = signal(false);
   readonly pendingId = signal<string | null>(null);
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   cities(): string[] {
     return [
@@ -238,7 +159,7 @@ export class PropertiesPage implements OnInit {
     ].sort();
   }
 
-  visible(): PropertyWithOccupancy[] {
+  visible(): PropertySummary[] {
     const f = this.filter();
     const all = this.allProperties();
     if (f === 'occupied') return all.filter((p) => p.isOccupied);
@@ -271,7 +192,7 @@ export class PropertiesPage implements OnInit {
         if (withCovers.length > 0) {
           this.storageService
             .getSignedUrls(
-              'property-photos',
+              BUCKETS.propertyPhotos,
               withCovers.map((p) => p.cover_photo_url!),
             )
             .subscribe({

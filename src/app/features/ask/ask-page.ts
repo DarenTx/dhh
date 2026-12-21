@@ -7,6 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { ButtonComponent } from '../../shared/ui/button.component';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -15,6 +16,7 @@ import { NgIconComponent } from '@ng-icons/core';
 import { AskAiService, AskChart, AskDocument } from '../../core/services/ask-ai.service';
 import { DocumentStorageService } from '../../core/services/document-storage.service';
 import { openAsyncUrl } from '../../shared/open-external';
+import { moneyWhole } from '../../shared/format';
 
 interface ChatEntry {
   role: 'user' | 'assistant';
@@ -36,12 +38,19 @@ const IDEAS = [
   'Compare 913 and 917 Yukon Ave: rent, income, and disbursements',
 ];
 
-const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
+/** Chart series palette — design tokens, applied via style bindings. */
+const SERIES_COLORS = [
+  'var(--brand-700)',
+  'var(--amber-600)',
+  'var(--blue-550)',
+  'var(--red-500)',
+  'var(--purple-500)',
+];
 
 @Component({
   selector: 'app-ask-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FormsModule, NgIconComponent, DatePipe],
+  imports: [ButtonComponent, RouterLink, FormsModule, NgIconComponent, DatePipe],
   styles: `
     .chat-shell {
       display: flex;
@@ -84,14 +93,14 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
     }
     .msg.user {
       align-self: flex-end;
-      background: var(--brand-700, #2f6b4f);
-      color: #fff;
+      background: var(--brand-700, var(--brand-700));
+      color: var(--white);
       border-bottom-right-radius: 0.25rem;
     }
     .msg.assistant {
       align-self: flex-start;
-      background: var(--card, #fff);
-      border: 1px solid var(--line, #e5e0d5);
+      background: var(--card, var(--white));
+      border: 1px solid var(--line, var(--sand-200));
       border-bottom-left-radius: 0.25rem;
       width: min(88%, 44rem);
     }
@@ -101,40 +110,28 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
       gap: 0.5rem;
       margin-top: 0.75rem;
     }
-    .idea {
-      border: 1px solid var(--line, #e5e0d5);
-      background: var(--card, #fff);
-      border-radius: 999px;
-      padding: 0.5rem 0.875rem;
-      font-size: 0.9375rem;
-      cursor: pointer;
-      text-align: left;
-    }
-    .idea:hover {
-      border-color: var(--brand-700, #2f6b4f);
-    }
     .composer {
       display: flex;
       gap: 0.5rem;
       align-items: flex-end;
       padding: 0.75rem 0 1rem;
-      border-top: 1px solid var(--line, #e5e0d5);
+      border-top: 1px solid var(--line, var(--sand-200));
     }
     .composer textarea {
       flex: 1;
       resize: none;
-      border: 1px solid var(--line, #e5e0d5);
+      border: 1px solid var(--line, var(--sand-200));
       border-radius: 1rem;
       padding: 0.75rem 1rem;
       font-size: 1rem;
       font-family: inherit;
-      background: var(--card, #fff);
+      background: var(--card, var(--white));
       color: inherit;
       min-height: 3.25rem;
       max-height: 9rem;
     }
     .thinking {
-      color: var(--muted, #718096);
+      color: var(--muted, var(--slate-500));
       font-style: italic;
     }
     .chart {
@@ -149,7 +146,7 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
       gap: 1rem;
       flex-wrap: wrap;
       font-size: 0.8125rem;
-      color: var(--muted, #718096);
+      color: var(--muted, var(--slate-500));
       margin-top: 0.375rem;
     }
     .legend span::before {
@@ -170,10 +167,10 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
       display: flex;
       align-items: center;
       gap: 0.75rem;
-      border: 1px solid var(--line, #e5e0d5);
+      border: 1px solid var(--line, var(--sand-200));
       border-radius: 0.75rem;
       padding: 0.625rem 0.875rem;
-      background: #fff;
+      background: var(--white);
       cursor: pointer;
       text-align: left;
       width: 100%;
@@ -184,7 +181,7 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
     }
     .doc-card .doc-meta {
       font-size: 0.8125rem;
-      color: var(--muted, #718096);
+      color: var(--muted, var(--slate-500));
     }
   `,
   template: `
@@ -196,7 +193,7 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
             Answers come from our records — leases, statements, documents, notes.
           </p>
         </div>
-        <a class="dhh-btn" routerLink="/dashboard">
+        <a app-button variant="secondary" routerLink="/dashboard">
           <ng-icon name="heroHome" size="16" />
           Home
         </a>
@@ -211,7 +208,7 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
             </p>
             <div class="ideas">
               @for (idea of ideas; track idea) {
-                <button class="idea" (click)="send(idea)">{{ idea }}</button>
+                <button app-button variant="chip" (click)="send(idea)">{{ idea }}</button>
               }
             </div>
           </div>
@@ -239,13 +236,19 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
                   [attr.aria-label]="chart.title"
                 >
                   @for (tick of ticks(chart); track tick.y) {
-                    <line x1="64" [attr.y1]="tick.y" x2="628" [attr.y2]="tick.y" stroke="#e5e0d5" />
+                    <line
+                      x1="64"
+                      [attr.y1]="tick.y"
+                      x2="628"
+                      [attr.y2]="tick.y"
+                      stroke="var(--sand-200)"
+                    />
                     <text
                       x="58"
                       [attr.y]="tick.y + 4"
                       text-anchor="end"
                       font-size="11"
-                      fill="#718096"
+                      fill="var(--slate-500)"
                     >
                       {{ tick.label }}
                     </text>
@@ -257,7 +260,7 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
                         [attr.y]="bar.y"
                         [attr.width]="bar.w"
                         [attr.height]="bar.h"
-                        [attr.fill]="bar.color"
+                        [style.fill]="bar.color"
                         rx="3"
                       >
                         <title>{{ bar.tip }}</title>
@@ -268,11 +271,11 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
                       <polyline
                         [attr.points]="line.points"
                         fill="none"
-                        [attr.stroke]="line.color"
+                        [style.stroke]="line.color"
                         stroke-width="2.5"
                       />
                       @for (pt of line.pts; track $index) {
-                        <circle [attr.cx]="pt.x" [attr.cy]="pt.y" r="3.5" [attr.fill]="line.color">
+                        <circle [attr.cx]="pt.x" [attr.cy]="pt.y" r="3.5" [style.fill]="line.color">
                           <title>{{ pt.tip }}</title>
                         </circle>
                       }
@@ -284,7 +287,7 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
                       y="292"
                       text-anchor="middle"
                       font-size="11"
-                      fill="#718096"
+                      fill="var(--slate-500)"
                     >
                       {{ lab.text }}
                     </text>
@@ -331,7 +334,7 @@ const SERIES_COLORS = ['#2f6b4f', '#c98a2d', '#4a6fa5', '#b3543f', '#7a5c9e'];
           aria-label="Ask a question about our houses"
           (keydown.enter)="onEnter($event)"
         ></textarea>
-        <button class="dhh-btn dhh-btn--primary" type="submit" [disabled]="thinking()">
+        <button app-button variant="primary" type="submit" [disabled]="thinking()">
           <ng-icon name="heroPaperAirplane" size="16" />
           Ask
         </button>
@@ -472,7 +475,7 @@ export class AskPage implements OnInit {
           w: barW - 1,
           h: Math.max(1, Math.abs(zeroY - y)),
           color: this.color(si),
-          tip: `${chart.labels[i]} · ${s.name}: $${v.toLocaleString()}`,
+          tip: `${chart.labels[i]} · ${s.name}: ${moneyWhole(v)}`,
         };
       }),
     );
@@ -484,7 +487,7 @@ export class AskPage implements OnInit {
       const pts = s.values.map((v, i) => ({
         x: 64 + ((i + 0.5) / n) * 564,
         y: this.yFor(chart, v),
-        tip: `${chart.labels[i]} · ${s.name}: $${v.toLocaleString()}`,
+        tip: `${chart.labels[i]} · ${s.name}: ${moneyWhole(v)}`,
       }));
       return {
         name: s.name,

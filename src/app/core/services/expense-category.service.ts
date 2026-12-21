@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { unwrapList, unwrapVoid } from './unwrap';
 
 export interface IrsCategory {
   id: number;
@@ -17,8 +17,8 @@ export interface ExpenseSubcategory {
 }
 
 @Injectable({ providedIn: 'root' })
-export class SettingsService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+export class ExpenseCategoryService {
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   getCategories(): Observable<IrsCategory[]> {
     return from(
@@ -26,10 +26,7 @@ export class SettingsService {
         .from('irs_expense_categories')
         .select('id, name')
         .order('id')
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as IrsCategory[];
-        }),
+        .then((result) => unwrapList<IrsCategory>(result)),
     );
   }
 
@@ -41,10 +38,7 @@ export class SettingsService {
         .eq('irs_category_id', categoryId)
         .eq('is_active', true)
         .order('name')
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as ExpenseSubcategory[];
-        }),
+        .then((result) => unwrapList<ExpenseSubcategory>(result)),
     );
   }
 
@@ -53,9 +47,7 @@ export class SettingsService {
       this.supabase
         .from('expense_subcategories')
         .insert({ irs_category_id: categoryId, name })
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
+        .then(unwrapVoid),
     );
   }
 
@@ -65,9 +57,7 @@ export class SettingsService {
         .from('expense_subcategories')
         .update({ is_active: false })
         .eq('id', id)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
+        .then(unwrapVoid),
     );
   }
 }

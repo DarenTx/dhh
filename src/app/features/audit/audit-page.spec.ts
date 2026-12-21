@@ -121,6 +121,6 @@ describe('AuditPage', () => {
     const { fixture } = await createFixture({ rows: [], totalCount: 0 });
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('.empty-state')).toBeTruthy();
+    expect(el.querySelector('app-empty-state')).toBeTruthy();
   });
 });

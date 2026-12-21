@@ -1,71 +1,45 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  OnInit,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
-import { DocumentService, DocumentWithProperty } from '../../core/services/document.service';
+import { DocumentService, HouseDocumentWithProperty } from '../../core/services/document.service';
 import { DocumentStorageService } from '../../core/services/document-storage.service';
 import { RoleService } from '../../core/role/role.service';
 import { DocumentUploadWizardComponent } from './document-upload-wizard/document-upload-wizard.component';
 import { DocumentEditModalComponent } from './document-edit-modal/document-edit-modal.component';
 import { openAsyncUrl } from '../../shared/open-external';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ModalComponent } from '../../shared/components/modal/modal.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { BadgeComponent } from '../../shared/ui/badge.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-documents-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ModalComponent,
+    ConfirmDialogComponent,
     LoadErrorComponent,
     DatePipe,
     NgIconComponent,
     DocumentUploadWizardComponent,
     DocumentEditModalComponent,
+    ButtonComponent,
+    BadgeComponent,
+    EmptyStateComponent,
+    PageHeaderComponent,
   ],
   styles: `
-    .page-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    app-page-header {
       padding: 1.5rem 1.5rem 0;
     }
-    h1 {
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: #2d3748;
-      margin: 0;
-    }
-    .btn-add {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: #2b6cb0;
-      color: #fff;
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      &:hover {
-        background: #2c5282;
-      }
-    }
     .loading {
-      color: #718096;
+      color: var(--slate-500);
       font-size: 0.9375rem;
       padding: 1rem 1.5rem;
-    }
-    .empty-state {
-      text-align: center;
-      color: #5a6b7a;
-      padding: 3rem 1.5rem;
-      font-size: 0.9375rem;
     }
     .content {
       padding: 1rem 1.5rem 4rem;
@@ -83,24 +57,24 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       padding: 0.625rem 0.75rem;
       font-size: 0.8125rem;
       font-weight: 600;
-      color: #718096;
+      color: var(--slate-500);
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      border-bottom: 1px solid #e2e8f0;
+      border-bottom: 1px solid var(--slate-200);
       white-space: nowrap;
     }
     tbody tr {
-      border-bottom: 1px solid #f0f4f8;
+      border-bottom: 1px solid var(--slate-75);
       &:last-child {
         border-bottom: none;
       }
       &:hover {
-        background: #f7fafc;
+        background: var(--slate-50);
       }
     }
     td {
       padding: 0.75rem;
-      color: #2d3748;
+      color: var(--slate-800);
       vertical-align: middle;
       white-space: nowrap;
     }
@@ -112,81 +86,17 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
     }
     .doc-desc {
       font-size: 0.8125rem;
-      color: #718096;
+      color: var(--slate-500);
       margin-top: 0.25rem;
-    }
-    .property-badge {
-      display: inline-block;
-      padding: 0.125rem 0.5rem;
-      border-radius: 9999px;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      background: #ebf8ff;
-      color: #2b6cb0;
-    }
-    .property-llc {
-      background: #f0fff4;
-      color: #276749;
     }
     .row-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem;
     }
-    .btn-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.375rem;
-      min-height: 2.25rem;
-      padding: 0.375rem 0.75rem;
-      font-size: 0.875rem;
-      font-weight: 600;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.375rem;
-      background: #fff;
-      cursor: pointer;
-      color: #4a5568;
-      &:hover {
-        background: #f7fafc;
-      }
-    }
-    .btn-icon-danger {
-      color: #e53e3e;
-      border-color: #fed7d7;
-      &:hover {
-        background: #fff5f5;
-      }
-    }
-    .btn-icon-primary {
-      color: #2b6cb0;
-      border-color: #bee3f8;
-      &:hover {
-        background: #ebf8ff;
-      }
-    }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.4);
-      z-index: 100;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-    .modal {
-      background: #fff;
-      border-radius: 0.75rem;
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 600px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
 
     @media (max-width: 639px) {
-      .page-header {
+      app-page-header {
         padding: 1rem 1rem 0;
       }
       .content {
@@ -206,18 +116,18 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       tbody tr {
         display: grid;
         grid-template-columns: 1fr auto;
-        border: 1px solid #e2e8f0;
-        border-bottom: 1px solid #e2e8f0;
+        border: 1px solid var(--slate-200);
+        border-bottom: 1px solid var(--slate-200);
         border-radius: 0.5rem;
         margin-bottom: 0.625rem;
         padding: 0.75rem;
-        background: #fff;
+        background: var(--white);
         box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
         &:last-child {
-          border-bottom: 1px solid #e2e8f0;
+          border-bottom: 1px solid var(--slate-200);
         }
         &:hover {
-          background: #f7fafc;
+          background: var(--slate-50);
         }
       }
       td {
@@ -240,7 +150,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       td:nth-child(3) {
         grid-column: 2;
         font-size: 0.8125rem;
-        color: #718096;
+        color: var(--slate-500);
         text-align: right;
         align-self: center;
         white-space: nowrap;
@@ -251,7 +161,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
         grid-column: 1 / -1;
         padding-top: 0.625rem;
         margin-top: 0.5rem;
-        border-top: 1px solid #f0f4f8;
+        border-top: 1px solid var(--slate-75);
       }
     }
   `,
@@ -259,20 +169,19 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
     @if (loadError()) {
       <app-load-error what="documents" [detail]="loadError()" (retry)="retryLoad()" />
     }
-    <div class="page-header">
-      <h1>Documents</h1>
+    <app-page-header title="Documents">
       @if (canManage()) {
-        <button class="btn-add" (click)="showWizard.set(true)">
+        <button app-button variant="primary" (click)="showWizard.set(true)">
           <ng-icon name="heroPlus" size="16" />
-          Add Document
+          Add HouseDocument
         </button>
       }
-    </div>
+    </app-page-header>
 
     @if (loading()) {
       <p class="loading">Loading…</p>
     } @else if (documents().length === 0) {
-      <p class="empty-state">No documents uploaded yet.</p>
+      <app-empty-state message="No documents uploaded yet." />
     } @else {
       <div class="content">
         <div class="table-wrap">
@@ -296,20 +205,28 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
                   </td>
                   <td>
                     @if (doc.property) {
-                      <span class="property-badge">{{ doc.property.address_line1 }}</span>
+                      <app-badge variant="info">{{ doc.property.address_line1 }}</app-badge>
                     } @else {
-                      <span class="property-badge property-llc">LLC</span>
+                      <app-badge variant="success">LLC</app-badge>
                     }
                   </td>
                   <td>{{ doc.created_at | date: 'MMM d, y' }}</td>
                   <td>
                     <div class="row-actions">
-                      <button class="btn-icon btn-icon-primary" title="View" (click)="onView(doc)">
+                      <button
+                        app-button
+                        variant="ghost"
+                        size="sm"
+                        title="View"
+                        (click)="onView(doc)"
+                      >
                         <ng-icon name="heroEye" size="16" />
                         View
                       </button>
                       <button
-                        class="btn-icon btn-icon-primary"
+                        app-button
+                        variant="ghost"
+                        size="sm"
                         title="Download"
                         (click)="onDownload(doc)"
                       >
@@ -317,12 +234,20 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
                         Download
                       </button>
                       @if (canManage()) {
-                        <button class="btn-icon" title="Edit" (click)="editingDocument.set(doc)">
+                        <button
+                          app-button
+                          variant="secondary"
+                          size="sm"
+                          title="Edit"
+                          (click)="editingDocument.set(doc)"
+                        >
                           <ng-icon name="heroPencil" size="16" />
                           Edit
                         </button>
                         <button
-                          class="btn-icon btn-icon-danger"
+                          app-button
+                          variant="danger-ghost"
+                          size="sm"
                           title="Delete"
                           (click)="onDelete(doc)"
                         >
@@ -341,26 +266,29 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
     }
 
     @if (showWizard()) {
-      <div class="modal-backdrop" (click)="showWizard.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <app-document-upload-wizard
-            (saved)="onWizardSaved()"
-            (cancelled)="showWizard.set(false)"
-          />
-        </div>
-      </div>
+      <app-modal label="Upload document" maxWidth="600px" (closed)="showWizard.set(false)">
+        <app-document-upload-wizard (saved)="onWizardSaved()" (cancelled)="showWizard.set(false)" />
+      </app-modal>
+    }
+
+    @if (pendingDelete()) {
+      <app-confirm-dialog
+        title="Delete document?"
+        (confirmed)="confirmDelete()"
+        (cancelled)="pendingDelete.set(null)"
+      >
+        Delete "{{ pendingDelete()!.title }}"? This action cannot be undone.
+      </app-confirm-dialog>
     }
 
     @if (editingDocument()) {
-      <div class="modal-backdrop" (click)="editingDocument.set(null)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <app-document-edit-modal
-            [document]="editingDocument()!"
-            (saved)="onEditSaved()"
-            (cancelled)="editingDocument.set(null)"
-          />
-        </div>
-      </div>
+      <app-modal label="Edit document" maxWidth="600px" (closed)="editingDocument.set(null)">
+        <app-document-edit-modal
+          [document]="editingDocument()!"
+          (saved)="onEditSaved()"
+          (cancelled)="editingDocument.set(null)"
+        />
+      </app-modal>
     }
   `,
 })
@@ -372,11 +300,11 @@ export class DocumentsPage implements OnInit {
 
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
-  readonly documents = signal<DocumentWithProperty[]>([]);
+  readonly documents = signal<HouseDocumentWithProperty[]>([]);
   readonly showWizard = signal(false);
-  readonly editingDocument = signal<DocumentWithProperty | null>(null);
+  readonly editingDocument = signal<HouseDocumentWithProperty | null>(null);
 
-  readonly canManage = computed(() => this.roles.isManagerOrAbove());
+  readonly canManage = this.roles.canManage;
 
   retryLoad(): void {
     this.loadError.set(null);
@@ -412,23 +340,29 @@ export class DocumentsPage implements OnInit {
     this.loadDocuments();
   }
 
-  onDelete(doc: DocumentWithProperty): void {
-    const label = doc.title;
-    if (!confirm(`Delete "${label}"? This action cannot be undone.`)) return;
+  readonly pendingDelete = signal<HouseDocumentWithProperty | null>(null);
 
+  onDelete(doc: HouseDocumentWithProperty): void {
+    this.pendingDelete.set(doc);
+  }
+
+  confirmDelete(): void {
+    const doc = this.pendingDelete();
+    if (!doc) return;
+    this.pendingDelete.set(null);
     this.documentService.delete(doc.id, doc.storage_path).subscribe({
       next: () => this.loadDocuments(),
       error: (err: Error) => alert(err.message ?? 'Failed to delete document.'),
     });
   }
 
-  onView(doc: DocumentWithProperty): void {
+  onView(doc: HouseDocumentWithProperty): void {
     openAsyncUrl(this.storageService.getSignedUrl(doc.storage_path), () =>
       alert('Could not open document. Please try again.'),
     );
   }
 
-  onDownload(doc: DocumentWithProperty): void {
+  onDownload(doc: HouseDocumentWithProperty): void {
     openAsyncUrl(this.storageService.getSignedUrl(doc.storage_path), () =>
       alert('Could not generate download link. Please try again.'),
     );

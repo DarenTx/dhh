@@ -1,11 +1,11 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable, switchMap } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { DocumentStorageService } from './document-storage.service';
 import { fetchAllRows } from './fetch-all';
+import { unwrap, unwrapVoid } from './unwrap';
 
-export interface Document {
+export interface HouseDocument {
   id: string;
   title: string;
   description: string | null;
@@ -17,20 +17,20 @@ export interface Document {
   is_active: boolean;
 }
 
-export interface DocumentWithProperty extends Document {
+export interface HouseDocumentWithProperty extends HouseDocument {
   property?: { id: string; address_line1: string } | null;
 }
 
 export type CreateDocumentPayload = Pick<
-  Document,
+  HouseDocument,
   'title' | 'description' | 'property_id' | 'storage_path'
 >;
 
 export type UpdateDocumentPayload = Partial<
-  Pick<Document, 'title' | 'description' | 'property_id'>
+  Pick<HouseDocument, 'title' | 'description' | 'property_id'>
 >;
 
-export interface DocumentFile {
+export interface HouseDocumentFile {
   id: string;
   document_id: string;
   storage_path: string;
@@ -42,12 +42,12 @@ export interface DocumentFile {
 
 @Injectable({ providedIn: 'root' })
 export class DocumentService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
   private readonly storage = inject(DocumentStorageService);
 
-  getAll(): Observable<DocumentWithProperty[]> {
+  getAll(): Observable<HouseDocumentWithProperty[]> {
     return from(
-      fetchAllRows<DocumentWithProperty>((fromRow, toRow) =>
+      fetchAllRows<HouseDocumentWithProperty>((fromRow, toRow) =>
         this.supabase
           .from('documents')
           .select('*, property:properties(id, address_line1)')
@@ -58,9 +58,9 @@ export class DocumentService {
     );
   }
 
-  getByProperty(propertyId: string): Observable<DocumentWithProperty[]> {
+  getByProperty(propertyId: string): Observable<HouseDocumentWithProperty[]> {
     return from(
-      fetchAllRows<DocumentWithProperty>((fromRow, toRow) =>
+      fetchAllRows<HouseDocumentWithProperty>((fromRow, toRow) =>
         this.supabase
           .from('documents')
           .select('*, property:properties(id, address_line1)')
@@ -72,7 +72,7 @@ export class DocumentService {
     );
   }
 
-  create(payload: CreateDocumentPayload): Observable<Document> {
+  create(payload: CreateDocumentPayload): Observable<HouseDocument> {
     return from(
       this.supabase.auth.getUser().then(({ data: { user } }) => {
         if (!user) throw new Error('Not authenticated');
@@ -81,24 +81,13 @@ export class DocumentService {
           .insert({ ...payload, uploaded_by: user.id })
           .select()
           .single()
-          .then(({ data, error }) => {
-            if (error) throw error;
-            return data as Document;
-          });
+          .then((result) => unwrap<HouseDocument>(result));
       }),
     );
   }
 
   updateMetadata(id: string, patch: UpdateDocumentPayload): Observable<void> {
-    return from(
-      this.supabase
-        .from('documents')
-        .update(patch)
-        .eq('id', id)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
-    );
+    return from(this.supabase.from('documents').update(patch).eq('id', id).then(unwrapVoid));
   }
 
   finalizeDocumentPath(id: string, storagePath: string): Observable<void> {
@@ -107,9 +96,7 @@ export class DocumentService {
         .from('documents')
         .update({ storage_path: storagePath })
         .eq('id', id)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
+        .then(unwrapVoid),
     );
   }
 
@@ -121,14 +108,7 @@ export class DocumentService {
       content_type: files[i].type,
       sort_order: i,
     }));
-    return from(
-      this.supabase
-        .from('document_files')
-        .insert(rows)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
-    );
+    return from(this.supabase.from('document_files').insert(rows).then(unwrapVoid));
   }
 
   delete(id: string, storagePath: string): Observable<void> {
@@ -136,18 +116,12 @@ export class DocumentService {
   }
 
   private _hardDelete(id: string, storagePath: string): Observable<void> {
-    return this.storage.deleteStorageObject(storagePath).pipe(
-      switchMap(() =>
-        from(
-          this.supabase
-            .from('documents')
-            .delete()
-            .eq('id', id)
-            .then(({ error }) => {
-              if (error) throw error;
-            }),
+    return this.storage
+      .deleteStorageObject(storagePath)
+      .pipe(
+        switchMap(() =>
+          from(this.supabase.from('documents').delete().eq('id', id).then(unwrapVoid)),
         ),
-      ),
-    );
+      );
   }
 }

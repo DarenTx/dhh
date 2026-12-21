@@ -6,12 +6,14 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { CardComponent } from '../../shared/ui/card.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
 import { Router, RouterLink } from '@angular/router';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
-import { PropertyService, PropertyWithOccupancy } from '../../core/services/property.service';
+import { PropertyService, PropertySummary } from '../../core/services/property.service';
 import { ExpenseService, ExpenseWithCategory } from '../../core/services/expense.service';
 import { RoleService } from '../../core/role/role.service';
 import { Lease, LeaseService } from '../../core/services/lease.service';
@@ -20,6 +22,7 @@ import {
   GuaranteedPayment,
 } from '../../core/services/guaranteed-payment.service';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
+import { friendlyDate, money } from '../../shared/format';
 
 interface AttentionItem {
   kind: 'expiring' | 'mismatch' | 'vacant';
@@ -44,7 +47,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 @Component({
   selector: 'app-dashboard-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, RouterLink, NgIconComponent, CurrencyPipe, DatePipe, FormsModule],
+  imports: [
+    CardComponent,
+    ButtonComponent,
+    LoadErrorComponent,
+    RouterLink,
+    NgIconComponent,
+    CurrencyPipe,
+    DatePipe,
+    FormsModule,
+  ],
   styles: `
     .top {
       display: flex;
@@ -104,10 +116,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
       border-left: 6px solid var(--amber-bright);
     }
     .attention.red {
-      border-left-color: #cf6a5e;
+      border-left-color: var(--red-light);
     }
     .attention.green {
-      border-left-color: #5b9a76;
+      border-left-color: var(--brand-500);
     }
     .big {
       font-size: 1.5rem;
@@ -183,11 +195,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
             (keydown.enter)="onAskEnter($event)"
           ></textarea>
           <div class="ask-actions">
-            <a class="dhh-btn" routerLink="/ask">
+            <a app-button variant="secondary" routerLink="/ask">
               <ng-icon name="heroSparkles" size="16" />
               Open chat
             </a>
-            <button class="dhh-btn dhh-btn--primary" type="submit">
+            <button app-button variant="primary" type="submit">
               <ng-icon name="heroPaperAirplane" size="16" />
               Ask
             </button>
@@ -201,8 +213,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
         @if (attention().length > 0) {
           <div class="grid">
             @for (item of attention(); track item.title + item.kind) {
-              <div
-                class="dhh-card attention"
+              <app-card
+                class="attention"
                 [class.red]="item.tone === 'red'"
                 [class.green]="item.tone === 'green'"
               >
@@ -210,43 +222,43 @@ const DAY_MS = 24 * 60 * 60 * 1000;
                 <p class="big">{{ item.title }}</p>
                 <p class="muted">{{ item.body }}</p>
                 <div class="actions">
-                  <a class="dhh-btn dhh-btn--primary" [routerLink]="item.link">
+                  <a app-button variant="primary" [routerLink]="item.link">
                     {{ item.linkLabel }}
                   </a>
                 </div>
-              </div>
+              </app-card>
             }
           </div>
         } @else {
-          <div class="dhh-card attention green">
+          <app-card class="attention green">
             <p class="dhh-kicker">All quiet</p>
             <p class="big">Nothing needs attention</p>
             <p class="muted">No leases ending soon, no vacant houses, nothing waiting on you.</p>
-          </div>
+          </app-card>
         }
 
         <h2 class="section">Our houses at a glance</h2>
         <div class="grid">
-          <a class="dhh-card" routerLink="/properties" style="text-decoration:none;color:inherit">
+          <a app-card routerLink="/properties" style="text-decoration:none;color:inherit">
             <p class="dhh-kicker">Houses</p>
             <p class="big">{{ properties().length }}</p>
             <p class="muted">{{ rentedCount() }} rented · {{ vacantCount() }} vacant</p>
           </a>
-          <div class="dhh-card">
+          <app-card>
             <p class="dhh-kicker">Rent coming in</p>
             <p class="big">{{ totalMonthlyRent() | currency: 'USD' : 'symbol' : '1.0-0' }}</p>
             <p class="muted">per month, when everyone's paying</p>
-          </div>
-          <div class="dhh-card">
+          </app-card>
+          <app-card>
             <p class="dhh-kicker">Worth about</p>
             <p class="big">{{ totalMarketValue() | currency: 'USD' : 'symbol' : '1.0-0' }}</p>
             <p class="muted">combined estimated value</p>
-          </div>
+          </app-card>
         </div>
 
         @if (activity().length > 0) {
           <h2 class="section">Lately</h2>
-          <div class="dhh-card">
+          <app-card>
             <div class="timeline">
               @for (event of activity(); track event.title + event.date) {
                 <a class="event" [routerLink]="event.link">
@@ -261,7 +273,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
                 </a>
               }
             </div>
-          </div>
+          </app-card>
         }
       }
     </div>
@@ -278,7 +290,7 @@ export class DashboardPage implements OnInit {
 
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
-  readonly properties = signal<PropertyWithOccupancy[]>([]);
+  readonly properties = signal<PropertySummary[]>([]);
   readonly leases = signal<Lease[]>([]);
   readonly recentExpenses = signal<ExpenseWithCategory[]>([]);
   readonly recentGPs = signal<GuaranteedPayment[]>([]);
@@ -311,7 +323,7 @@ export class DashboardPage implements OnInit {
           kind: 'mismatch',
           kicker: 'Something doesn’t add up',
           title: property.address_line1,
-          body: `The lease ended ${this.friendlyDate(lease.end_date)}, but the house still shows as rented. One of those is wrong.`,
+          body: `The lease ended ${friendlyDate(lease.end_date)}, but the house still shows as rented. One of those is wrong.`,
           link: ['/properties', property.id],
           linkLabel: 'Look at this house',
           tone: 'red',
@@ -321,7 +333,7 @@ export class DashboardPage implements OnInit {
           kind: 'expiring',
           kicker: 'Lease ending soon',
           title: property.address_line1,
-          body: `The lease ends ${this.friendlyDate(lease.end_date)} (${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}). Time to talk renewal or turnover.`,
+          body: `The lease ends ${friendlyDate(lease.end_date)} (${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}). Time to talk renewal or turnover.`,
           link: ['/properties', property.id],
           linkLabel: 'Look at this house',
           tone: 'amber',
@@ -331,7 +343,7 @@ export class DashboardPage implements OnInit {
           kind: 'mismatch',
           kicker: 'Something doesn’t add up',
           title: property.address_line1,
-          body: `The house is marked vacant, but a lease on file runs until ${this.friendlyDate(lease.end_date)}. One of those is wrong.`,
+          body: `The house is marked vacant, but a lease on file runs until ${friendlyDate(lease.end_date)}. One of those is wrong.`,
           link: ['/properties', property.id],
           linkLabel: 'Look at this house',
           tone: 'red',
@@ -363,14 +375,14 @@ export class DashboardPage implements OnInit {
       ...this.recentExpenses().map((exp) => ({
         icon: 'heroBanknotes',
         title: `Expense: ${exp.description}`,
-        body: `$${Number(exp.amount).toFixed(2)}${exp.properties?.address_line1 ? ` · ${exp.properties.address_line1}` : ' · LLC-wide'} · ${exp.status}`,
+        body: `${money(exp.amount)}${exp.properties?.address_line1 ? ` · ${exp.properties.address_line1}` : ' · LLC-wide'} · ${exp.status}`,
         date: exp.date,
         link: ['/expenses', exp.id],
       })),
       ...this.recentGPs().map((gp) => ({
         icon: 'heroClock',
         title: `Hours logged: ${gp.work_description}`,
-        body: `${gp.hours_billed} hrs · ${gp.status}`,
+        body: `${gp.hours_billed} hrs · $${Number(gp.amount ?? 0).toFixed(2)} · ${gp.status}`,
         date: gp.work_date,
         link: ['/guaranteed-payments', gp.id],
       })),
@@ -378,9 +390,7 @@ export class DashboardPage implements OnInit {
     return events.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   });
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   greeting(): string {
     const hour = new Date().getHours();
@@ -427,14 +437,6 @@ export class DashboardPage implements OnInit {
   ask(): void {
     const q = this.question.trim();
     void this.router.navigate(['/ask'], q ? { queryParams: { q } } : {});
-  }
-
-  private friendlyDate(iso: string): string {
-    return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
   }
 
   onAskEnter(event: Event): void {

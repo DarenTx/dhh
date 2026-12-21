@@ -99,7 +99,7 @@ test.describe('Audit page', () => {
   });
 
   test('shows empty state when no records', async ({ page }) => {
-    await expect(page.locator('.empty-state')).toContainText('No audit records found');
+    await expect(page.locator('app-empty-state')).toContainText('No audit records found');
   });
 });
 

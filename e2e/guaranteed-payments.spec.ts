@@ -66,6 +66,8 @@ async function mockGPData(page: Page) {
           id: 'gp-1',
           work_date: '2026-04-20',
           hours_billed: 4.0,
+          hourly_rate: 50,
+          amount: 200,
           work_description: 'Property inspections',
           status: 'approved',
           is_active: true,
@@ -77,6 +79,8 @@ async function mockGPData(page: Page) {
           id: 'gp-2',
           work_date: '2026-04-18',
           hours_billed: 2.5,
+          hourly_rate: 50,
+          amount: 125,
           work_description: 'Tenant communication and lease review',
           status: 'pending',
           is_active: true,
@@ -113,6 +117,12 @@ test.describe('Guaranteed Payments page', () => {
     await expect(page.getByText('Tenant communication and lease review')).toBeVisible();
   });
 
+  test('shows the hourly rate and dollar amounts', async ({ page }) => {
+    await expect(page.getByText(/paid at \$50\.00\/hour/)).toBeVisible();
+    await expect(page.getByText(/4 hrs · \$200\.00/)).toBeVisible();
+    await expect(page.getByText(/6\.50 hrs · \$325\.00/)).toBeVisible();
+  });
+
   test('shows approved status badge', async ({ page }) => {
     await expect(page.getByText(/approved/i).first()).toBeVisible();
   });
@@ -138,6 +148,13 @@ test.describe('Guaranteed Payment form', () => {
   test('GP form has an hours field', async ({ page }) => {
     await page.getByRole('button', { name: /log entry/i }).click();
     await expect(page.locator('#hours_billed')).toBeVisible();
+  });
+
+  test('GP form shows rate and calculates amount from hours', async ({ page }) => {
+    await page.getByRole('button', { name: /log entry/i }).click();
+    await expect(page.getByText(/Rate: \$50\.00\/hour/)).toBeVisible();
+    await page.locator('#hours_billed').fill('3');
+    await expect(page.getByText(/Amount:/)).toContainText('$150.00');
   });
 
   test('GP form has a description field', async ({ page }) => {
