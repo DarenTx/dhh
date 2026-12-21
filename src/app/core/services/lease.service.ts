@@ -19,6 +19,10 @@ export interface Lease {
   updated_at: string;
 }
 
+export interface LeaseWithProperty extends Lease {
+  property: { id: string; address_line1: string } | null;
+}
+
 export type CreateLeaseData = Pick<
   Lease,
   'property_id' | 'start_date' | 'end_date' | 'monthly_rent' | 'security_deposit' | 'status'
@@ -92,14 +96,17 @@ export class LeaseService {
     );
   }
 
-  getLeasesForTenant(tenantId: string): Observable<Lease[]> {
+  getLeasesForTenant(tenantId: string): Observable<LeaseWithProperty[]> {
     return from(
       this.supabase
         .from('lease_tenants')
-        .select('lease:lease_id(*)')
+        .select('lease:lease_id(*, property:properties(id, address_line1))')
         .eq('tenant_id', tenantId)
         .then((result) =>
-          unwrapList(result).map((row) => (row as unknown as { lease: Lease }).lease),
+          unwrapList(result)
+            .map((row) => (row as unknown as { lease: LeaseWithProperty | null }).lease)
+            .filter((lease): lease is LeaseWithProperty => lease !== null)
+            .sort((a, b) => b.start_date.localeCompare(a.start_date)),
         ),
     );
   }

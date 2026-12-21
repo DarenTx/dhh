@@ -3,13 +3,15 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import { Tenant, TenantService } from '../../core/services/tenant.service';
-import { Lease, LeaseService } from '../../core/services/lease.service';
+import { LeaseService, LeaseWithProperty } from '../../core/services/lease.service';
 import { RoleService } from '../../core/role/role.service';
 import { NotesSectionComponent } from '../../shared/components/notes-section/notes-section.component';
 import { TenantFormComponent } from '../properties/tenant-form/tenant-form.component';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { ModalComponent } from '../../shared/components/modal/modal.component';
+import { BadgeComponent } from '../../shared/ui/badge.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { friendlyDate, moneyWhole } from '../../shared/format';
 import { CardComponent } from '../../shared/ui/card.component';
 import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { PageHeaderComponent } from '../../shared/ui/page-header.component';
@@ -26,6 +28,7 @@ const TABS: { id: TabId; label: string }[] = [
   selector: 'app-tenant-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BadgeComponent,
     ButtonComponent,
     CardComponent,
     EmptyStateComponent,
@@ -100,6 +103,10 @@ const TABS: { id: TabId; label: string }[] = [
       font-size: 1rem;
       font-weight: 600;
       color: var(--slate-800);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
     }
     .lease-meta {
       font-size: 0.875rem;
@@ -191,15 +198,22 @@ const TABS: { id: TabId; label: string }[] = [
               @for (lease of leases(); track lease.id) {
                 <app-card padding="sm" class="lease-card">
                   <h3>
-                    <a [routerLink]="['/properties', lease.property_id]">
-                      {{ lease.property_id }}
+                    <a app-button variant="link" [routerLink]="['/properties', lease.property_id]">
+                      {{ lease.property?.address_line1 ?? 'House' }}
                     </a>
-                    — {{ lease.status }}
+                    <app-badge [variant]="lease.status === 'active' ? 'success' : 'neutral'">
+                      {{ lease.status }}
+                    </app-badge>
                   </h3>
                   <div class="lease-meta">
-                    <span>Start: {{ lease.start_date }}</span>
-                    @if (lease.end_date) {
-                      <span>End: {{ lease.end_date }}</span>
+                    <span>
+                      {{ friendlyDate(lease.start_date) }}
+                      @if (lease.end_date) {
+                        – {{ friendlyDate(lease.end_date) }}
+                      }
+                    </span>
+                    @if (lease.monthly_rent) {
+                      <span>{{ moneyWhole(lease.monthly_rent) }}/mo</span>
                     }
                   </div>
                 </app-card>
@@ -241,11 +255,13 @@ export class TenantDetailPage implements OnInit {
   readonly tenant = signal<Tenant | null>(null);
   readonly activeTab = signal<TabId>('info');
 
-  readonly leases = signal<Lease[]>([]);
+  readonly leases = signal<LeaseWithProperty[]>([]);
   readonly leasesLoading = signal(false);
 
   readonly showForm = signal(false);
 
+  readonly friendlyDate = friendlyDate;
+  readonly moneyWhole = moneyWhole;
   readonly canManage = this.roles.canManage;
   canViewTenantContact(): boolean {
     return this.roles.isManagerOrAbove();
