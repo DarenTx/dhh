@@ -132,9 +132,8 @@ export class ExpenseService {
     );
   }
 
-  getExpensesForProperty(propertyId: string, year: number): Observable<ExpenseWithCategory[]> {
-    const start = `${year}-01-01`;
-    const end = `${year}-12-31`;
+  /** Every expense for one house, all years (vacancy windows cross year ends). */
+  getAllExpensesForProperty(propertyId: string): Observable<ExpenseWithCategory[]> {
     return from(
       fetchAllRows<ExpenseWithCategory>((fromRow, toRow) =>
         this.supabase
@@ -144,8 +143,6 @@ export class ExpenseService {
           )
           .eq('is_active', true)
           .eq('property_id', propertyId)
-          .gte('date', start)
-          .lte('date', end)
           .order('date', { ascending: false })
           .range(fromRow, toRow),
       ),
