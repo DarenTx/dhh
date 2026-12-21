@@ -370,7 +370,7 @@ export class DashboardPage implements OnInit {
       ...this.recentGPs().map((gp) => ({
         icon: 'heroClock',
         title: `Hours logged: ${gp.work_description}`,
-        body: `${gp.hours_billed} hrs · ${gp.status}`,
+        body: `${gp.hours_billed} hrs · $${Number(gp.amount ?? 0).toFixed(2)} · ${gp.status}`,
         date: gp.work_date,
         link: ['/guaranteed-payments', gp.id],
       })),

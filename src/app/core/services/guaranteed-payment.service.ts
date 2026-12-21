@@ -3,15 +3,23 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { fetchAllRows } from './fetch-all';
+import { HOURLY_RATE_USD } from '../config';
 
 export interface GuaranteedPayment {
   id: string;
   work_date: string;
   hours_billed: number;
+  /** Rate snapshotted when the entry was logged (USD/hour). */
+  hourly_rate: number;
+  /** Generated in DB: round(hours_billed * hourly_rate, 2). */
+  amount: number;
   work_description: string;
   status: 'pending' | 'approved' | 'rejected';
   is_active: boolean;
   created_by: string | null;
+  reimbursed_at: string | null;
+  reimbursed_via: string | null;
+  bank_transaction_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -88,7 +96,7 @@ export class GuaranteedPaymentService {
     return from(
       this.supabase
         .from('guaranteed_payments')
-        .insert(payload)
+        .insert({ ...payload, hourly_rate: HOURLY_RATE_USD })
         .select()
         .single()
         .then(({ data, error }) => {
@@ -112,6 +120,19 @@ export class GuaranteedPaymentService {
         .then(({ data, error }) => {
           if (error) throw error;
           return data as GuaranteedPayment;
+        }),
+    );
+  }
+
+  markReimbursed(ids: string[]): Observable<void> {
+    if (ids.length === 0) return from(Promise.resolve());
+    return from(
+      this.supabase
+        .from('guaranteed_payments')
+        .update({ reimbursed_at: new Date().toISOString().slice(0, 10), reimbursed_via: 'manual' })
+        .in('id', ids)
+        .then(({ error }) => {
+          if (error) throw error;
         }),
     );
   }

@@ -22,6 +22,7 @@ import { AuthenticationService } from '../../../core/auth/authentication.service
 import { SettingsService } from '../../../core/services/settings.service';
 import { LoadErrorComponent } from '../../../shared/components/load-error/load-error.component';
 import { AdminService } from '../../../core/services/admin.service';
+import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
 
 @Component({
   selector: 'app-guaranteed-payment-detail-page',
@@ -311,11 +312,26 @@ import { AdminService } from '../../../core/services/admin.service';
         <div class="card">
           <div class="expense-header">
             <p class="expense-title">{{ submitterName() ?? 'Unknown Submitter' }}</p>
-            <p class="expense-amount">{{ payment()!.hours_billed }} hrs</p>
+            <p class="expense-amount">
+              {{ payment()!.hours_billed }} hrs · \${{ entryAmount().toFixed(2) }}
+            </p>
           </div>
           <div class="detail-grid">
             <span class="dl">Work Date</span>
             <span class="dv">{{ payment()!.work_date }}</span>
+            <span class="dl">Rate</span>
+            <span class="dv">\${{ entryRate().toFixed(2) }}/hour</span>
+            <span class="dl">Amount</span>
+            <span class="dv">\${{ entryAmount().toFixed(2) }}</span>
+            @if (payment()!.reimbursed_at) {
+              <span class="dl">Paid</span>
+              <span class="dv">
+                {{ payment()!.reimbursed_at }}
+                @if (payment()!.reimbursed_via) {
+                  · {{ payment()!.reimbursed_via }}
+                }
+              </span>
+            }
             <span class="dl">Description</span>
             <span class="dv">{{ payment()!.work_description }}</span>
           </div>
@@ -374,6 +390,7 @@ import { AdminService } from '../../../core/services/admin.service';
                   step="0.25"
                   min="0.25"
                   formControlName="hours_billed"
+                  (input)="editHoursInput.set(Number(editForm.get('hours_billed')?.value ?? 0))"
                   [class.invalid]="
                     editForm.get('hours_billed')?.touched && editForm.get('hours_billed')?.invalid
                   "
@@ -386,6 +403,10 @@ import { AdminService } from '../../../core/services/admin.service';
                 }
               </div>
             </div>
+            <p style="margin:0;color:#276749;font-size:0.9375rem">
+              Rate: \${{ entryRate().toFixed(2) }}/hour · Amount:
+              <strong>\${{ editAmountPreview().toFixed(2) }}</strong>
+            </p>
             <div class="field">
               <label for="edit-desc">Work Description *</label>
               <textarea
@@ -477,6 +498,20 @@ export class GuaranteedPaymentDetailPage implements OnInit {
     work_description: new FormControl('', Validators.required),
   });
 
+  readonly entryRate = computed(() => Number(this.payment()?.hourly_rate ?? HOURLY_RATE_USD));
+  readonly entryAmount = computed(() => {
+    const gp = this.payment();
+    if (!gp) return 0;
+    return gp.amount != null
+      ? Number(gp.amount)
+      : guaranteedPaymentAmount(Number(gp.hours_billed), this.entryRate());
+  });
+  readonly editHoursInput = signal(0);
+  readonly editAmountPreview = computed(() =>
+    guaranteedPaymentAmount(this.editHoursInput(), this.entryRate()),
+  );
+  readonly Number = Number;
+
   // Delete state
   readonly showDeleteConfirm = signal(false);
 
@@ -529,6 +564,7 @@ export class GuaranteedPaymentDetailPage implements OnInit {
       hours_billed: gp.hours_billed,
       work_description: gp.work_description,
     });
+    this.editHoursInput.set(Number(gp.hours_billed));
     this.editError.set(null);
     this.showEditForm.set(true);
   }

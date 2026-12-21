@@ -5,6 +5,7 @@ import {
   inject,
   OnInit,
   Output,
+  computed,
   signal,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -13,6 +14,7 @@ import {
   CreateGuaranteedPaymentPayload,
   GuaranteedPayment,
 } from '../../../core/services/guaranteed-payment.service';
+import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
 
 @Component({
   selector: 'app-guaranteed-payment-form',
@@ -69,6 +71,20 @@ import {
       border-radius: 0.375rem;
       font-size: 0.875rem;
       color: #2b6cb0;
+    }
+    .amount-preview {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 0.625rem 0.75rem;
+      background: #f0fff4;
+      border: 1px solid #c6f6d5;
+      border-radius: 0.375rem;
+      font-size: 0.875rem;
+      color: #276749;
+    }
+    .amount-preview strong {
+      font-size: 1.0625rem;
     }
     .actions {
       display: flex;
@@ -147,6 +163,13 @@ import {
         </div>
       </div>
 
+      <div class="amount-preview">
+        <span>Rate: \${{ hourlyRate.toFixed(2) }}/hour</span>
+        <span>
+          Amount: <strong>\${{ amountPreview().toFixed(2) }}</strong>
+        </span>
+      </div>
+
       @if (monthlyHoursPreview() !== null) {
         <div class="hours-preview">
           Monthly total after this entry:
@@ -185,6 +208,9 @@ export class GuaranteedPaymentFormComponent implements OnInit {
 
   readonly saving = signal(false);
   readonly serverError = signal<string | null>(null);
+  readonly hourlyRate = HOURLY_RATE_USD;
+  private readonly hoursInput = signal(0);
+  readonly amountPreview = computed(() => guaranteedPaymentAmount(this.hoursInput()));
   readonly monthlyHoursPreview = signal<number | null>(null);
   readonly hourCap = signal<number | null>(null);
   private currentMonthlyHours = 0;
@@ -208,6 +234,7 @@ export class GuaranteedPaymentFormComponent implements OnInit {
 
   updatePreview(): void {
     const hours = Number(this.form.get('hours_billed')?.value ?? 0);
+    this.hoursInput.set(hours);
     if (hours > 0) {
       this.monthlyHoursPreview.set(this.currentMonthlyHours + hours);
     } else {
