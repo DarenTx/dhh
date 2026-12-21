@@ -23,6 +23,7 @@ import { AdminService } from '../../../core/services/admin.service';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { GuaranteedPaymentFormComponent } from '../guaranteed-payment-form/guaranteed-payment-form.component';
+import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
 
 @Component({
   selector: 'app-guaranteed-payment-detail-page',
@@ -273,11 +274,26 @@ import { GuaranteedPaymentFormComponent } from '../guaranteed-payment-form/guara
         <div class="card">
           <div class="expense-header">
             <p class="expense-title">{{ submitterName() ?? 'Unknown Submitter' }}</p>
-            <p class="expense-amount">{{ payment()!.hours_billed }} hrs</p>
+            <p class="expense-amount">
+              {{ payment()!.hours_billed }} hrs · \${{ entryAmount().toFixed(2) }}
+            </p>
           </div>
           <div class="detail-grid">
             <span class="dl">Work Date</span>
             <span class="dv">{{ payment()!.work_date }}</span>
+            <span class="dl">Rate</span>
+            <span class="dv">\${{ entryRate().toFixed(2) }}/hour</span>
+            <span class="dl">Amount</span>
+            <span class="dv">\${{ entryAmount().toFixed(2) }}</span>
+            @if (payment()!.reimbursed_at) {
+              <span class="dl">Paid</span>
+              <span class="dv">
+                {{ payment()!.reimbursed_at }}
+                @if (payment()!.reimbursed_via) {
+                  · {{ payment()!.reimbursed_via }}
+                }
+              </span>
+            }
             <span class="dl">Description</span>
             <span class="dv">{{ payment()!.work_description }}</span>
           </div>
@@ -356,6 +372,16 @@ export class GuaranteedPaymentDetailPage implements OnInit {
   readonly canDelete = computed(() => this.canManage());
 
   readonly showEditForm = signal(false);
+
+  readonly entryRate = computed(() => Number(this.payment()?.hourly_rate ?? HOURLY_RATE_USD));
+  readonly entryAmount = computed(() => {
+    const gp = this.payment();
+    if (!gp) return 0;
+    return gp.amount != null
+      ? Number(gp.amount)
+      : guaranteedPaymentAmount(Number(gp.hours_billed), this.entryRate());
+  });
+  readonly Number = Number;
 
   // Delete state
   readonly showDeleteConfirm = signal(false);

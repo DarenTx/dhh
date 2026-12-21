@@ -507,9 +507,11 @@ export type Database = {
       };
       guaranteed_payments: {
         Row: {
+          amount: number | null;
           bank_transaction_id: string | null;
           created_at: string;
           created_by: string | null;
+          hourly_rate: number;
           hours_billed: number;
           id: string;
           is_active: boolean;
@@ -522,9 +524,11 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          amount?: never;
           bank_transaction_id?: string | null;
           created_at?: string;
           created_by?: string | null;
+          hourly_rate?: number;
           hours_billed: number;
           id?: string;
           is_active?: boolean;
@@ -536,9 +540,11 @@ export type Database = {
           work_description: string;
         };
         Update: {
+          amount?: never;
           bank_transaction_id?: string | null;
           created_at?: string;
           created_by?: string | null;
+          hourly_rate?: number;
           hours_billed?: number;
           id?: string;
           is_active?: boolean;

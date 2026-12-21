@@ -19,6 +19,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
 import { AdminService } from '../../core/services/admin.service';
 import { groupByMonth } from '../../shared/format';
 import { ModalComponent } from '../../shared/components/modal/modal.component';
+import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../core/config';
 
 interface MonthGroup {
   year: number;
@@ -26,6 +27,7 @@ interface MonthGroup {
   label: string;
   entries: GuaranteedPayment[];
   totalHours: number;
+  totalAmount: number;
   open: boolean;
 }
 
@@ -200,7 +202,12 @@ interface MonthGroup {
       <app-load-error what="guaranteed payments" [detail]="loadError()" (retry)="retryLoad()" />
     }
     <div class="page-header">
-      <h1>Guaranteed Payments</h1>
+      <div>
+        <h1>Guaranteed Payments</h1>
+        <p style="color:#718096;margin:0.25rem 0 0">
+          Family hours, paid at \${{ hourlyRate.toFixed(2) }}/hour.
+        </p>
+      </div>
       @if (canManage()) {
         <button class="btn-add" (click)="showForm.set(true)">
           <ng-icon name="heroPlus" size="16" />
@@ -237,7 +244,9 @@ interface MonthGroup {
                   {{ grp.entries.length }} entr{{ grp.entries.length === 1 ? 'y' : 'ies' }}
                 </span>
               </div>
-              <span class="month-total">{{ grp.totalHours.toFixed(2) }} hrs</span>
+              <span class="month-total">
+                {{ grp.totalHours.toFixed(2) }} hrs · \${{ grp.totalAmount.toFixed(2) }}
+              </span>
             </button>
             @if (grp.open) {
               <div class="gp-list">
@@ -254,7 +263,9 @@ interface MonthGroup {
                       <span class="status-badge status-{{ entry.status }}">
                         {{ entry.status }}
                       </span>
-                      <span class="gp-hours">{{ entry.hours_billed }} hrs</span>
+                      <span class="gp-hours">
+                        {{ entry.hours_billed }} hrs · \${{ entryAmount(entry).toFixed(2) }}
+                      </span>
                     </div>
                   </a>
                 }
@@ -295,9 +306,21 @@ export class GuaranteedPaymentsPage implements OnInit {
       label: g.label,
       entries: g.items,
       totalHours: g.items.reduce((sum, e) => sum + Number(e.hours_billed), 0),
+      totalAmount: g.items.reduce((sum, e) => sum + this.entryAmount(e), 0),
       open: open.has(g.key),
     }));
   });
+
+  readonly hourlyRate = HOURLY_RATE_USD;
+
+  entryAmount(entry: GuaranteedPayment): number {
+    return entry.amount != null
+      ? Number(entry.amount)
+      : guaranteedPaymentAmount(
+          Number(entry.hours_billed),
+          Number(entry.hourly_rate ?? HOURLY_RATE_USD),
+        );
+  }
 
   readonly canManage = this.roles.canManage;
 
