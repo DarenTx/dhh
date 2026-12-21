@@ -11,7 +11,15 @@ the `telegram-bot` Supabase Edge Function, same pattern as email capture.
   `/catchup` and answers have context and nothing is lost on errors.
 - Answers questions with house/lease/latest-statement context from the
   database (read-only; it never moves money or edits leases).
-- Files clear house notes to that house's notes, silently. Filed notes,
+- Files clear house notes to that house's notes, silently. Clear facts
+  about a tenant/occupant file as tenant notes (`notes.tenant_id`, plus
+  property/lease for context) even though the app UI does not display
+  tenant notes yet; `/ask` can surface them. Occupants are usually
+  referenced by house ("the lady in 512 S 3rd..."), so resolution goes
+  through the house's active lease: identified tenant if named/described,
+  else the sole tenant, else a lease-level note with `tenant_id` null
+  (never guess a person), and a plain house note if the house is vacant.
+  Opinions/gossip about tenants are never filed. Filed notes,
   expense descriptions, and Inbox cards use a professional rewrite (no
   profanity/slang/editorializing, specifics kept) and never fall back to
   the raw chat text; if no clean rewrite is produced, nothing is filed.
