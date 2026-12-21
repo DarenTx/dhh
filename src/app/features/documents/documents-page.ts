@@ -173,7 +173,7 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
       @if (canManage()) {
         <button app-button variant="primary" (click)="showWizard.set(true)">
           <ng-icon name="heroPlus" size="16" />
-          Add HouseDocument
+          Add document
         </button>
       }
     </app-page-header>

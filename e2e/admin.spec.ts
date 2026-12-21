@@ -77,12 +77,13 @@ test.describe('Admin page', () => {
   });
 
   test('renders the Invite User section', async ({ page }) => {
-    await expect(page.locator('h2').nth(1)).toContainText('Invite User');
+    await expect(page.locator('h2').nth(2)).toContainText('Invite User');
   });
 
   test('renders the invite form with email and role fields', async ({ page }) => {
     await expect(page.locator('#email')).toBeVisible();
     await expect(page.locator('select')).toBeVisible();
+    await expect(page.locator('option[value="manager"]')).toHaveText('Owner');
   });
 
   test('submit button is present', async ({ page }) => {

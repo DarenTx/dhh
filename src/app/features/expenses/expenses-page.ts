@@ -12,6 +12,7 @@ import { NgIconComponent } from '@ng-icons/core';
 import { ExpenseService, ExpenseWithCategory } from '../../core/services/expense.service';
 import { ExpenseFormComponent } from './expense-form/expense-form.component';
 import { MileageFormComponent } from './mileage-form/mileage-form.component';
+import { GuaranteedPaymentFormComponent } from '../guaranteed-payments/guaranteed-payment-form/guaranteed-payment-form.component';
 import { RoleService } from '../../core/role/role.service';
 import { BankService, BankAccount, BankTransaction } from '../../core/services/bank.service';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
@@ -47,6 +48,7 @@ interface MonthGroup {
     NgIconComponent,
     ExpenseFormComponent,
     MileageFormComponent,
+    GuaranteedPaymentFormComponent,
     RouterLink,
     ButtonComponent,
     BadgeComponent,
@@ -302,6 +304,10 @@ interface MonthGroup {
       subtitle="Only what needs a decision, up top. Details are here when you want them."
     >
       @if (canManage()) {
+        <button app-button variant="primary" (click)="showHoursForm.set(true)">
+          <ng-icon name="heroClock" size="16" />
+          Log hours
+        </button>
         <button app-button variant="primary" (click)="showMileageForm.set(true)">
           <ng-icon name="heroTruck" size="16" />
           Log mileage
@@ -381,11 +387,12 @@ interface MonthGroup {
           <p style="color:var(--muted);margin:0">expenses approved this year</p>
         </app-card>
         <app-card>
-          <p class="dhh-kicker">Hours</p>
-          <p class="big">
-            <a routerLink="/guaranteed-payments" style="color:inherit">Guaranteed payments</a>
+          <p class="dhh-kicker">Hours worked</p>
+          <p class="big">\${{ yearHoursAmount().toFixed(0) }}</p>
+          <p style="color:var(--muted);margin:0">
+            {{ yearHours().toFixed(2) }} hrs logged in {{ currentYear }} ·
+            <a routerLink="/guaranteed-payments">see all hours</a>
           </p>
-          <p style="color:var(--muted);margin:0">family hours and payouts live there</p>
         </app-card>
       </div>
     </div>
@@ -500,6 +507,19 @@ interface MonthGroup {
       </div>
     }
 
+    @if (showHoursForm()) {
+      <app-modal
+        label="Log hours"
+        maxWidth="520px"
+        surface="card"
+        radius="large"
+        (closed)="showHoursForm.set(false)"
+      >
+        <h2>Log Hours</h2>
+        <app-guaranteed-payment-form (saved)="onSaved()" (cancelled)="showHoursForm.set(false)" />
+      </app-modal>
+    }
+
     @if (showMileageForm()) {
       <app-modal
         label="Log mileage"
@@ -543,6 +563,7 @@ export class ExpensesPage implements OnInit {
   readonly loadError = signal<string | null>(null);
   readonly showForm = signal(false);
   readonly showMileageForm = signal(false);
+  readonly showHoursForm = signal(false);
   readonly mileageRateLabel = mileageRateLabel;
   private readonly allExpenses = signal<ExpenseWithCategory[]>([]);
   private readonly openMonths = signal<Set<string>>(new Set<string>());
@@ -693,6 +714,29 @@ export class ExpensesPage implements OnInit {
       .reduce((sum, e) => sum + Number(e.amount), 0),
   );
   readonly yearCount = computed(() => this.yearExpenses().length);
+  private readonly yearGps = computed(() =>
+    this.rawGps().filter(
+      (gp) =>
+        gp.status !== 'rejected' &&
+        new Date(gp.work_date + 'T00:00:00').getFullYear() === this.currentYear,
+    ),
+  );
+  readonly yearHours = computed(() =>
+    this.yearGps().reduce((sum, gp) => sum + Number(gp.hours_billed), 0),
+  );
+  readonly yearHoursAmount = computed(() =>
+    this.yearGps().reduce(
+      (sum, gp) =>
+        sum +
+        (gp.amount != null
+          ? Number(gp.amount)
+          : guaranteedPaymentAmount(
+              Number(gp.hours_billed),
+              Number(gp.hourly_rate ?? HOURLY_RATE_USD),
+            )),
+      0,
+    ),
+  );
 
   readonly months = computed<MonthGroup[]>(() => {
     const open = this.openMonths();
@@ -784,6 +828,7 @@ export class ExpensesPage implements OnInit {
   onSaved(): void {
     this.showForm.set(false);
     this.showMileageForm.set(false);
+    this.showHoursForm.set(false);
     this.loading.set(true);
     this.allExpenses.set([]);
     this.openMonths.set(new Set());

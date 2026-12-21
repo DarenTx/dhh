@@ -77,16 +77,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
       box-shadow: var(--shadow);
       flex: 1 1 24rem;
       max-width: 34rem;
+      min-width: 0;
     }
+    /* Input look comes from the global .dhh-input class — the textarea
+       must read as editable inside this card, not as static text. */
     .ask textarea {
-      border: 0;
-      outline: 0;
-      background: transparent;
       resize: none;
       font-size: 1.0625rem;
-      font-family: inherit;
-      color: var(--ink);
       min-height: 3.5rem;
+      padding: 0.75rem 1rem;
+      border-radius: 1rem;
+      width: 100%;
     }
     .ask-actions {
       display: flex;
@@ -138,6 +139,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
       font-size: 1.3125rem;
       margin: 1.625rem 0 0.75rem;
     }
+    .section-sub {
+      color: var(--muted);
+      margin: -0.5rem 0 0.75rem;
+    }
     .timeline {
       display: grid;
     }
@@ -187,6 +192,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
         </div>
         <form class="ask" (ngSubmit)="ask()">
           <textarea
+            class="dhh-input"
             name="question"
             [(ngModel)]="question"
             rows="2"
@@ -258,6 +264,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
         @if (activity().length > 0) {
           <h2 class="section">Lately</h2>
+          <p class="section-sub">The most recent expenses and hours logged.</p>
           <app-card>
             <div class="timeline">
               @for (event of activity(); track event.title + event.date) {

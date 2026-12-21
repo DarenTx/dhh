@@ -67,8 +67,8 @@ interface MonthGroup {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: var(--slate-50);
-      border: 1px solid var(--slate-200);
+      background: var(--card);
+      border: 1px solid var(--line);
       border-radius: 0.625rem;
       padding: 0.875rem 1rem;
       cursor: pointer;
@@ -86,16 +86,16 @@ interface MonthGroup {
     }
     .month-name {
       font-weight: 600;
-      color: var(--slate-800);
+      color: var(--ink);
       font-size: 0.9375rem;
     }
     .month-count {
       font-size: 0.8125rem;
-      color: var(--slate-500);
+      color: var(--muted);
     }
     .month-total {
       font-weight: 600;
-      color: var(--slate-800);
+      color: var(--ink);
       font-size: 0.9375rem;
     }
 
@@ -108,8 +108,8 @@ interface MonthGroup {
     .gp-row {
       text-decoration: none;
       color: inherit;
-      background: var(--white);
-      border: 1px solid var(--slate-200);
+      background: var(--card);
+      border: 1px solid var(--line);
       border-radius: 0.5rem;
       padding: 1rem;
       display: flex;
@@ -121,7 +121,7 @@ interface MonthGroup {
         box-shadow 0.12s;
       gap: 1rem;
       &:hover {
-        border-color: var(--brand-border);
+        border-color: var(--brand-700);
         box-shadow: 0 1px 4px rgb(0 0 0 / 0.06);
       }
     }
@@ -132,16 +132,16 @@ interface MonthGroup {
     }
     .gp-date {
       font-size: 0.8125rem;
-      color: var(--slate-500);
+      color: var(--muted);
     }
     .gp-desc {
       font-size: 1rem;
-      color: var(--slate-800);
+      color: var(--ink);
       font-weight: 600;
     }
     .gp-sub {
       font-size: 0.875rem;
-      color: var(--slate-500);
+      color: var(--muted);
     }
     .gp-right {
       display: flex;
@@ -152,33 +152,37 @@ interface MonthGroup {
     .gp-hours {
       font-size: 0.9375rem;
       font-weight: 600;
-      color: var(--slate-800);
+      color: var(--ink);
     }
 
     .loading {
       padding: 2rem 1.5rem;
-      color: var(--slate-500);
+      color: var(--muted);
     }
 
     h2 {
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
       font-weight: 700;
-      color: var(--slate-800);
+      color: var(--ink);
     }
   `,
   template: `
     @if (loadError()) {
-      <app-load-error what="guaranteed payments" [detail]="loadError()" (retry)="retryLoad()" />
+      <app-load-error what="hours worked" [detail]="loadError()" (retry)="retryLoad()" />
     }
     <app-page-header
-      title="Guaranteed Payments"
-      [subtitle]="'Family hours, paid at $' + hourlyRate.toFixed(2) + '/hour.'"
+      title="Hours Worked"
+      [subtitle]="
+        'Family hours, paid at $' +
+        hourlyRate.toFixed(2) +
+        '/hour (guaranteed payments, for taxes).'
+      "
     >
       @if (canManage()) {
         <button app-button variant="primary" (click)="showForm.set(true)">
-          <ng-icon name="heroPlus" size="16" />
-          Log entry
+          <ng-icon name="heroClock" size="16" />
+          Log hours
         </button>
       }
     </app-page-header>
@@ -188,7 +192,7 @@ interface MonthGroup {
     } @else {
       <div class="accordion">
         @if (months().length === 0) {
-          <app-empty-state message="No guaranteed payment entries yet." />
+          <app-empty-state message="No hours logged yet." />
         }
         @for (grp of months(); track grp.label) {
           <div>
@@ -254,8 +258,8 @@ interface MonthGroup {
     }
 
     @if (showForm()) {
-      <app-modal label="Form" maxWidth="520px" (closed)="showForm.set(false)">
-        <h2>Log GP Entry</h2>
+      <app-modal label="Log hours" maxWidth="520px" (closed)="showForm.set(false)">
+        <h2>Log Hours</h2>
         <app-guaranteed-payment-form (saved)="onSaved()" (cancelled)="showForm.set(false)" />
       </app-modal>
     }
@@ -308,7 +312,7 @@ export class GuaranteedPaymentsPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.title.setTitle('Guaranteed Payments – DHH');
+    this.title.setTitle('Hours Worked – DHH');
     this.loadUsers();
     this.loadEntries();
   }

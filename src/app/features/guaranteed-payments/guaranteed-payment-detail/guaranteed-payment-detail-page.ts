@@ -98,7 +98,7 @@ import { CardComponent } from '../../../shared/ui/card.component';
     <div class="page">
       <button app-button variant="link" (click)="back()">
         <ng-icon name="heroChevronLeft" size="16" />
-        Back to Guaranteed Payments
+        Back to Hours Worked
       </button>
 
       @if (loading()) {
@@ -160,7 +160,7 @@ import { CardComponent } from '../../../shared/ui/card.component';
 
     @if (showEditForm()) {
       <app-modal label="Edit entry" maxWidth="480px" (closed)="showEditForm.set(false)">
-        <h3>Edit Entry</h3>
+        <h3>Edit Hours</h3>
         <app-guaranteed-payment-form
           [payment]="payment()"
           (saved)="onEditSaved()"
@@ -234,7 +234,7 @@ export class GuaranteedPaymentDetailPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.title.setTitle('GP Entry – DHH');
+    this.title.setTitle('Hours Entry – DHH');
     const id = this.route.snapshot.paramMap.get('id')!;
     this.load(id);
   }

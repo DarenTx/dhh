@@ -121,3 +121,14 @@ describe('AdminPage', () => {
     expect(adminService.getUsers).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('AdminPage role labels', () => {
+  it('labels manager as Owner and shows role descriptions', async () => {
+    const { fixture } = await createFixture([{ ...mockUser, role: 'manager' }]);
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Owner');
+    expect(text).not.toContain('Manager');
+    expect(text).toContain('Full day-to-day access');
+    expect(text).toContain('without contact details');
+  });
+});

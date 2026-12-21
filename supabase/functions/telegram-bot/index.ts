@@ -679,6 +679,13 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
     // Professional records only: never fall back to the raw chat text,
     // which can be salty. If the classifier gave no clean rewrite, file
     // nothing (the raw message is still in the private message log).
+    // Who sent it (mapped Telegram id) — stamped as created_by on filed
+    // rows so the audit log attributes them to the person, not "Automatic".
+    const { data: person } = msg.from?.id
+      ? await supabase.from('telegram_people')
+          .select('user_id, display_name, default_round_trip_miles')
+          .eq('sender_id', msg.from.id).maybeSingle()
+      : { data: null };
     const cleanNote = String(classified.note ?? '').trim();
     const cleanTitle = String(classified.title ?? '').trim();
     if ((classified.confidence ?? 0) >= 0.85 && classified.kind === 'tenant_note') {
@@ -699,6 +706,7 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
       const { error: noteError } = await supabase.from('notes').insert({
         ...row,
         content: `${prefix}${content} (via Telegram, ${senderName})`,
+        created_by: person?.user_id ?? null,
         created_by_email: null,
       });
       if (noteError) {
@@ -717,15 +725,13 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
         tenant_id: tenant?.tenantId ?? null,
         lease_id: tenant?.leaseId ?? null,
         content: `${content} (via Telegram, ${senderName})`,
+        created_by: person?.user_id ?? null,
         created_by_email: null,
       });
       return json({ ok: true, filed: 'note' });
     }
     if ((classified.confidence ?? 0) >= 0.85 && propertyId && classified.kind === 'expense' && classified.amount > 0) {
-      // Known person (mapped Telegram id) -> log straight to Owed to family.
-      const { data: person } = msg.from?.id
-        ? await supabase.from('telegram_people').select('user_id, display_name').eq('sender_id', msg.from.id).maybeSingle()
-        : { data: null };
+      // Known person -> log straight to Owed to family.
       if (person?.user_id) {
         const { error: expenseError } = await supabase.from('expenses').insert({
           date: new Date().toISOString().slice(0, 10),
@@ -752,9 +758,6 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
       return json({ ok: true, filed: 'expense-inbox' });
     }
     if ((classified.confidence ?? 0) >= 0.85 && classified.kind === 'mileage') {
-      const { data: person } = msg.from?.id
-        ? await supabase.from('telegram_people').select('user_id, display_name, default_round_trip_miles').eq('sender_id', msg.from.id).maybeSingle()
-        : { data: null };
       // Explicit miles win; otherwise the sender's saved default round-trip
       // miles (half if explicitly one-way). No default -> don't file.
       let miles = Number(classified.miles) || 0;

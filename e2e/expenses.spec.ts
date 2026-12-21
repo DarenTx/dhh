@@ -294,7 +294,7 @@ test.describe('Expense auth guard', () => {
   });
 });
 
-test.describe('Mileage log', () => {
+test.describe('Mileage and hours log', () => {
   test.beforeEach(async ({ page }) => {
     await setupManagerSession(page);
     await mockExpensesData(page);
@@ -313,6 +313,16 @@ test.describe('Mileage log', () => {
 
   test('shows the Log mileage button for managers', async ({ page }) => {
     await expect(page.getByRole('button', { name: /log mileage/i })).toBeVisible();
+  });
+
+  test('shows the Log hours button for managers', async ({ page }) => {
+    await expect(page.getByRole('button', { name: /log hours/i })).toBeVisible();
+  });
+
+  test('Log hours opens the hours form with the rate shown', async ({ page }) => {
+    await page.getByRole('button', { name: /log hours/i }).click();
+    await expect(page.locator('app-guaranteed-payment-form')).toBeAttached();
+    await expect(page.getByText(/Rate: \$50\.00\/hour/)).toBeVisible();
   });
 
   test('mileage form previews IRS rate and amount, no receipt step', async ({ page }) => {

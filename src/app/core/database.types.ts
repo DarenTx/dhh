@@ -1334,7 +1334,42 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      tenants_public: {
+        Row: {
+          created_at: string | null;
+          created_by: string | null;
+          email: string | null;
+          first_name: string | null;
+          id: string | null;
+          is_active: boolean | null;
+          last_name: string | null;
+          phone: string | null;
+          updated_at: string | null;
+        };
+        Insert: {
+          created_at?: string | null;
+          created_by?: string | null;
+          email?: string | null;
+          first_name?: string | null;
+          id?: string | null;
+          is_active?: boolean | null;
+          last_name?: string | null;
+          phone?: string | null;
+          updated_at?: string | null;
+        };
+        Update: {
+          created_at?: string | null;
+          created_by?: string | null;
+          email?: string | null;
+          first_name?: string | null;
+          id?: string | null;
+          is_active?: boolean | null;
+          last_name?: string | null;
+          phone?: string | null;
+          updated_at?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
       run_ai_extraction_retention_cleanup: {

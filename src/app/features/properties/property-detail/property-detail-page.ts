@@ -66,7 +66,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'leases', label: 'Leases' },
   { id: 'expenses', label: 'Expenses', managerOnly: true },
-  { id: 'documents', label: 'Documents' },
+  { id: 'documents', label: 'Documents', managerOnly: true },
   { id: 'notes', label: 'Notes' },
   { id: 'market-values', label: 'Market Values' },
   { id: 'inspections', label: 'Inspections' },
@@ -707,7 +707,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       </app-modal>
     }
 
-    <!-- HouseDocument upload wizard modal -->
+    <!-- Document upload wizard modal -->
     @if (showDocumentWizard()) {
       <app-modal label="Upload document" maxWidth="560px" (closed)="showDocumentWizard.set(false)">
         <app-document-upload-wizard
@@ -717,7 +717,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       </app-modal>
     }
 
-    <!-- HouseDocument edit modal -->
+    <!-- Document edit modal -->
     @if (editingPropertyDoc()) {
       <app-modal label="Edit document" maxWidth="560px" (closed)="editingPropertyDoc.set(null)">
         <app-document-edit-modal
@@ -866,7 +866,7 @@ export class PropertyDetailPage implements OnInit {
       ...this.propertyDocs().map((doc) => ({
         icon: 'heroDocumentText',
         title: doc.title,
-        body: doc.description ?? 'HouseDocument filed for this house.',
+        body: doc.description ?? 'Document filed for this house.',
         date: doc.created_at.slice(0, 10),
         source: 'From documents',
       })),
@@ -924,7 +924,7 @@ export class PropertyDetailPage implements OnInit {
     this.loadProperty(id);
     this.loadLeases(id);
     this.loadMarketValues(id);
-    this.loadPropertyDocs(id);
+    if (this.canManage()) this.loadPropertyDocs(id);
     this.notesService.getNotes('property', id).subscribe({
       next: (notes) => this.propertyNotes.set(notes),
       error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
@@ -959,13 +959,13 @@ export class PropertyDetailPage implements OnInit {
   onPropertyDocSaved(): void {
     this.showDocumentWizard.set(false);
     const id = this.route.snapshot.paramMap.get('id')!;
-    this.loadPropertyDocs(id);
+    if (this.canManage()) this.loadPropertyDocs(id);
   }
 
   onPropertyDocEditSaved(): void {
     this.editingPropertyDoc.set(null);
     const id = this.route.snapshot.paramMap.get('id')!;
-    this.loadPropertyDocs(id);
+    if (this.canManage()) this.loadPropertyDocs(id);
   }
 
   readonly pendingDeleteDoc = signal<HouseDocumentWithProperty | null>(null);
@@ -981,7 +981,7 @@ export class PropertyDetailPage implements OnInit {
     this.documentService.delete(doc.id, doc.storage_path).subscribe({
       next: () => {
         const id = this.route.snapshot.paramMap.get('id')!;
-        this.loadPropertyDocs(id);
+        if (this.canManage()) this.loadPropertyDocs(id);
       },
       error: (err: Error) => alert(err.message ?? 'Failed to delete document.'),
     });

@@ -4,6 +4,25 @@ export type UserRoleOrNull = UserRole | null;
 
 const ROLES: readonly string[] = ['admin', 'manager', 'view_only'];
 
+/** User-facing role names. The database value for Owner remains `manager`. */
+export const ROLE_LABELS: Record<UserRole, string> = {
+  admin: 'Admin',
+  manager: 'Owner',
+  view_only: 'View only',
+};
+
+export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
+  admin: 'Everything an Owner can do, plus invite users, change roles, and deactivate accounts.',
+  manager:
+    "Full day-to-day access: houses, tenants, leases, Money, hours, documents, audit, and settings. Can't manage users.",
+  view_only:
+    'Can look at houses, tenants (without contact details), leases, inspections, and notes, and use Ask. No Money, hours, documents, inbox, audit, or settings, and no editing.',
+};
+
+export function roleLabel(role: UserRole): string {
+  return ROLE_LABELS[role];
+}
+
 /** Decode a JWT payload without verifying (client-side UX only; RLS enforces). */
 export function decodeJwtPayload(token: string): Record<string, unknown> | null {
   try {

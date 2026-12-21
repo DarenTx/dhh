@@ -12,10 +12,7 @@ import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import { Tenant, TenantService } from '../../core/services/tenant.service';
 import { RoleService } from '../../core/role/role.service';
-import { TenantFormComponent } from '../properties/tenant-form/tenant-form.component';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
-import { ModalComponent } from '../../shared/components/modal/modal.component';
-import { ButtonComponent } from '../../shared/ui/button.component';
 import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
@@ -23,15 +20,12 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
   selector: 'app-tenants-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ButtonComponent,
     EmptyStateComponent,
     PageHeaderComponent,
-    ModalComponent,
     LoadErrorComponent,
     RouterLink,
     FormsModule,
     NgIconComponent,
-    TenantFormComponent,
   ],
   styles: `
     .page-header {
@@ -46,20 +40,11 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
       flex-wrap: wrap;
     }
 
+    /* Input look comes from the global .dhh-input class. */
     .search-input {
       flex: 1;
       min-width: 200px;
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--slate-300);
-      border-radius: 0.375rem;
       font-size: 0.9375rem;
-      color: var(--slate-800);
-
-      &:focus {
-        outline: none;
-        border-color: var(--brand-500);
-        box-shadow: 0 0 0 2px var(--focus-ring-strong);
-      }
     }
 
     .tenant-list {
@@ -105,30 +90,16 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
       padding: 2rem 1.5rem;
       color: var(--slate-500);
     }
-
-    h2 {
-      margin: 0 0 1.25rem;
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: var(--slate-800);
-    }
   `,
   template: `
     @if (loadError()) {
       <app-load-error what="tenants" [detail]="loadError()" (retry)="retryLoad()" />
     }
-    <app-page-header class="page-header" title="Tenants">
-      @if (canManage()) {
-        <button app-button variant="primary" (click)="showForm.set(true)">
-          <ng-icon name="heroPlus" size="16" />
-          Add tenant
-        </button>
-      }
-    </app-page-header>
+    <app-page-header class="page-header" title="Tenants" />
 
     <div class="toolbar">
       <input
-        class="search-input"
+        class="search-input dhh-input"
         type="search"
         placeholder="Search by name or email…"
         [(ngModel)]="searchQuery"
@@ -157,13 +128,6 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
         }
       </div>
     }
-
-    @if (showForm()) {
-      <app-modal label="Form" maxWidth="480px" (closed)="showForm.set(false)">
-        <h2>Add tenant</h2>
-        <app-tenant-form (saved)="onTenantSaved($event)" (cancelled)="showForm.set(false)" />
-      </app-modal>
-    }
   `,
 })
 export class TenantsPage implements OnInit {
@@ -175,7 +139,6 @@ export class TenantsPage implements OnInit {
   readonly loadError = signal<string | null>(null);
   readonly tenants = signal<Tenant[]>([]);
   readonly searchQuery = signal('');
-  readonly showForm = signal(false);
 
   readonly filtered = computed(() => {
     const q = this.searchQuery().toLowerCase().trim();
@@ -188,7 +151,6 @@ export class TenantsPage implements OnInit {
     );
   });
 
-  readonly canManage = this.roles.canManage;
   canViewTenantContact(): boolean {
     return this.roles.isManagerOrAbove();
   }
@@ -210,15 +172,5 @@ export class TenantsPage implements OnInit {
         this.loadError.set(err?.message ?? 'Load failed.');
       },
     });
-  }
-
-  onTenantSaved(tenant: Tenant): void {
-    this.tenants.update((prev) =>
-      [...prev, tenant].sort(
-        (a, b) =>
-          a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name),
-      ),
-    );
-    this.showForm.set(false);
   }
 }
