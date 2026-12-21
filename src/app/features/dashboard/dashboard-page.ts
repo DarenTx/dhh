@@ -138,6 +138,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
       font-size: 1.3125rem;
       margin: 1.625rem 0 0.75rem;
     }
+    .section-sub {
+      color: var(--muted);
+      margin: -0.5rem 0 0.75rem;
+    }
     .timeline {
       display: grid;
     }
@@ -258,6 +262,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
         @if (activity().length > 0) {
           <h2 class="section">Lately</h2>
+          <p class="section-sub">The most recent expenses and hours logged.</p>
           <app-card>
             <div class="timeline">
               @for (event of activity(); track event.title + event.date) {
