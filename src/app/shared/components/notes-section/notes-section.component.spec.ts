@@ -99,13 +99,13 @@ describe('NotesSectionComponent', () => {
 
   it('shows deactivate button for manager+', () => {
     const { fixture } = setup({ notes: [NOTE_STUB], canManage: true });
-    const btn = fixture.nativeElement.querySelector('.deactivate-btn');
+    const btn = fixture.nativeElement.querySelector('button[title="Remove note"]');
     expect(btn).not.toBeNull();
   });
 
   it('hides deactivate button for view_only', () => {
     const { fixture } = setup({ notes: [NOTE_STUB], canManage: false });
-    const btn = fixture.nativeElement.querySelector('.deactivate-btn');
+    const btn = fixture.nativeElement.querySelector('button[title="Remove note"]');
     expect(btn).toBeNull();
   });
 

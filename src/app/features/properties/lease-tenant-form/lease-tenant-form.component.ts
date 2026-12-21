@@ -11,13 +11,15 @@ import { NgIconComponent } from '@ng-icons/core';
 import { Lease } from '../../../core/services/lease.service';
 import { Tenant, TenantService } from '../../../core/services/tenant.service';
 import { TenantFormComponent } from '../tenant-form/tenant-form.component';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 
 type View = 'list' | 'add' | 'edit';
 
 @Component({
   selector: 'app-lease-tenant-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIconComponent, TenantFormComponent],
+  imports: [ButtonComponent, EmptyStateComponent, NgIconComponent, TenantFormComponent],
   styles: `
     .tenant-row {
       display: flex;
@@ -51,59 +53,10 @@ type View = 'list' | 'add' | 'edit';
       flex-shrink: 0;
     }
 
-    .btn-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 2rem;
-      height: 2rem;
-      border-radius: 0.375rem;
-      border: 1px solid var(--slate-200);
-      background: var(--white);
-      color: var(--slate-700);
-      cursor: pointer;
-
-      &:hover {
-        background: var(--slate-50);
-      }
-      &:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-    }
-
-    .btn-icon-danger {
-      color: var(--danger);
-
-      &:hover {
-        background: var(--danger-soft);
-        border-color: var(--danger-bg-soft);
-      }
-    }
-
     .empty {
       color: var(--slate-600);
       font-size: 0.9375rem;
       margin: 0.5rem 0 0.75rem;
-    }
-
-    .btn-add {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: var(--blue-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.875rem;
-      font-weight: 500;
-      cursor: pointer;
-      margin-top: 0.875rem;
-
-      &:hover {
-        background: var(--blue-800);
-      }
     }
 
     .actions {
@@ -112,38 +65,6 @@ type View = 'list' | 'add' | 'edit';
       margin-top: 1.25rem;
       padding-top: 1rem;
       border-top: 1px solid var(--slate-200);
-    }
-
-    .btn-done {
-      padding: 0.5rem 1.25rem;
-      background: var(--blue-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-
-      &:hover {
-        background: var(--blue-800);
-      }
-    }
-
-    .back-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      font-size: 0.875rem;
-      color: var(--blue-700);
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 0;
-      margin-bottom: 1rem;
-
-      &:hover {
-        text-decoration: underline;
-      }
     }
 
     .sub-heading {
@@ -164,7 +85,7 @@ type View = 'list' | 'add' | 'edit';
       @if (loading()) {
         <p class="empty">Loading tenants…</p>
       } @else if (tenants().length === 0) {
-        <p class="empty">No tenants linked to this lease yet.</p>
+        <app-empty-state message="No tenants linked to this lease yet." />
       } @else {
         @for (tenant of tenants(); track tenant.id) {
           <div class="tenant-row">
@@ -179,7 +100,8 @@ type View = 'list' | 'add' | 'edit';
             </div>
             <div class="tenant-actions">
               <button
-                class="btn-icon"
+                app-button
+                variant="icon"
                 type="button"
                 (click)="startEdit(tenant)"
                 aria-label="Edit tenant"
@@ -187,7 +109,8 @@ type View = 'list' | 'add' | 'edit';
                 <ng-icon name="heroPencilSquare" size="14" />
               </button>
               <button
-                class="btn-icon btn-icon-danger"
+                app-button
+                variant="icon-danger"
                 type="button"
                 (click)="removeTenant(tenant)"
                 [disabled]="removingId() === tenant.id"
@@ -204,16 +127,29 @@ type View = 'list' | 'add' | 'edit';
         <p class="error">{{ removeError() }}</p>
       }
 
-      <button class="btn-add" type="button" (click)="view.set('add')">
+      <button
+        app-button
+        variant="primary"
+        type="button"
+        style="margin-top: 0.875rem"
+        (click)="view.set('add')"
+      >
         <ng-icon name="heroPlus" size="15" />
         Add tenant
       </button>
 
       <div class="actions">
-        <button class="btn-done" type="button" (click)="done.emit()">Done</button>
+        <button app-button variant="primary" type="button" (click)="done.emit()">Done</button>
       </div>
     } @else {
-      <button class="back-btn" type="button" (click)="cancelSubform()">
+      <button
+        app-button
+        variant="link"
+        size="sm"
+        type="button"
+        style="margin-bottom: 1rem"
+        (click)="cancelSubform()"
+      >
         <ng-icon name="heroChevronLeft" size="14" />
         Back to tenants
       </button>

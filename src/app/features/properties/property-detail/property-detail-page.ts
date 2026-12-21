@@ -54,6 +54,10 @@ import { PropertyExpensesTabComponent } from './property-expenses-tab.component'
 import { PropertyMarketValuesTabComponent } from './property-market-values-tab.component';
 import { PropertyDocumentsTabComponent } from './property-documents-tab.component';
 import { LeaseCardComponent } from './lease-card.component';
+import { BadgeComponent } from '../../../shared/ui/badge.component';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { CardComponent } from '../../../shared/ui/card.component';
+import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 
 type TabId =
   'overview' | 'leases' | 'notes' | 'expenses' | 'market-values' | 'documents' | 'inspections';
@@ -72,6 +76,10 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
   selector: 'app-property-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BadgeComponent,
+    ButtonComponent,
+    CardComponent,
+    EmptyStateComponent,
     LeaseCardComponent,
     PropertyDocumentsTabComponent,
     PropertyMarketValuesTabComponent,
@@ -104,14 +112,6 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       padding: 1rem 1.5rem 0;
       font-size: 0.875rem;
       color: var(--slate-500);
-
-      a {
-        color: var(--blue-700);
-        text-decoration: none;
-        &:hover {
-          text-decoration: underline;
-        }
-      }
     }
 
     .header {
@@ -152,7 +152,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
     }
 
     .header-photo-button:focus-visible {
-      outline: 2px solid var(--blue-700);
+      outline: 2px solid var(--brand-700);
       outline-offset: 3px;
     }
 
@@ -199,10 +199,6 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
     }
 
     .overview-summary {
-      background: var(--white);
-      border: 1px solid var(--slate-200);
-      border-radius: 0.75rem;
-      padding: 1.25rem;
       display: grid;
       gap: 0.875rem;
       flex: 1 1 280px;
@@ -231,28 +227,11 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       color: var(--slate-500);
     }
 
-    .badge {
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 0.2rem 0.5rem;
-      border-radius: 9999px;
-      align-self: flex-start;
-    }
-
-    .badge-occupied {
-      background: var(--green-border);
-      color: var(--green-800);
-    }
-    .badge-vacant {
-      background: var(--danger-bg-soft);
-      color: var(--danger-deep);
-    }
-
     .tab-bar {
       display: flex;
-      gap: 0;
+      gap: 0.5rem;
       border-bottom: 1px solid var(--slate-200);
-      padding: 0 1.5rem;
+      padding: 0 1.5rem 0.75rem;
       margin-top: 1rem;
       overflow-x: auto;
       overflow-y: hidden;
@@ -262,30 +241,6 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
 
     .tab-bar::-webkit-scrollbar {
       display: none;
-    }
-
-    .tab-btn {
-      padding: 0.625rem 1rem;
-      background: none;
-      border: none;
-      border-bottom: 2px solid transparent;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      color: var(--slate-500);
-      cursor: pointer;
-      white-space: nowrap;
-      transition:
-        color 0.15s,
-        border-color 0.15s;
-      margin-bottom: -1px;
-
-      &:hover {
-        color: var(--slate-800);
-      }
-      &.active {
-        color: var(--blue-700);
-        border-bottom-color: var(--blue-700);
-      }
     }
 
     .tab-content {
@@ -324,105 +279,8 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       margin-bottom: 1rem;
     }
 
-    .btn-primary {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: var(--blue-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-
-      &:hover {
-        background: var(--blue-800);
-      }
-    }
-
-    .btn-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.375rem;
-      min-height: 2.25rem;
-      padding: 0.375rem 0.75rem;
-      font-size: 0.875rem;
-      font-weight: 600;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      background: var(--white);
-      cursor: pointer;
-      color: var(--slate-700);
-      &:hover {
-        background: var(--slate-50);
-      }
-    }
-
-    .btn-icon-primary {
-      color: var(--blue-700);
-      border-color: var(--blue-200);
-      &:hover {
-        background: var(--blue-100);
-      }
-    }
-
-    .btn-icon-danger {
-      color: var(--danger);
-      border-color: var(--danger-bg-soft);
-      &:hover {
-        background: var(--danger-soft);
-      }
-    }
-
-    .lease-card,
-    .tenant-card {
-      background: var(--white);
-      border: 1px solid var(--slate-200);
-      border-radius: 0.5rem;
-      padding: 1rem;
-      margin-bottom: 0.75rem;
-    }
-
-    .lease-card h3,
-    .tenant-card h3 {
-      margin: 0 0 0.5rem;
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--slate-800);
-    }
-
-    .lease-meta,
-    .tenant-meta {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 0.5rem 1.5rem;
-      font-size: 0.875rem;
-      color: var(--slate-500);
-    }
-
-    .doc-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      margin-top: 0.75rem;
-      font-size: 0.875rem;
-      color: var(--blue-700);
-      text-decoration: none;
-      font-weight: 500;
-    }
-
-    .doc-link:hover {
-      text-decoration: underline;
-    }
-
     .loading {
       color: var(--slate-500);
-    }
-    .empty {
-      color: var(--slate-600);
     }
 
     h2 {
@@ -516,24 +374,6 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       color: var(--slate-500);
     }
 
-    .btn-ghost {
-      display: flex;
-      align-items: center;
-      gap: 0.25rem;
-      padding: 0.25rem 0.6rem;
-      background: none;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      color: var(--slate-700);
-      cursor: pointer;
-
-      &:hover {
-        background: var(--slate-50);
-      }
-    }
-
     @media (max-width: 820px) {
       .header-main {
         width: 100%;
@@ -570,7 +410,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       <app-load-error what="this house" [detail]="loadError()" (retry)="retryLoad()" />
     }
     <nav class="breadcrumb">
-      <a routerLink="/properties">Houses</a>
+      <a app-button variant="link" size="sm" routerLink="/properties">Houses</a>
       <span>/</span>
       <span>{{ property()?.address_line1 ?? 'Loading…' }}</span>
     </nav>
@@ -608,16 +448,12 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
               style="margin-top:0.5rem;display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;"
             >
               @if (property()!.isOccupied) {
-                <span class="badge badge-occupied">Rented</span>
+                <app-badge variant="rented">Rented</app-badge>
               } @else {
-                <span class="badge badge-vacant">Vacant</span>
+                <app-badge variant="vacant">Vacant</app-badge>
               }
               @if (canManage()) {
-                <button
-                  class="btn-primary"
-                  style="padding:0.3rem 0.75rem;font-size:0.875rem"
-                  (click)="editProperty()"
-                >
+                <button app-button variant="primary" size="sm" (click)="editProperty()">
                   <ng-icon name="heroPencilSquare" size="15" />
                   Edit Property
                 </button>
@@ -643,8 +479,9 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
       <div class="tab-bar">
         @for (tab of visibleTabs(); track tab.id) {
           <button
-            class="tab-btn"
-            [class.active]="activeTab() === tab.id"
+            app-button
+            variant="chip"
+            [active]="activeTab() === tab.id"
             (click)="activeTab.set(tab.id)"
           >
             {{ tab.label }}
@@ -659,9 +496,9 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
             <div class="overview-row">
               <!-- Active lease -->
               @if (leasesLoading() || tenantsLoading()) {
-                <div class="lease-card" style="flex:1 1 280px;margin-bottom:0">
+                <app-card padding="sm" style="flex:1 1 280px">
                   <p class="loading" style="margin:0">Loading…</p>
-                </div>
+                </app-card>
               } @else if (activeLease()) {
                 <app-lease-card
                   [lease]="activeLease()!"
@@ -673,11 +510,12 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                   (editTenants)="editTenants($event)"
                 />
               } @else {
-                <div class="lease-card" style="flex:1 1 280px;margin-bottom:0">
+                <app-card padding="sm" style="flex:1 1 280px">
                   <p style="margin:0;color:var(--slate-600);font-size:0.9375rem">No active lease</p>
                   @if (canManage()) {
                     <button
-                      class="btn-primary"
+                      app-button
+                      variant="primary"
                       style="margin-top:0.5rem"
                       (click)="startNewTenancy()"
                     >
@@ -685,11 +523,11 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                       Start New Tenancy
                     </button>
                   }
-                </div>
+                </app-card>
               }
 
               <!-- Card 2: Property profile -->
-              <section class="overview-summary">
+              <app-card class="overview-summary">
                 <div>
                   <p class="hero-stat-label">Latest market value</p>
                   <p class="hero-stat-value">
@@ -728,14 +566,14 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
                     <p class="hero-stat-value">{{ property()!.year_built }}</p>
                   </div>
                 }
-              </section>
+              </app-card>
             </div>
           }
 
           @case ('leases') {
             @if (canManage()) {
               <div class="action-bar">
-                <button class="btn-primary" (click)="addLease()">
+                <button app-button variant="primary" (click)="addLease()">
                   <ng-icon name="heroPlus" size="16" />
                   Add lease
                 </button>
@@ -744,7 +582,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
             @if (leasesLoading()) {
               <p class="loading">Loading leases…</p>
             } @else if (leases().length === 0) {
-              <p class="empty">No leases on record.</p>
+              <app-empty-state message="No leases on record." />
             } @else {
               @for (lease of leases(); track lease.id) {
                 <app-lease-card

@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
 import { FormsModule } from '@angular/forms';
 import { NgIconComponent } from '@ng-icons/core';
 import {
@@ -11,7 +13,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
 @Component({
   selector: 'app-settings-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, FormsModule, NgIconComponent],
+  imports: [PageHeaderComponent, ButtonComponent, LoadErrorComponent, FormsModule, NgIconComponent],
   styles: `
     :host {
       display: block;
@@ -71,7 +73,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
       width: 12rem;
 
       &:focus {
-        border-color: var(--blue-500);
+        border-color: var(--brand-500);
         box-shadow: 0 0 0 3px var(--focus-ring);
       }
     }
@@ -102,10 +104,6 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
     .btn-sm {
       font-size: 0.8125rem;
       padding: 0.25rem 0.625rem;
-    }
-    .btn-danger {
-      background: var(--danger-light);
-      color: var(--white);
     }
 
     .success-msg {
@@ -175,9 +173,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
     @if (loadError()) {
       <app-load-error what="expense categories" [detail]="loadError()" (retry)="retryLoad()" />
     }
-    <div class="page-header">
-      <h1>Settings</h1>
-    </div>
+    <app-page-header title="Settings" />
 
     <div class="section">
       <h2>Expense Subcategories</h2>
@@ -199,7 +195,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
               @for (sub of subcategories()[cat.id] ?? []; track sub.id) {
                 <div class="subcategory-item">
                   <span>{{ sub.name }}</span>
-                  <button class="btn btn-sm btn-danger" (click)="disableSub(cat.id, sub)">
+                  <button app-button variant="danger" size="sm" (click)="disableSub(cat.id, sub)">
                     Disable
                   </button>
                 </div>
@@ -217,7 +213,7 @@ import { LoadErrorComponent } from '../../shared/components/load-error/load-erro
                   [(ngModel)]="newSubName"
                   [ngModelOptions]="{ standalone: true }"
                 />
-                <button class="btn btn-primary btn-sm" (click)="addSub(cat.id)">
+                <button app-button variant="primary" size="sm" (click)="addSub(cat.id)">
                   <ng-icon name="heroPlus" size="14" />
                   Add
                 </button>

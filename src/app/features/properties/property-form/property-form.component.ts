@@ -16,13 +16,15 @@ import {
   UpdatePropertyData,
 } from '../../../core/services/property.service';
 import { PropertyStorageService } from '../../../core/services/property-storage.service';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { FieldComponent } from '../../../shared/ui/field.component';
 
 const BATHROOM_OPTIONS = ['1', '1.5', '2', '2.5', '3'];
 
 @Component({
   selector: 'app-property-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ButtonComponent, FieldComponent, ReactiveFormsModule],
   styles: `
     @media (max-width: 600px) {
       .form-grid {
@@ -30,31 +32,8 @@ const BATHROOM_OPTIONS = ['1', '1.5', '2', '2.5', '3'];
       }
     }
 
-    .form-group.full-width {
+    .full-width {
       grid-column: 1 / -1;
-    }
-
-    label {
-      font-size: 0.875rem;
-      font-weight: 600;
-      color: var(--slate-700);
-    }
-
-    input,
-    select {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      color: var(--slate-800);
-      font-family: inherit;
-      background: var(--white);
-
-      &:focus {
-        outline: none;
-        border-color: var(--blue-500);
-        box-shadow: 0 0 0 2px var(--focus-ring);
-      }
     }
 
     .photo-row {
@@ -70,103 +49,66 @@ const BATHROOM_OPTIONS = ['1', '1.5', '2', '2.5', '3'];
       border-radius: 0.375rem;
       border: 1px solid var(--slate-200);
     }
-
-    .btn-cancel {
-      padding: 0.5rem 1.25rem;
-      background: var(--white);
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      cursor: pointer;
-      color: var(--slate-700);
-
-      &:hover {
-        background: var(--slate-50);
-      }
-    }
-
-    .btn-submit {
-      padding: 0.5rem 1.25rem;
-      background: var(--blue-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.15s;
-
-      &:hover:not(:disabled) {
-        background: var(--blue-800);
-      }
-      &:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-    }
   `,
   template: `
     <form [formGroup]="form" (ngSubmit)="submit()">
       <div class="form-grid">
-        <div class="form-group full-width">
-          <label for="addr1">Street address *</label>
+        <app-field
+          class="full-width"
+          label="Street address *"
+          forId="addr1"
+          [error]="
+            form.controls.address_line1.invalid && form.controls.address_line1.touched
+              ? 'Street address is required'
+              : null
+          "
+        >
           <input id="addr1" formControlName="address_line1" autocomplete="address-line1" />
-          @if (form.controls.address_line1.invalid && form.controls.address_line1.touched) {
-            <span class="error">Street address is required</span>
-          }
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="city">City</label>
+        <app-field label="City" forId="city">
           <input id="city" formControlName="city" autocomplete="address-level2" />
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="state">State</label>
+        <app-field label="State" forId="state">
           <select id="state" formControlName="state">
             @for (s of usStates; track s.abbr) {
               <option [value]="s.abbr">{{ s.abbr }} – {{ s.name }}</option>
             }
           </select>
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="zip">ZIP code</label>
+        <app-field label="ZIP code" forId="zip">
           <input id="zip" formControlName="zip" autocomplete="postal-code" />
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="year">Year built</label>
+        <app-field label="Year built" forId="year">
           <input id="year" type="number" formControlName="year_built" min="1800" max="2100" />
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="sqft">Square footage</label>
+        <app-field label="Square footage" forId="sqft">
           <input id="sqft" type="number" formControlName="square_footage" min="1" />
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="beds">Bedrooms</label>
+        <app-field label="Bedrooms" forId="beds">
           <input id="beds" type="number" formControlName="bedrooms" min="0" />
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="baths">Bathrooms</label>
+        <app-field label="Bathrooms" forId="baths">
           <select id="baths" formControlName="bathrooms">
             <option value="">– select –</option>
             @for (opt of bathroomOptions; track opt) {
               <option [value]="opt">{{ opt }}</option>
             }
           </select>
-        </div>
+        </app-field>
 
-        <div class="form-group full-width photo-row">
-          <label for="photo">Cover photo</label>
+        <app-field class="full-width photo-row" label="Cover photo" forId="photo">
           <input id="photo" type="file" accept="image/*" (change)="onFileChange($event)" />
           @if (photoPreview()) {
             <img class="photo-preview" [src]="photoPreview()!" alt="Cover photo preview" />
           }
-        </div>
+        </app-field>
       </div>
 
       @if (serverError()) {
@@ -174,8 +116,16 @@ const BATHROOM_OPTIONS = ['1', '1.5', '2', '2.5', '3'];
       }
 
       <div class="actions">
-        <button type="button" class="btn-cancel" (click)="cancelled.emit()">Cancel</button>
-        <button type="submit" class="btn-submit" [disabled]="saving()">
+        <button app-button variant="secondary" type="button" (click)="cancelled.emit()">
+          Cancel
+        </button>
+        <button
+          app-button
+          variant="primary"
+          type="submit"
+          [disabled]="saving()"
+          [loading]="saving()"
+        >
           {{ saving() ? 'Saving…' : property() ? 'Save changes' : 'Add property' }}
         </button>
       </div>

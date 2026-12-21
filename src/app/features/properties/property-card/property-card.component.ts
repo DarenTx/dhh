@@ -3,11 +3,12 @@ import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { NgIconComponent } from '@ng-icons/core';
 import { PropertySummary } from '../../../core/services/property.service';
+import { BadgeComponent } from '../../../shared/ui/badge.component';
 
 @Component({
   selector: 'app-property-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, NgIconComponent, DecimalPipe, CurrencyPipe],
+  imports: [BadgeComponent, RouterLink, NgIconComponent, DecimalPipe, CurrencyPipe],
   styles: `
     .card {
       background: var(--card);
@@ -75,23 +76,6 @@ import { PropertySummary } from '../../../core/services/property.service';
       margin-top: 0.25rem;
     }
 
-    .badge {
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 0.2rem 0.5rem;
-      border-radius: 9999px;
-    }
-
-    .badge-occupied {
-      background: var(--brand-soft);
-      color: var(--brand-700);
-    }
-
-    .badge-vacant {
-      background: var(--amber-soft);
-      color: var(--amber);
-    }
-
     .specs {
       font-size: 0.8125rem;
       color: var(--muted);
@@ -128,9 +112,9 @@ import { PropertySummary } from '../../../core/services/property.service';
 
         <div class="badge-row">
           @if (property().isOccupied) {
-            <span class="badge badge-occupied">Rented</span>
+            <app-badge variant="rented">Rented</app-badge>
           } @else {
-            <span class="badge badge-vacant">Vacant</span>
+            <app-badge variant="vacant">Vacant</app-badge>
           }
         </div>
 

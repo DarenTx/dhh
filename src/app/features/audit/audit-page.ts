@@ -1,4 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
+import { BadgeComponent } from '../../shared/ui/badge.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, JsonPipe } from '@angular/common';
@@ -192,7 +196,17 @@ function describeAuditRow(row: AuditRow): string {
 @Component({
   selector: 'app-audit-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, FormsModule, DatePipe, JsonPipe, NgIconComponent],
+  imports: [
+    EmptyStateComponent,
+    PageHeaderComponent,
+    BadgeComponent,
+    ButtonComponent,
+    LoadErrorComponent,
+    FormsModule,
+    DatePipe,
+    JsonPipe,
+    NgIconComponent,
+  ],
   styles: `
     :host {
       display: block;
@@ -240,7 +254,7 @@ function describeAuditRow(row: AuditRow): string {
       outline: none;
 
       &:focus {
-        border-color: var(--blue-500);
+        border-color: var(--brand-500);
       }
     }
 
@@ -254,12 +268,6 @@ function describeAuditRow(row: AuditRow): string {
       font-weight: 600;
       cursor: pointer;
       border: none;
-    }
-
-    .btn-ghost {
-      background: transparent;
-      color: var(--blue-700);
-      border: 1px solid var(--blue-200);
     }
 
     .content {
@@ -368,9 +376,7 @@ function describeAuditRow(row: AuditRow): string {
     @if (loadError()) {
       <app-load-error what="the audit log" [detail]="loadError()" (retry)="retryLoad()" />
     }
-    <div class="page-header">
-      <h1>Audit Log</h1>
-    </div>
+    <app-page-header title="Audit Log" />
 
     <div class="filters">
       <div class="filter-group">
@@ -381,16 +387,16 @@ function describeAuditRow(row: AuditRow): string {
         <label for="to">To</label>
         <input id="to" type="date" [(ngModel)]="filters.to" />
       </div>
-      <button class="btn btn-primary" (click)="applyFilters()">
+      <button app-button variant="primary" (click)="applyFilters()">
         <ng-icon name="heroFunnel" size="16" />
         Apply
       </button>
-      <button class="btn btn-ghost" (click)="clearFilters()">Clear</button>
+      <button app-button variant="ghost" (click)="clearFilters()">Clear</button>
     </div>
 
     <div class="content">
       @if (rows().length === 0 && !loading()) {
-        <div class="empty-state">No audit records found.</div>
+        <app-empty-state message="No audit records found." />
       } @else {
         <table>
           <thead>
@@ -418,7 +424,16 @@ function describeAuditRow(row: AuditRow): string {
                     <td colspan="3">
                       <div class="diff-meta">
                         <span class="diff-table">{{ row.table_name }}</span>
-                        <span class="op-badge op-{{ row.operation }}">{{ row.operation }}</span>
+                        <app-badge
+                          [variant]="
+                            row.operation === 'INSERT'
+                              ? 'success'
+                              : row.operation === 'UPDATE'
+                                ? 'info'
+                                : 'danger'
+                          "
+                          >{{ row.operation }}</app-badge
+                        >
                       </div>
                       <strong>Before:</strong>
                       <pre>{{ row.old_data | json }}</pre>
@@ -435,7 +450,8 @@ function describeAuditRow(row: AuditRow): string {
         @if (totalCount() > PAGE_SIZE) {
           <div class="pagination">
             <button
-              class="btn btn-ghost"
+              app-button
+              variant="ghost"
               [disabled]="currentPage() <= 1"
               (click)="goToPage(currentPage() - 1)"
             >
@@ -443,7 +459,8 @@ function describeAuditRow(row: AuditRow): string {
             </button>
             <span>Page {{ currentPage() }} of {{ totalPages() }}</span>
             <button
-              class="btn btn-ghost"
+              app-button
+              variant="ghost"
               [disabled]="currentPage() >= totalPages()"
               (click)="goToPage(currentPage() + 1)"
             >

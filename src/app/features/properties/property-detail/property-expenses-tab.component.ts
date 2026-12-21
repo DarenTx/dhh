@@ -4,12 +4,14 @@ import { RouterLink } from '@angular/router';
 import { NgIconComponent } from '@ng-icons/core';
 import { ExpenseWithCategory } from '../../../core/services/expense.service';
 import { PROPERTY_TAB_STYLES } from './tab-styles';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 
 /** Expenses tab: YTD total + top categories for one house. */
 @Component({
   selector: 'app-property-expenses-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, RouterLink, NgIconComponent],
+  imports: [ButtonComponent, EmptyStateComponent, CurrencyPipe, RouterLink, NgIconComponent],
   styles: [PROPERTY_TAB_STYLES],
   template: `
     @if (loading()) {
@@ -37,13 +39,15 @@ import { PROPERTY_TAB_STYLES } from './tab-styles';
           }
         </div>
       } @else {
-        <p class="empty">No expenses recorded for this property this year.</p>
+        <app-empty-state message="No expenses recorded for this property this year." />
       }
 
       <a
+        app-button
+        variant="link"
+        size="sm"
         [routerLink]="['/expenses']"
         [queryParams]="{ property: propertyId() }"
-        style="display:inline-flex;align-items:center;gap:0.375rem;font-size:0.875rem;color:var(--blue-700);text-decoration:none"
       >
         <ng-icon name="heroCreditCard" size="14" />
         View all expenses

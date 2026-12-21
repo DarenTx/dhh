@@ -1,18 +1,27 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ButtonComponent } from '../../ui/button.component';
 import { ModalComponent } from '../modal/modal.component';
 
 /** Delete/destructive confirmation (was copy-pasted + native confirm()). */
 @Component({
   selector: 'app-confirm-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ModalComponent],
+  imports: [ButtonComponent, ModalComponent],
   template: `
     <app-modal [label]="title()" maxWidth="480px" (closed)="cancelled.emit()">
       <h2>{{ title() }}</h2>
       <div class="message"><ng-content /></div>
       <div class="actions">
-        <button type="button" class="btn-cancel" (click)="cancelled.emit()">Cancel</button>
-        <button type="button" class="btn-danger" [disabled]="busy()" (click)="confirmed.emit()">
+        <button type="button" app-button variant="secondary" (click)="cancelled.emit()">
+          Cancel
+        </button>
+        <button
+          type="button"
+          app-button
+          variant="danger"
+          [disabled]="busy()"
+          (click)="confirmed.emit()"
+        >
           {{ busy() ? busyLabel() : confirmLabel() }}
         </button>
       </div>
@@ -32,28 +41,6 @@ import { ModalComponent } from '../modal/modal.component';
       display: flex;
       justify-content: flex-end;
       gap: 0.75rem;
-    }
-    .btn-cancel {
-      background: var(--white);
-      border: 1px solid var(--slate-300);
-      color: var(--slate-700);
-      padding: 0.5rem 1rem;
-      border-radius: 0.375rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-danger {
-      background: var(--danger);
-      border: 1px solid var(--danger);
-      color: var(--white);
-      padding: 0.5rem 1rem;
-      border-radius: 0.375rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-danger:disabled {
-      opacity: 0.6;
-      cursor: default;
     }
   `,
 })

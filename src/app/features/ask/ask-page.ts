@@ -7,6 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { ButtonComponent } from '../../shared/ui/button.component';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -49,7 +50,7 @@ const SERIES_COLORS = [
 @Component({
   selector: 'app-ask-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FormsModule, NgIconComponent, DatePipe],
+  imports: [ButtonComponent, RouterLink, FormsModule, NgIconComponent, DatePipe],
   styles: `
     .chat-shell {
       display: flex;
@@ -108,18 +109,6 @@ const SERIES_COLORS = [
       flex-wrap: wrap;
       gap: 0.5rem;
       margin-top: 0.75rem;
-    }
-    .idea {
-      border: 1px solid var(--line, var(--sand-200));
-      background: var(--card, var(--white));
-      border-radius: 999px;
-      padding: 0.5rem 0.875rem;
-      font-size: 0.9375rem;
-      cursor: pointer;
-      text-align: left;
-    }
-    .idea:hover {
-      border-color: var(--brand-700, var(--brand-700));
     }
     .composer {
       display: flex;
@@ -204,7 +193,7 @@ const SERIES_COLORS = [
             Answers come from our records — leases, statements, documents, notes.
           </p>
         </div>
-        <a class="dhh-btn" routerLink="/dashboard">
+        <a app-button variant="secondary" routerLink="/dashboard">
           <ng-icon name="heroHome" size="16" />
           Home
         </a>
@@ -219,7 +208,7 @@ const SERIES_COLORS = [
             </p>
             <div class="ideas">
               @for (idea of ideas; track idea) {
-                <button class="idea" (click)="send(idea)">{{ idea }}</button>
+                <button app-button variant="chip" (click)="send(idea)">{{ idea }}</button>
               }
             </div>
           </div>
@@ -345,7 +334,7 @@ const SERIES_COLORS = [
           aria-label="Ask a question about our houses"
           (keydown.enter)="onEnter($event)"
         ></textarea>
-        <button class="dhh-btn dhh-btn--primary" type="submit" [disabled]="thinking()">
+        <button app-button variant="primary" type="submit" [disabled]="thinking()">
           <ng-icon name="heroPaperAirplane" size="16" />
           Ask
         </button>

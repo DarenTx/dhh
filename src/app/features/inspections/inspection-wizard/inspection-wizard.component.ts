@@ -8,6 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { ButtonComponent } from '../../../shared/ui/button.component';
 import { FormsModule } from '@angular/forms';
 import { NgIconComponent } from '@ng-icons/core';
 import { InspectionPhotoService } from '../../../core/services/inspection-photo.service';
@@ -18,7 +19,7 @@ import { PhotoCaptureComponent } from './photo-capture/photo-capture.component';
 @Component({
   selector: 'app-inspection-wizard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, NgIconComponent, PhotoCaptureComponent],
+  imports: [ButtonComponent, FormsModule, NgIconComponent, PhotoCaptureComponent],
   styles: `
     :host {
       display: flex;
@@ -67,19 +68,6 @@ import { PhotoCaptureComponent } from './photo-capture/photo-capture.component';
       align-items: center;
       gap: 0.5rem;
       flex-wrap: wrap;
-    }
-    .rename-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      padding: 0.25rem 0.5rem;
-      background: none;
-      border: none;
-      color: var(--brand-700);
-      font-size: 0.875rem;
-      font-weight: 650;
-      cursor: pointer;
-      min-height: 2rem;
     }
     .rename-form {
       display: flex;
@@ -180,22 +168,6 @@ import { PhotoCaptureComponent } from './photo-capture/photo-capture.component';
     .active .chip-badge {
       background: rgba(255, 255, 255, 0.28);
     }
-    .add-room-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.625rem 0.9375rem;
-      min-height: 2.875rem;
-      border: 1px dashed var(--muted);
-      border-radius: 999px;
-      background: transparent;
-      font-size: 0.9375rem;
-      font-weight: 600;
-      white-space: nowrap;
-      cursor: pointer;
-      color: var(--muted);
-      flex-shrink: 0;
-    }
     .add-room-form {
       display: flex;
       align-items: center;
@@ -257,7 +229,7 @@ import { PhotoCaptureComponent } from './photo-capture/photo-capture.component';
   `,
   template: `
     <div class="top-bar">
-      <button class="dhh-btn" (click)="back.emit()">
+      <button app-button variant="secondary" (click)="back.emit()">
         <ng-icon name="heroChevronLeft" size="18" />
         Back
       </button>
@@ -277,26 +249,27 @@ import { PhotoCaptureComponent } from './photo-capture/photo-capture.component';
               (keydown.escape)="cancelRename()"
             />
             <button
-              class="dhh-btn dhh-btn--primary"
+              app-button
+              variant="primary"
               [disabled]="savingTitle() || !newTitle().trim()"
               (click)="saveTitle()"
             >
               <ng-icon name="heroCheck" size="16" />
               {{ savingTitle() ? 'Saving…' : 'Save name' }}
             </button>
-            <button class="dhh-btn" (click)="cancelRename()">Cancel</button>
+            <button app-button variant="secondary" (click)="cancelRename()">Cancel</button>
           </div>
         } @else {
           <p>
             {{ title() }} · {{ typeLabel() }}
-            <button class="rename-link" (click)="startRename()">
+            <button app-button variant="link" (click)="startRename()">
               <ng-icon name="heroPencilSquare" size="14" />
               Rename
             </button>
           </p>
         }
       </div>
-      <button class="dhh-btn" (click)="back.emit()">
+      <button app-button variant="secondary" (click)="back.emit()">
         <ng-icon name="heroCheckCircle" size="18" />
         Done
       </button>
@@ -350,17 +323,18 @@ import { PhotoCaptureComponent } from './photo-capture/photo-capture.component';
             autofocus
           />
           <button
-            class="dhh-btn dhh-btn--primary"
+            app-button
+            variant="primary"
             [disabled]="addingRoom() || !newRoomName().trim()"
             (click)="saveNewRoom()"
           >
             <ng-icon name="heroPlus" size="16" />
             {{ addingRoom() ? 'Adding…' : 'Add room' }}
           </button>
-          <button class="dhh-btn" (click)="cancelAddRoom()">Cancel</button>
+          <button app-button variant="secondary" (click)="cancelAddRoom()">Cancel</button>
         </div>
       } @else {
-        <button class="add-room-chip" (click)="showAddRoom.set(true)">
+        <button app-button variant="chip" (click)="showAddRoom.set(true)">
           <ng-icon name="heroPlus" size="18" />
           Add a room
         </button>
@@ -399,7 +373,8 @@ import { PhotoCaptureComponent } from './photo-capture/photo-capture.component';
 
     <div class="footer">
       <button
-        class="dhh-btn"
+        app-button
+        variant="secondary"
         [disabled]="activeRoomIndex() === 0"
         (click)="goToRoom(activeRoomIndex() - 1)"
       >
@@ -407,12 +382,12 @@ import { PhotoCaptureComponent } from './photo-capture/photo-capture.component';
         Previous room
       </button>
       @if (activeRoomIndex() < localRooms().length - 1) {
-        <button class="dhh-btn dhh-btn--primary next" (click)="goToRoom(activeRoomIndex() + 1)">
+        <button app-button variant="primary" class="next" (click)="goToRoom(activeRoomIndex() + 1)">
           Next room: {{ localRooms()[activeRoomIndex() + 1].display_name }}
           <ng-icon name="heroChevronRight" size="18" />
         </button>
       } @else {
-        <button class="dhh-btn dhh-btn--primary next" (click)="back.emit()">
+        <button app-button variant="primary" class="next" (click)="back.emit()">
           <ng-icon name="heroCheckCircle" size="18" />
           Finish inspection
         </button>

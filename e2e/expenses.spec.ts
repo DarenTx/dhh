@@ -175,7 +175,7 @@ test.describe('Expenses page', () => {
   });
 
   test('shows owed badge (honor system, no approval queue)', async ({ page }) => {
-    await expect(page.locator('.status-owed').first()).toBeVisible();
+    await expect(page.locator('app-badge[data-variant="warn"]').first()).toBeVisible();
     await expect(page.getByText(/pending/i)).toHaveCount(0);
   });
 });

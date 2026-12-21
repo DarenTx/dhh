@@ -20,13 +20,15 @@ import {
 } from '../../../core/services/ai-extraction.service';
 import { PropertyService } from '../../../core/services/property.service';
 import { firstValueFrom } from 'rxjs';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { FieldComponent } from '../../../shared/ui/field.component';
 
 type WizardStep = 1 | 2 | 3 | 4;
 
 @Component({
   selector: 'app-new-tenancy-wizard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, CurrencyPipe, NgIconComponent],
+  imports: [ButtonComponent, FieldComponent, ReactiveFormsModule, CurrencyPipe, NgIconComponent],
   styles: `
     .wizard-property {
       font-size: 0.875rem;
@@ -48,7 +50,7 @@ type WizardStep = 1 | 2 | 3 | 4;
       color: var(--slate-600);
 
       &.active {
-        color: var(--blue-700);
+        color: var(--brand-700);
         font-weight: 600;
       }
       &.done {
@@ -69,7 +71,7 @@ type WizardStep = 1 | 2 | 3 | 4;
       font-weight: 700;
 
       .active & {
-        background: var(--blue-700);
+        background: var(--brand-700);
         color: var(--white);
       }
       .done & {
@@ -103,8 +105,8 @@ type WizardStep = 1 | 2 | 3 | 4;
 
       &:hover,
       &.dragover {
-        border-color: var(--blue-400);
-        background: var(--blue-100);
+        border-color: var(--brand-500);
+        background: var(--brand-soft);
       }
     }
 
@@ -153,27 +155,9 @@ type WizardStep = 1 | 2 | 3 | 4;
       width: 2rem;
       height: 2rem;
       border: 3px solid var(--slate-200);
-      border-top-color: var(--blue-700);
+      border-top-color: var(--brand-700);
       border-radius: 50%;
       animation: spin 0.75s linear infinite;
-    }
-
-    .btn-small {
-      padding: 0.35rem 0.75rem;
-      border: 1px solid var(--slate-300);
-      background: var(--white);
-      color: var(--slate-800);
-      border-radius: 0.375rem;
-      font-size: 0.8125rem;
-      cursor: pointer;
-
-      &:hover {
-        background: var(--slate-100);
-      }
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
     }
 
     .mismatch-box {
@@ -261,18 +245,6 @@ type WizardStep = 1 | 2 | 3 | 4;
       }
     }
 
-    .spinner {
-      display: inline-block;
-      width: 0.875rem;
-      height: 0.875rem;
-      border: 2px solid rgba(255, 255, 255, 0.4);
-      border-top-color: var(--white);
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
-      vertical-align: text-bottom;
-      margin-right: 0.25rem;
-    }
-
     @keyframes spin {
       to {
         transform: rotate(360deg);
@@ -317,7 +289,7 @@ type WizardStep = 1 | 2 | 3 | 4;
 
       &:focus {
         outline: none;
-        border-color: var(--blue-500);
+        border-color: var(--brand-500);
         box-shadow: 0 0 0 2px var(--focus-ring-strong);
       }
       &.invalid {
@@ -330,39 +302,6 @@ type WizardStep = 1 | 2 | 3 | 4;
       gap: 0.75rem;
       justify-content: flex-end;
       margin-top: 1.25rem;
-    }
-
-    .btn-secondary {
-      padding: 0.5rem 1rem;
-      background: var(--slate-100);
-      color: var(--slate-700);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      cursor: pointer;
-
-      &:hover {
-        background: var(--slate-200);
-      }
-    }
-
-    .btn-primary {
-      padding: 0.5rem 1.25rem;
-      background: var(--blue-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-
-      &:hover {
-        background: var(--blue-800);
-      }
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
     }
 
     .confirm-summary {
@@ -476,10 +415,13 @@ type WizardStep = 1 | 2 | 3 | 4;
         }
 
         <div class="btn-row">
-          <button type="button" class="btn-secondary" (click)="cancelled.emit()">Cancel</button>
+          <button app-button variant="secondary" type="button" (click)="cancelled.emit()">
+            Cancel
+          </button>
           <button
+            app-button
+            variant="primary"
             type="button"
-            class="btn-primary"
             [disabled]="!selectedLeaseDocument() || (addressMismatch() && !mismatchAcknowledged())"
             (click)="proceedFromUpload()"
           >
@@ -492,8 +434,16 @@ type WizardStep = 1 | 2 | 3 | 4;
     @if (step() === 2) {
       <form [formGroup]="leaseForm" (ngSubmit)="submitLeaseForm()">
         <div class="form-row">
-          <div class="field">
-            <label for="start_date">Start date *</label>
+          <app-field
+            class="field"
+            label="Start date *"
+            forId="start_date"
+            [error]="
+              leaseForm.get('start_date')!.invalid && leaseForm.get('start_date')!.touched
+                ? 'Required'
+                : null
+            "
+          >
             <input
               id="start_date"
               type="date"
@@ -502,19 +452,23 @@ type WizardStep = 1 | 2 | 3 | 4;
                 leaseForm.get('start_date')!.invalid && leaseForm.get('start_date')!.touched
               "
             />
-            @if (leaseForm.get('start_date')!.invalid && leaseForm.get('start_date')!.touched) {
-              <span class="error-msg">Required</span>
-            }
-          </div>
-          <div class="field">
-            <label for="end_date">End date</label>
+          </app-field>
+          <app-field class="field" label="End date" forId="end_date">
             <input id="end_date" type="date" formControlName="end_date" />
-          </div>
+          </app-field>
         </div>
 
         <div class="form-row">
-          <div class="field">
-            <label for="monthly_rent">Monthly rent ($) *</label>
+          <app-field
+            class="field"
+            label="Monthly rent ($) *"
+            forId="monthly_rent"
+            [error]="
+              leaseForm.get('monthly_rent')!.invalid && leaseForm.get('monthly_rent')!.touched
+                ? 'Required'
+                : null
+            "
+          >
             <input
               id="monthly_rent"
               type="number"
@@ -525,12 +479,18 @@ type WizardStep = 1 | 2 | 3 | 4;
                 leaseForm.get('monthly_rent')!.invalid && leaseForm.get('monthly_rent')!.touched
               "
             />
-            @if (leaseForm.get('monthly_rent')!.invalid && leaseForm.get('monthly_rent')!.touched) {
-              <span class="error-msg">Required</span>
-            }
-          </div>
-          <div class="field">
-            <label for="security_deposit">Security deposit ($) *</label>
+          </app-field>
+          <app-field
+            class="field"
+            label="Security deposit ($) *"
+            forId="security_deposit"
+            [error]="
+              leaseForm.get('security_deposit')!.invalid &&
+              leaseForm.get('security_deposit')!.touched
+                ? 'Required'
+                : null
+            "
+          >
             <input
               id="security_deposit"
               type="number"
@@ -542,13 +502,7 @@ type WizardStep = 1 | 2 | 3 | 4;
                 leaseForm.get('security_deposit')!.touched
               "
             />
-            @if (
-              leaseForm.get('security_deposit')!.invalid &&
-              leaseForm.get('security_deposit')!.touched
-            ) {
-              <span class="error-msg">Required</span>
-            }
-          </div>
+          </app-field>
         </div>
 
         @if (leaseError()) {
@@ -556,10 +510,10 @@ type WizardStep = 1 | 2 | 3 | 4;
         }
 
         <div class="btn-row">
-          <button type="button" class="btn-secondary" (click)="step.set(1)">
+          <button app-button variant="secondary" type="button" (click)="step.set(1)">
             ← Back to Upload
           </button>
-          <button type="submit" class="btn-primary">Next: Add Tenants</button>
+          <button app-button variant="primary" type="submit">Next: Add Tenants</button>
         </div>
       </form>
     }
@@ -572,8 +526,10 @@ type WizardStep = 1 | 2 | 3 | 4;
               <div class="tenant-row-head">
                 <h4 class="tenant-row-title">Tenant {{ $index + 1 }}</h4>
                 <button
+                  app-button
+                  variant="danger-ghost"
+                  size="sm"
                   type="button"
-                  class="btn-small"
                   (click)="removeTenantRow($index)"
                   [disabled]="tenantRows().length <= 1"
                 >
@@ -582,8 +538,16 @@ type WizardStep = 1 | 2 | 3 | 4;
               </div>
 
               <div class="form-row">
-                <div class="field">
-                  <label [for]="'first_name_' + $index">First name *</label>
+                <app-field
+                  class="field"
+                  label="First name *"
+                  [forId]="'first_name_' + $index"
+                  [error]="
+                    tenantGroup.get('first_name')!.invalid && tenantGroup.get('first_name')!.touched
+                      ? 'Required'
+                      : null
+                  "
+                >
                   <input
                     [id]="'first_name_' + $index"
                     type="text"
@@ -594,14 +558,17 @@ type WizardStep = 1 | 2 | 3 | 4;
                       tenantGroup.get('first_name')!.touched
                     "
                   />
-                  @if (
-                    tenantGroup.get('first_name')!.invalid && tenantGroup.get('first_name')!.touched
-                  ) {
-                    <span class="error-msg">Required</span>
-                  }
-                </div>
-                <div class="field">
-                  <label [for]="'last_name_' + $index">Last name *</label>
+                </app-field>
+                <app-field
+                  class="field"
+                  label="Last name *"
+                  [forId]="'last_name_' + $index"
+                  [error]="
+                    tenantGroup.get('last_name')!.invalid && tenantGroup.get('last_name')!.touched
+                      ? 'Required'
+                      : null
+                  "
+                >
                   <input
                     [id]="'last_name_' + $index"
                     type="text"
@@ -611,16 +578,19 @@ type WizardStep = 1 | 2 | 3 | 4;
                       tenantGroup.get('last_name')!.invalid && tenantGroup.get('last_name')!.touched
                     "
                   />
-                  @if (
-                    tenantGroup.get('last_name')!.invalid && tenantGroup.get('last_name')!.touched
-                  ) {
-                    <span class="error-msg">Required</span>
-                  }
-                </div>
+                </app-field>
               </div>
 
-              <div class="field">
-                <label [for]="'email_' + $index">Email</label>
+              <app-field
+                class="field"
+                label="Email"
+                [forId]="'email_' + $index"
+                [error]="
+                  tenantGroup.get('email')!.errors?.['email'] && tenantGroup.get('email')!.touched
+                    ? 'Enter a valid email'
+                    : null
+                "
+              >
                 <input
                   [id]="'email_' + $index"
                   type="email"
@@ -630,35 +600,33 @@ type WizardStep = 1 | 2 | 3 | 4;
                     tenantGroup.get('email')!.invalid && tenantGroup.get('email')!.touched
                   "
                 />
-                @if (
-                  tenantGroup.get('email')!.errors?.['email'] && tenantGroup.get('email')!.touched
-                ) {
-                  <span class="error-msg">Enter a valid email</span>
-                }
-              </div>
+              </app-field>
 
-              <div class="field">
-                <label [for]="'phone_' + $index">Phone</label>
+              <app-field class="field" label="Phone" [forId]="'phone_' + $index">
                 <input
                   [id]="'phone_' + $index"
                   type="tel"
                   formControlName="phone"
                   autocomplete="tel"
                 />
-              </div>
+              </app-field>
             </div>
           }
         </div>
 
-        <button type="button" class="btn-small" (click)="addTenantRow()">+ Add Tenant</button>
+        <button app-button variant="ghost" size="sm" type="button" (click)="addTenantRow()">
+          + Add Tenant
+        </button>
 
         @if (tenantError()) {
           <p class="error-msg">{{ tenantError() }}</p>
         }
 
         <div class="btn-row">
-          <button type="button" class="btn-secondary" (click)="step.set(2)">← Back to Lease</button>
-          <button type="submit" class="btn-primary">Next: Confirm & Save</button>
+          <button app-button variant="secondary" type="button" (click)="step.set(2)">
+            ← Back to Lease
+          </button>
+          <button app-button variant="primary" type="submit">Next: Confirm &amp; Save</button>
         </div>
       </form>
     }
@@ -693,10 +661,16 @@ type WizardStep = 1 | 2 | 3 | 4;
         }
 
         <div class="btn-row">
-          <button type="button" class="btn-secondary" (click)="step.set(3)">
+          <button app-button variant="secondary" type="button" (click)="step.set(3)">
             ← Back to Tenants
           </button>
-          <button class="btn-primary" [disabled]="saving()" (click)="save()">
+          <button
+            app-button
+            variant="primary"
+            [disabled]="saving()"
+            [loading]="saving()"
+            (click)="save()"
+          >
             {{ saving() ? 'Saving…' : 'Save Tenancy' }}
           </button>
         </div>

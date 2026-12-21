@@ -5,6 +5,8 @@ import { Lease } from '../../../core/services/lease.service';
 import { MonthlyStatement } from '../../../core/services/monthly-statement.service';
 import { PropertySummary } from '../../../core/services/property.service';
 import { Tenant } from '../../../core/services/tenant.service';
+import { CardComponent } from '../../../shared/ui/card.component';
+import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 
 export interface TimelineEvent {
   icon: string;
@@ -18,7 +20,7 @@ export interface TimelineEvent {
 @Component({
   selector: 'app-house-story',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, DatePipe, NgIconComponent],
+  imports: [CardComponent, EmptyStateComponent, CurrencyPipe, DatePipe, NgIconComponent],
   styles: `
     .story {
       padding: 1rem 1.5rem 0;
@@ -112,7 +114,7 @@ export interface TimelineEvent {
   `,
   template: `
     <section class="story">
-      <div class="dhh-card">
+      <app-card>
         <div class="story-facts">
           <div class="fact">
             <div class="label">Rent</div>
@@ -167,11 +169,11 @@ export interface TimelineEvent {
           group texts comes online, they'll fill themselves in — each item showing where it came
           from.
         </p>
-      </div>
+      </app-card>
 
       @if (canManage() && statements().length > 0) {
         <h2>Payment history</h2>
-        <div class="dhh-card">
+        <app-card>
           <p style="color:var(--muted);margin:0 0 0.75rem">
             From Momentum Real Estate monthly statements.
             {{ statementsYearLabel() }} disbursements total
@@ -195,16 +197,15 @@ export interface TimelineEvent {
               </div>
             }
           </div>
-        </div>
+        </app-card>
       }
 
       <h2>What's happened here</h2>
-      <div class="dhh-card">
+      <app-card>
         @if (timeline().length === 0) {
-          <p style="color:var(--muted);margin:0">
-            Nothing on record yet. Leases, notes, documents, expenses, and inspections for this
-            house will appear here as a story.
-          </p>
+          <app-empty-state
+            message="Nothing on record yet. Leases, notes, documents, expenses, and inspections for this house will appear here as a story."
+          />
         } @else {
           <div class="timeline">
             @for (event of timeline(); track event.title + event.date + event.source) {
@@ -221,7 +222,7 @@ export interface TimelineEvent {
             }
           </div>
         }
-      </div>
+      </app-card>
     </section>
   `,
 })

@@ -15,6 +15,8 @@ import {
   UpdateMarketValueData,
 } from '../../../core/services/property-market-value.service';
 import { todayIso } from '../../../shared/format';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { FieldComponent } from '../../../shared/ui/field.component';
 
 const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint: string }[] = [
   { value: 'zillow', label: 'Zillow estimate', hint: 'Default for quick estimate entry' },
@@ -26,7 +28,7 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
 @Component({
   selector: 'app-market-value-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ButtonComponent, FieldComponent, ReactiveFormsModule],
   styles: `
     @media (max-width: 600px) {
       .form-grid {
@@ -34,31 +36,8 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
       }
     }
 
-    .form-group.full-width {
+    .full-width {
       grid-column: 1 / -1;
-    }
-
-    label {
-      font-size: 0.875rem;
-      font-weight: 600;
-      color: var(--slate-700);
-    }
-
-    input,
-    textarea {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      color: var(--slate-800);
-      font-family: inherit;
-      background: var(--white);
-
-      &:focus {
-        outline: none;
-        border-color: var(--blue-500);
-        box-shadow: 0 0 0 2px var(--focus-ring);
-      }
     }
 
     textarea {
@@ -72,21 +51,20 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
       gap: 0.75rem;
     }
 
-    .source-option {
-      border: 1px solid var(--slate-200);
+    /* Selectable option card: chip variant for state, layout stays local. */
+    button.source-option {
+      display: block;
+      height: 100%;
       border-radius: 0.5rem;
       padding: 0.875rem;
-      background: var(--white);
-      cursor: pointer;
-      transition:
-        border-color 0.15s,
-        box-shadow 0.15s,
-        background 0.15s;
+      text-align: left;
+      white-space: normal;
     }
 
-    .source-option.active {
-      border-color: var(--blue-700);
-      background: var(--blue-100);
+    button.source-option.ui-btn--active {
+      border-color: var(--brand-700);
+      background: var(--brand-soft);
+      color: var(--ink);
       box-shadow: 0 0 0 1px var(--focus-ring-soft);
     }
 
@@ -104,60 +82,31 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
       color: var(--slate-500);
       line-height: 1.4;
     }
-
-    .field-hint {
-      font-size: 0.75rem;
-      color: var(--slate-500);
-      margin: 0;
-    }
-
-    .btn-cancel {
-      padding: 0.5rem 1.25rem;
-      background: var(--white);
-      color: var(--slate-700);
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      cursor: pointer;
-
-      &:hover {
-        background: var(--slate-50);
-      }
-    }
-
-    .btn-save {
-      padding: 0.5rem 1.25rem;
-      background: var(--blue-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-
-      &:hover {
-        background: var(--blue-800);
-      }
-
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-    }
   `,
   template: `
     <form [formGroup]="form" (ngSubmit)="save()">
       <div class="form-grid">
-        <div class="form-group">
-          <label for="value_date">Date</label>
+        <app-field
+          label="Date"
+          forId="value_date"
+          [error]="
+            form.controls.value_date.invalid && form.controls.value_date.touched
+              ? 'Date is required.'
+              : null
+          "
+        >
           <input id="value_date" type="date" formControlName="value_date" />
-          @if (form.controls.value_date.invalid && form.controls.value_date.touched) {
-            <span class="error">Date is required.</span>
-          }
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="market_value">Market value ($)</label>
+        <app-field
+          label="Market value ($)"
+          forId="market_value"
+          [error]="
+            form.controls.market_value.invalid && form.controls.market_value.touched
+              ? 'A valid market value is required.'
+              : null
+          "
+        >
           <input
             id="market_value"
             type="number"
@@ -166,19 +115,17 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
             formControlName="market_value"
             placeholder="Enter estimate"
           />
-          @if (form.controls.market_value.invalid && form.controls.market_value.touched) {
-            <span class="error">A valid market value is required.</span>
-          }
-        </div>
+        </app-field>
 
-        <div class="form-group full-width">
-          <label>Value source</label>
+        <app-field class="full-width" label="Value source">
           <div class="source-grid">
             @for (source of valueSources; track source.value) {
               <button
+                app-button
+                variant="chip"
                 type="button"
                 class="source-option"
-                [class.active]="form.controls.source.value === source.value"
+                [active]="form.controls.source.value === source.value"
                 (click)="form.controls.source.setValue(source.value)"
               >
                 <span class="source-option-title">{{ source.label }}</span>
@@ -186,16 +133,15 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
               </button>
             }
           </div>
-        </div>
+        </app-field>
 
-        <div class="form-group full-width">
-          <label for="notes">Notes (optional)</label>
+        <app-field class="full-width" label="Notes (optional)" forId="notes">
           <textarea
             id="notes"
             formControlName="notes"
             placeholder="Add context like Zestimate link, appraisal date, or valuation notes"
           ></textarea>
-        </div>
+        </app-field>
       </div>
 
       @if (errorMsg()) {
@@ -203,8 +149,16 @@ const VALUE_SOURCES: { value: PropertyMarketValue['source']; label: string; hint
       }
 
       <div class="actions">
-        <button type="button" class="btn-cancel" (click)="cancelled.emit()">Cancel</button>
-        <button type="submit" class="btn-save" [disabled]="saving()">
+        <button app-button variant="secondary" type="button" (click)="cancelled.emit()">
+          Cancel
+        </button>
+        <button
+          app-button
+          variant="primary"
+          type="submit"
+          [disabled]="saving()"
+          [loading]="saving()"
+        >
           {{ saving() ? 'Saving…' : marketValue() ? 'Save changes' : 'Add value' }}
         </button>
       </div>

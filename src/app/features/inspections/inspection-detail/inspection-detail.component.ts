@@ -8,6 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { ButtonComponent } from '../../../shared/ui/button.component';
 import { DatePipe } from '@angular/common';
 import { NgIconComponent } from '@ng-icons/core';
 import { InspectionService } from '../../../core/services/inspection.service';
@@ -26,7 +27,7 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
 @Component({
   selector: 'app-inspection-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ModalComponent, LoadErrorComponent, DatePipe, NgIconComponent],
+  imports: [ButtonComponent, ModalComponent, LoadErrorComponent, DatePipe, NgIconComponent],
   styles: `
     :host {
       display: block;
@@ -283,17 +284,13 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
       <app-load-error what="this inspection" [detail]="loadError()" (retry)="retryLoad()" />
     }
     <div class="top-bar">
-      <button class="dhh-btn back-btn" (click)="back.emit()">
+      <button app-button variant="secondary" class="back-btn" (click)="back.emit()">
         <ng-icon name="heroChevronLeft" size="18" />
         Back to house
       </button>
       <h1>{{ inspection().title }}</h1>
       @if (canManage() && canReopen()) {
-        <button
-          class="dhh-btn dhh-btn--primary"
-          [disabled]="reopening()"
-          (click)="reopenInspection()"
-        >
+        <button app-button variant="primary" [disabled]="reopening()" (click)="reopenInspection()">
           <ng-icon name="heroPencilSquare" size="16" />
           {{ reopening() ? 'Reopening…' : 'Continue inspection' }}
         </button>
@@ -470,7 +467,7 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
 
     @if (lightboxUrl()) {
       <app-modal label="Photo" maxWidth="95vw" [bare]="true" (closed)="closeLightbox()">
-        <button class="dhh-btn lightbox-close" (click)="closeLightbox()">
+        <button app-button variant="secondary" class="lightbox-close" (click)="closeLightbox()">
           <ng-icon name="heroXMark" size="18" />
           Close photo
         </button>

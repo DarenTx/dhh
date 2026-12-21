@@ -17,32 +17,14 @@ import {
 } from '../../../core/services/guaranteed-payment.service';
 import { todayIso } from '../../../shared/format';
 import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { FieldComponent } from '../../../shared/ui/field.component';
 
 @Component({
   selector: 'app-guaranteed-payment-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ButtonComponent, FieldComponent],
   styles: `
-    label {
-      font-size: 0.875rem;
-      font-weight: 500;
-      color: var(--slate-700);
-    }
-    input,
-    textarea {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      color: var(--slate-800);
-      background: var(--white);
-      width: 100%;
-      box-sizing: border-box;
-      &:focus {
-        outline: 2px solid var(--blue-600);
-        outline-offset: -1px;
-      }
-    }
     textarea {
       resize: vertical;
       min-height: 4rem;
@@ -82,29 +64,6 @@ import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
       border-top: 1px solid var(--slate-200);
       margin-top: 0.5rem;
     }
-    .btn-cancel {
-      padding: 0.5rem 1rem;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      background: var(--white);
-      color: var(--slate-700);
-      font-size: 0.9375rem;
-      cursor: pointer;
-    }
-    .btn-submit {
-      padding: 0.5rem 1.25rem;
-      background: var(--brand-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      &:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-    }
     .server-error {
       padding: 0.625rem;
       background: var(--danger-soft);
@@ -121,15 +80,28 @@ import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
 
     <form class="form" [formGroup]="form" (ngSubmit)="submit()">
       <div class="row">
-        <div class="field">
-          <label for="work_date">Work Date *</label>
+        <app-field
+          label="Work Date *"
+          forId="work_date"
+          [error]="
+            form.get('work_date')?.touched && form.get('work_date')?.hasError('required')
+              ? 'Date is required.'
+              : null
+          "
+        >
           <input id="work_date" type="date" formControlName="work_date" />
-          @if (form.get('work_date')?.touched && form.get('work_date')?.hasError('required')) {
-            <span class="error-msg">Date is required.</span>
-          }
-        </div>
-        <div class="field">
-          <label for="hours_billed">Hours *</label>
+        </app-field>
+        <app-field
+          label="Hours *"
+          forId="hours_billed"
+          [error]="
+            form.get('hours_billed')?.touched && form.get('hours_billed')?.hasError('required')
+              ? 'Hours are required.'
+              : form.get('hours_billed')?.touched && form.get('hours_billed')?.hasError('max')
+                ? 'Cannot exceed 16 hours in a single day.'
+                : null
+          "
+        >
           <input
             id="hours_billed"
             type="number"
@@ -140,15 +112,7 @@ import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
             placeholder="0.00"
             (input)="updatePreview()"
           />
-          @if (
-            form.get('hours_billed')?.touched && form.get('hours_billed')?.hasError('required')
-          ) {
-            <span class="error-msg">Hours are required.</span>
-          }
-          @if (form.get('hours_billed')?.touched && form.get('hours_billed')?.hasError('max')) {
-            <span class="error-msg">Cannot exceed 16 hours in a single day.</span>
-          }
-        </div>
+        </app-field>
       </div>
 
       <div class="amount-preview">
@@ -168,20 +132,24 @@ import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
         </div>
       }
 
-      <div class="field">
-        <label for="work_description">Work Description *</label>
-        <textarea id="work_description" formControlName="work_description" rows="3"></textarea>
-        @if (
+      <app-field
+        label="Work Description *"
+        forId="work_description"
+        [error]="
           form.get('work_description')?.touched &&
           form.get('work_description')?.hasError('required')
-        ) {
-          <span class="error-msg">Description is required.</span>
-        }
-      </div>
+            ? 'Description is required.'
+            : null
+        "
+      >
+        <textarea id="work_description" formControlName="work_description" rows="3"></textarea>
+      </app-field>
 
       <div class="actions">
-        <button type="button" class="btn-cancel" (click)="cancelled.emit()">Cancel</button>
-        <button type="submit" class="btn-submit" [disabled]="saving()">
+        <button app-button variant="secondary" type="button" (click)="cancelled.emit()">
+          Cancel
+        </button>
+        <button app-button variant="primary" type="submit" [disabled]="saving()">
           {{ saving() ? 'Saving…' : payment() ? 'Save Changes' : 'Log Entry' }}
         </button>
       </div>

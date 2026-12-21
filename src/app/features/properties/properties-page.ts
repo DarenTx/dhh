@@ -10,11 +10,17 @@ import { PropertyStorageService } from '../../core/services/property-storage.ser
 import { BUCKETS } from '../../core/services/storage-primitives';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { ModalComponent } from '../../shared/components/modal/modal.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-properties-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ButtonComponent,
+    EmptyStateComponent,
+    PageHeaderComponent,
     ModalComponent,
     LoadErrorComponent,
     NgIconComponent,
@@ -23,53 +29,14 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
   ],
   styles: `
     .page-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.75rem;
       padding: 1.5rem 1.5rem 0;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.625rem;
+      margin-bottom: 0;
     }
 
     .filter-row {
       display: flex;
       gap: 0.5rem;
       padding: 1rem 1.5rem 0;
-    }
-
-    .filter-btn {
-      padding: 0.375rem 0.875rem;
-      border-radius: 9999px;
-      border: 1px solid var(--line);
-      background: var(--card);
-      font-size: 0.875rem;
-      font-weight: 500;
-      cursor: pointer;
-      color: var(--ink);
-      transition: all 0.15s;
-
-      &:hover {
-        background: var(--brand-soft);
-      }
-
-      &.active {
-        background: var(--ink);
-        color: var(--white);
-        border-color: var(--ink);
-      }
     }
 
     .grid {
@@ -79,30 +46,8 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
       padding: 1rem 1.5rem 4rem;
     }
 
-    .btn-add {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: var(--brand-700);
-      color: var(--white);
-      border: none;
-      border-radius: 999px;
-      font-size: 0.9375rem;
-      font-weight: 650;
-      cursor: pointer;
-      transition: background 0.15s;
-
-      &:hover {
-        background: var(--brand-600);
-      }
-    }
-
     .empty-state {
       grid-column: 1 / -1;
-      text-align: center;
-      padding: 3rem 1rem;
-      color: var(--muted);
     }
 
     .loading {
@@ -123,44 +68,41 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
     @if (loadError()) {
       <app-load-error what="your houses" [detail]="loadError()" (retry)="retryLoad()" />
     }
-    <div class="page-header">
-      <div>
-        <h1 class="dhh-page-title">Our houses</h1>
-        <p class="dhh-page-sub">
-          Tap a house to see who's renting it, what it rents for, and everything that's happened
-          there.
-        </p>
-      </div>
-      <div class="header-actions">
-        @if (canManage()) {
-          <button class="btn-add" (click)="openCreate()">
-            <ng-icon name="heroPlus" size="16" />
-            Add a house
-          </button>
-        }
-      </div>
-    </div>
+    <app-page-header
+      class="page-header"
+      title="Our houses"
+      subtitle="Tap a house to see who's renting it, what it rents for, and everything that's happened there."
+    >
+      @if (canManage()) {
+        <button app-button variant="primary" (click)="openCreate()">
+          <ng-icon name="heroPlus" size="16" />
+          Add a house
+        </button>
+      }
+    </app-page-header>
 
     <div class="filter-row">
-      <button class="filter-btn" [class.active]="filter() === 'all'" (click)="filter.set('all')">
+      <button app-button variant="chip" [active]="filter() === 'all'" (click)="filter.set('all')">
         All {{ allProperties().length }}
       </button>
       <button
-        class="filter-btn"
-        [class.active]="filter() === 'occupied'"
+        app-button
+        variant="chip"
+        [active]="filter() === 'occupied'"
         (click)="filter.set('occupied')"
       >
         Rented
       </button>
       <button
-        class="filter-btn"
-        [class.active]="filter() === 'vacant'"
+        app-button
+        variant="chip"
+        [active]="filter() === 'vacant'"
         (click)="filter.set('vacant')"
       >
         Vacant
       </button>
       @for (city of cities(); track city) {
-        <button class="filter-btn" [class.active]="filter() === city" (click)="filter.set(city)">
+        <button app-button variant="chip" [active]="filter() === city" (click)="filter.set(city)">
           {{ city }}
         </button>
       }
@@ -170,7 +112,7 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
       @if (loading()) {
         <p class="loading">Loading our houses…</p>
       } @else if (visible().length === 0) {
-        <p class="empty-state">No houses match that filter.</p>
+        <app-empty-state class="empty-state" message="No houses match that filter." />
       } @else {
         @for (p of visible(); track p.id) {
           <app-property-card [property]="p" [signedPhotoUrl]="signedUrls()[p.id] || null" />

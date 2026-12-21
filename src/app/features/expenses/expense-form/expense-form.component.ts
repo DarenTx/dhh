@@ -29,13 +29,15 @@ import {
   ExpenseExtractionResult,
 } from '../../../core/services/ai-extraction.service';
 import { todayIso } from '../../../shared/format';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { FieldComponent } from '../../../shared/ui/field.component';
 
 type WizardStep = 1 | 2 | 3;
 
 @Component({
   selector: 'app-expense-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, NgIconComponent, CurrencyPipe],
+  imports: [ReactiveFormsModule, NgIconComponent, CurrencyPipe, ButtonComponent, FieldComponent],
   styles: `
     .wizard-steps {
       display: flex;
@@ -51,7 +53,7 @@ type WizardStep = 1 | 2 | 3;
       color: var(--slate-600);
 
       &.active {
-        color: var(--blue-700);
+        color: var(--brand-700);
         font-weight: 600;
       }
       &.done {
@@ -72,7 +74,7 @@ type WizardStep = 1 | 2 | 3;
       font-weight: 700;
 
       .active & {
-        background: var(--blue-700);
+        background: var(--brand-700);
         color: var(--white);
       }
       .done & {
@@ -106,8 +108,8 @@ type WizardStep = 1 | 2 | 3;
 
       &:hover,
       &.dragover {
-        border-color: var(--blue-400);
-        background: var(--blue-100);
+        border-color: var(--brand-500);
+        background: var(--brand-soft);
       }
     }
 
@@ -151,16 +153,6 @@ type WizardStep = 1 | 2 | 3;
       font-size: 0.875rem;
     }
 
-    .evidence-remove {
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: var(--danger);
-      padding: 0;
-      display: flex;
-      align-items: center;
-    }
-
     .loading-state {
       display: flex;
       flex-direction: column;
@@ -174,33 +166,9 @@ type WizardStep = 1 | 2 | 3;
       width: 2rem;
       height: 2rem;
       border: 3px solid var(--slate-200);
-      border-top-color: var(--blue-700);
+      border-top-color: var(--brand-700);
       border-radius: 50%;
       animation: spin 0.75s linear infinite;
-    }
-
-    .btn-small {
-      padding: 0.35rem 0.75rem;
-      border: 1px solid var(--slate-300);
-      background: var(--white);
-      color: var(--slate-800);
-      border-radius: 0.375rem;
-      font-size: 0.8125rem;
-      cursor: pointer;
-
-      &:hover {
-        background: var(--slate-100);
-      }
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-    }
-
-    .hint {
-      font-size: 0.8125rem;
-      color: var(--slate-700);
-      margin: 0.375rem 0 0;
     }
 
     .warn-msg {
@@ -208,37 +176,14 @@ type WizardStep = 1 | 2 | 3;
       color: var(--amber-700);
     }
 
-    label {
-      font-size: 0.875rem;
-      font-weight: 500;
-      color: var(--slate-700);
-    }
-
-    input,
-    select,
-    textarea {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      color: var(--slate-800);
-      background: var(--white);
-      width: 100%;
-      box-sizing: border-box;
-
-      &:focus {
-        outline: 2px solid var(--blue-600);
-        outline-offset: -1px;
-      }
-
-      &.invalid {
-        border-color: var(--danger);
-      }
-    }
-
     textarea {
       resize: vertical;
       min-height: 4rem;
+    }
+    input.invalid,
+    select.invalid,
+    textarea.invalid {
+      border-color: var(--danger);
     }
 
     .row {
@@ -290,51 +235,6 @@ type WizardStep = 1 | 2 | 3;
       margin-top: 1.25rem;
     }
 
-    .btn-secondary {
-      padding: 0.5rem 1rem;
-      background: var(--slate-100);
-      color: var(--slate-700);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      cursor: pointer;
-
-      &:hover {
-        background: var(--slate-200);
-      }
-    }
-
-    .btn-primary {
-      padding: 0.5rem 1.25rem;
-      background: var(--blue-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-
-      &:hover {
-        background: var(--blue-800);
-      }
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-    }
-
-    .spinner {
-      display: inline-block;
-      width: 0.875rem;
-      height: 0.875rem;
-      border: 2px solid rgba(255, 255, 255, 0.4);
-      border-top-color: var(--white);
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
-      vertical-align: text-bottom;
-      margin-right: 0.25rem;
-    }
-
     @keyframes spin {
       to {
         transform: rotate(360deg);
@@ -374,8 +274,9 @@ type WizardStep = 1 | 2 | 3;
               <div class="evidence-item">
                 <span>{{ f.name }}</span>
                 <button
+                  app-button
+                  variant="icon-danger"
                   type="button"
-                  class="evidence-remove"
                   (click)="removeFile($index)"
                   aria-label="Remove"
                 >
@@ -417,10 +318,13 @@ type WizardStep = 1 | 2 | 3;
         }
 
         <div class="btn-row">
-          <button type="button" class="btn-secondary" (click)="cancelled.emit()">Cancel</button>
+          <button app-button variant="secondary" type="button" (click)="cancelled.emit()">
+            Cancel
+          </button>
           <button
+            app-button
+            variant="primary"
             type="button"
-            class="btn-primary"
             [disabled]="pendingFiles().length === 0"
             (click)="proceedFromUpload()"
           >
@@ -433,20 +337,33 @@ type WizardStep = 1 | 2 | 3;
     @if (step() === 2) {
       <form class="form" [formGroup]="form" (ngSubmit)="submitExpenseForm()">
         <div class="row">
-          <div class="field">
-            <label for="date">Date *</label>
+          <app-field
+            label="Date *"
+            forId="date"
+            [error]="
+              form.get('date')?.touched && form.get('date')?.hasError('required')
+                ? 'Date is required.'
+                : null
+            "
+          >
             <input
               id="date"
               type="date"
               formControlName="date"
               [class.invalid]="form.get('date')?.touched && form.get('date')?.invalid"
             />
-            @if (form.get('date')?.touched && form.get('date')?.hasError('required')) {
-              <span class="error-msg">Date is required.</span>
-            }
-          </div>
-          <div class="field">
-            <label for="amount">Amount ($) *</label>
+          </app-field>
+          <app-field
+            label="Amount ($) *"
+            forId="amount"
+            [error]="
+              form.get('amount')?.touched && form.get('amount')?.hasError('required')
+                ? 'Amount is required.'
+                : form.get('amount')?.touched && form.get('amount')?.hasError('min')
+                  ? 'Amount must be greater than 0.'
+                  : null
+            "
+          >
             <input
               id="amount"
               type="number"
@@ -456,31 +373,28 @@ type WizardStep = 1 | 2 | 3;
               placeholder="0.00"
               [class.invalid]="form.get('amount')?.touched && form.get('amount')?.invalid"
             />
-            @if (form.get('amount')?.touched && form.get('amount')?.hasError('required')) {
-              <span class="error-msg">Amount is required.</span>
-            }
-            @if (form.get('amount')?.touched && form.get('amount')?.hasError('min')) {
-              <span class="error-msg">Amount must be greater than 0.</span>
-            }
-          </div>
+          </app-field>
         </div>
 
-        <div class="field">
-          <label for="description">Description *</label>
+        <app-field
+          label="Description *"
+          forId="description"
+          [error]="
+            form.get('description')?.touched && form.get('description')?.hasError('required')
+              ? 'Description is required.'
+              : null
+          "
+        >
           <textarea
             id="description"
             formControlName="description"
             rows="2"
             [class.invalid]="form.get('description')?.touched && form.get('description')?.invalid"
           ></textarea>
-          @if (form.get('description')?.touched && form.get('description')?.hasError('required')) {
-            <span class="error-msg">Description is required.</span>
-          }
-        </div>
+        </app-field>
 
         <div class="row">
-          <div class="field">
-            <label for="irs_category_id">IRS Category *</label>
+          <app-field label="IRS Category *" forId="irs_category_id">
             <select
               id="irs_category_id"
               formControlName="irs_category_id"
@@ -494,9 +408,17 @@ type WizardStep = 1 | 2 | 3;
                 <option [value]="cat.id">{{ cat.name }}</option>
               }
             </select>
-          </div>
-          <div class="field">
-            <label for="subcategory_id">Sub-category *</label>
+          </app-field>
+          <app-field
+            label="Sub-category *"
+            forId="subcategory_id"
+            [error]="
+              form.get('subcategory_id')?.touched &&
+              form.get('subcategory_id')?.hasError('required')
+                ? 'Sub-category is required.'
+                : null
+            "
+          >
             <select
               id="subcategory_id"
               formControlName="subcategory_id"
@@ -509,17 +431,18 @@ type WizardStep = 1 | 2 | 3;
                 <option [value]="sub.id">{{ sub.name }}</option>
               }
             </select>
-            @if (
-              form.get('subcategory_id')?.touched &&
-              form.get('subcategory_id')?.hasError('required')
-            ) {
-              <span class="error-msg">Sub-category is required.</span>
-            }
-          </div>
+          </app-field>
         </div>
 
-        <div class="field">
-          <label for="property_id">Property *</label>
+        <app-field
+          label="Property *"
+          forId="property_id"
+          [error]="
+            form.get('property_id')?.touched && form.get('property_id')?.hasError('required')
+              ? 'Property or LLC is required.'
+              : null
+          "
+        >
           <select
             id="property_id"
             formControlName="property_id"
@@ -531,10 +454,7 @@ type WizardStep = 1 | 2 | 3;
               <option [value]="prop.id">{{ prop.address_line1 }}</option>
             }
           </select>
-          @if (form.get('property_id')?.touched && form.get('property_id')?.hasError('required')) {
-            <span class="error-msg">Property or LLC is required.</span>
-          }
-        </div>
+        </app-field>
 
         @if (expenseFormError()) {
           <p class="error-msg">{{ expenseFormError() }}</p>
@@ -545,15 +465,17 @@ type WizardStep = 1 | 2 | 3;
         }
         <div class="btn-row">
           @if (expense()) {
-            <button type="button" class="btn-secondary" (click)="cancelled.emit()">Cancel</button>
-            <button type="submit" class="btn-primary" [disabled]="saving()">
+            <button app-button variant="secondary" type="button" (click)="cancelled.emit()">
+              Cancel
+            </button>
+            <button app-button variant="primary" type="submit" [disabled]="saving()">
               {{ saving() ? 'Saving…' : 'Save Changes' }}
             </button>
           } @else {
-            <button type="button" class="btn-secondary" (click)="step.set(1)">
+            <button app-button variant="secondary" type="button" (click)="step.set(1)">
               ← Back to Upload
             </button>
-            <button type="submit" class="btn-primary">Next: Confirm & Save</button>
+            <button app-button variant="primary" type="submit">Next: Confirm & Save</button>
           }
         </div>
       </form>
@@ -587,10 +509,10 @@ type WizardStep = 1 | 2 | 3;
         }
 
         <div class="btn-row">
-          <button type="button" class="btn-secondary" (click)="step.set(2)">
+          <button app-button variant="secondary" type="button" (click)="step.set(2)">
             ← Back to Expense
           </button>
-          <button class="btn-primary" [disabled]="saving()" (click)="save()">
+          <button app-button variant="primary" [disabled]="saving()" (click)="save()">
             {{ saving() ? 'Saving…' : 'Log Expense' }}
           </button>
         </div>

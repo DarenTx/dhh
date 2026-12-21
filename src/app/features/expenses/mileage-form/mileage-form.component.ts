@@ -20,6 +20,8 @@ import { ExpenseCategoryService } from '../../../core/services/expense-category.
 import { PropertyService, Property } from '../../../core/services/property.service';
 import { todayIso } from '../../../shared/format';
 import { mileageAmount, mileageRateForDate, mileageRateLabel } from '../../../core/config';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { FieldComponent } from '../../../shared/ui/field.component';
 
 /** IRS category "Auto and travel"; subcategory looked up by name. */
 const AUTO_AND_TRAVEL_CATEGORY_ID = 2;
@@ -28,38 +30,12 @@ const MILEAGE_SUBCATEGORY_NAME = 'Mileage reimbursement';
 @Component({
   selector: 'app-mileage-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, NgIconComponent],
+  imports: [ReactiveFormsModule, NgIconComponent, ButtonComponent, FieldComponent],
   styles: `
     .form {
       display: flex;
       flex-direction: column;
       gap: 1rem;
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
-    }
-    label {
-      font-size: 0.875rem;
-      font-weight: 500;
-      color: var(--slate-700);
-    }
-    input,
-    select,
-    textarea {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      color: var(--slate-800);
-      background: var(--white);
-      width: 100%;
-      box-sizing: border-box;
-      &:focus {
-        outline: 2px solid var(--brand-700);
-        outline-offset: -1px;
-      }
     }
     textarea {
       resize: vertical;
@@ -89,10 +65,6 @@ const MILEAGE_SUBCATEGORY_NAME = 'Mileage reimbursement';
       color: var(--muted);
       margin: 0;
     }
-    .error-msg {
-      font-size: 0.8125rem;
-      color: var(--danger-dark);
-    }
     .actions {
       display: flex;
       gap: 0.75rem;
@@ -100,32 +72,6 @@ const MILEAGE_SUBCATEGORY_NAME = 'Mileage reimbursement';
       padding-top: 0.5rem;
       border-top: 1px solid var(--slate-200);
       margin-top: 0.5rem;
-    }
-    .btn-cancel {
-      padding: 0.5rem 1rem;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      background: var(--white);
-      color: var(--slate-700);
-      font-size: 0.9375rem;
-      cursor: pointer;
-    }
-    .btn-submit {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1.25rem;
-      background: var(--brand-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      &:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
     }
     .server-error {
       padding: 0.625rem;
@@ -143,8 +89,15 @@ const MILEAGE_SUBCATEGORY_NAME = 'Mileage reimbursement';
 
     <form class="form" [formGroup]="form" (ngSubmit)="submit()">
       <div class="row">
-        <div class="field">
-          <label for="mileage_date">Trip Date *</label>
+        <app-field
+          label="Trip Date *"
+          forId="mileage_date"
+          [error]="
+            form.get('date')?.touched && form.get('date')?.hasError('required')
+              ? 'Date is required.'
+              : null
+          "
+        >
           <input
             id="mileage_date"
             type="date"
@@ -152,12 +105,16 @@ const MILEAGE_SUBCATEGORY_NAME = 'Mileage reimbursement';
             (input)="updatePreview()"
             (change)="updatePreview()"
           />
-          @if (form.get('date')?.touched && form.get('date')?.hasError('required')) {
-            <span class="error-msg">Date is required.</span>
-          }
-        </div>
-        <div class="field">
-          <label for="miles">Miles *</label>
+        </app-field>
+        <app-field
+          label="Miles *"
+          forId="miles"
+          [error]="
+            form.get('miles')?.touched && form.get('miles')?.invalid
+              ? 'Enter the miles driven.'
+              : null
+          "
+        >
           <input
             id="miles"
             type="number"
@@ -167,10 +124,7 @@ const MILEAGE_SUBCATEGORY_NAME = 'Mileage reimbursement';
             placeholder="0.0"
             (input)="updatePreview()"
           />
-          @if (form.get('miles')?.touched && form.get('miles')?.invalid) {
-            <span class="error-msg">Enter the miles driven.</span>
-          }
-        </div>
+        </app-field>
       </div>
 
       <div class="amount-preview">
@@ -184,32 +138,37 @@ const MILEAGE_SUBCATEGORY_NAME = 'Mileage reimbursement';
         for the same trip. No receipt needed; this log entry is the record.
       </p>
 
-      <div class="field">
-        <label for="mileage_description">Purpose *</label>
+      <app-field
+        label="Purpose *"
+        forId="mileage_description"
+        [error]="
+          form.get('description')?.touched && form.get('description')?.hasError('required')
+            ? 'Purpose is required (the IRS wants it in the log).'
+            : null
+        "
+      >
         <textarea
           id="mileage_description"
           formControlName="description"
           rows="2"
           placeholder="e.g. Fort Worth to Yukon — 512 S 3rd inspection, round trip"
         ></textarea>
-        @if (form.get('description')?.touched && form.get('description')?.hasError('required')) {
-          <span class="error-msg">Purpose is required (the IRS wants it in the log).</span>
-        }
-      </div>
+      </app-field>
 
-      <div class="field">
-        <label for="mileage_property_id">Property</label>
+      <app-field label="Property" forId="mileage_property_id">
         <select id="mileage_property_id" formControlName="property_id">
           <option value="">LLC-wide</option>
           @for (property of properties(); track property.id) {
             <option [value]="property.id">{{ property.address_line1 }}</option>
           }
         </select>
-      </div>
+      </app-field>
 
       <div class="actions">
-        <button type="button" class="btn-cancel" (click)="cancelled.emit()">Cancel</button>
-        <button type="submit" class="btn-submit" [disabled]="saving()">
+        <button app-button variant="secondary" type="button" (click)="cancelled.emit()">
+          Cancel
+        </button>
+        <button app-button variant="primary" type="submit" [disabled]="saving()">
           <ng-icon name="heroCheck" size="15" />
           {{ saving() ? 'Saving…' : expense() ? 'Save Changes' : 'Log Mileage' }}
         </button>

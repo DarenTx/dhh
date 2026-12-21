@@ -20,6 +20,10 @@ import { AdminService } from '../../core/services/admin.service';
 import { groupByMonth } from '../../shared/format';
 import { ModalComponent } from '../../shared/components/modal/modal.component';
 import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../core/config';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { BadgeComponent } from '../../shared/ui/badge.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
 interface MonthGroup {
   year: number;
@@ -40,21 +44,14 @@ interface MonthGroup {
     LoadErrorComponent,
     NgIconComponent,
     GuaranteedPaymentFormComponent,
+    ButtonComponent,
+    BadgeComponent,
+    EmptyStateComponent,
+    PageHeaderComponent,
   ],
   styles: `
-    .page-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.75rem;
+    app-page-header {
       padding: 1.5rem 1.5rem 0;
-    }
-    h1 {
-      margin: 0;
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--slate-800);
     }
 
     .accordion {
@@ -124,7 +121,7 @@ interface MonthGroup {
         box-shadow 0.12s;
       gap: 1rem;
       &:hover {
-        border-color: var(--blue-200);
+        border-color: var(--brand-border);
         box-shadow: 0 1px 4px rgb(0 0 0 / 0.06);
       }
     }
@@ -157,37 +154,10 @@ interface MonthGroup {
       font-weight: 600;
       color: var(--slate-800);
     }
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.125rem 0.5rem;
-      border-radius: 9999px;
-      font-size: 0.75rem;
-      font-weight: 600;
-    }
 
-    .empty-state {
-      padding: 3rem 1.5rem;
-      text-align: center;
-      color: var(--slate-600);
-    }
     .loading {
       padding: 2rem 1.5rem;
       color: var(--slate-500);
-    }
-
-    .btn-add {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: var(--brand-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
     }
 
     h2 {
@@ -201,27 +171,24 @@ interface MonthGroup {
     @if (loadError()) {
       <app-load-error what="guaranteed payments" [detail]="loadError()" (retry)="retryLoad()" />
     }
-    <div class="page-header">
-      <div>
-        <h1>Guaranteed Payments</h1>
-        <p style="color:#718096;margin:0.25rem 0 0">
-          Family hours, paid at \${{ hourlyRate.toFixed(2) }}/hour.
-        </p>
-      </div>
+    <app-page-header
+      title="Guaranteed Payments"
+      [subtitle]="'Family hours, paid at $' + hourlyRate.toFixed(2) + '/hour.'"
+    >
       @if (canManage()) {
-        <button class="btn-add" (click)="showForm.set(true)">
+        <button app-button variant="primary" (click)="showForm.set(true)">
           <ng-icon name="heroPlus" size="16" />
           Log entry
         </button>
       }
-    </div>
+    </app-page-header>
 
     @if (loading()) {
       <p class="loading">Loading…</p>
     } @else {
       <div class="accordion">
         @if (months().length === 0) {
-          <p class="empty-state">No guaranteed payment entries yet.</p>
+          <app-empty-state message="No guaranteed payment entries yet." />
         }
         @for (grp of months(); track grp.label) {
           <div>
@@ -260,9 +227,19 @@ interface MonthGroup {
                       }
                     </div>
                     <div class="gp-right">
-                      <span class="status-badge status-{{ entry.status }}">
+                      <app-badge
+                        [variant]="
+                          entry.status === 'approved'
+                            ? 'success'
+                            : entry.status === 'pending'
+                              ? 'warn'
+                              : entry.status === 'rejected'
+                                ? 'danger'
+                                : 'neutral'
+                        "
+                      >
                         {{ entry.status }}
-                      </span>
+                      </app-badge>
                       <span class="gp-hours">
                         {{ entry.hours_billed }} hrs · \${{ entryAmount(entry).toFixed(2) }}
                       </span>

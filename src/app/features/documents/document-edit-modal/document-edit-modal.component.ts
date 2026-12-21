@@ -15,12 +15,17 @@ import {
   UpdateDocumentPayload,
 } from '../../../core/services/document.service';
 import { PropertyService, Property } from '../../../core/services/property.service';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { FieldComponent } from '../../../shared/ui/field.component';
 
 @Component({
   selector: 'app-document-edit-modal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, NgIconComponent],
+  imports: [ReactiveFormsModule, NgIconComponent, ButtonComponent, FieldComponent],
   styles: `
+    app-field {
+      margin-bottom: 1rem;
+    }
     .modal-header {
       display: flex;
       align-items: center;
@@ -33,88 +38,15 @@ import { PropertyService, Property } from '../../../core/services/property.servi
       font-weight: 700;
       color: var(--slate-800);
     }
-    .close-btn {
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: var(--slate-500);
-      padding: 0.25rem;
-      display: flex;
-      align-items: center;
-      &:hover {
-        color: var(--slate-800);
-      }
-    }
-    .form-field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
-      margin-bottom: 1rem;
-    }
-    label {
-      font-size: 0.875rem;
-      font-weight: 600;
-      color: var(--slate-700);
-    }
-    input,
-    textarea,
-    select {
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      padding: 0.5rem 0.75rem;
-      font-size: 0.9375rem;
-      color: var(--slate-800);
-      background: var(--white);
-      width: 100%;
-      box-sizing: border-box;
-      &:focus {
-        outline: none;
-        border-color: var(--blue-400);
-        box-shadow: 0 0 0 3px var(--focus-ring);
-      }
-    }
     textarea {
       resize: vertical;
       min-height: 80px;
-    }
-    .field-error {
-      font-size: 0.8125rem;
-      color: var(--danger);
     }
     .form-actions {
       display: flex;
       justify-content: flex-end;
       gap: 0.75rem;
       margin-top: 1.5rem;
-    }
-    .btn-cancel {
-      padding: 0.5rem 1.25rem;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      background: var(--white);
-      color: var(--slate-700);
-      font-size: 0.9375rem;
-      cursor: pointer;
-      &:hover {
-        background: var(--slate-50);
-      }
-    }
-    .btn-save {
-      padding: 0.5rem 1.25rem;
-      border: none;
-      border-radius: 0.375rem;
-      background: var(--blue-700);
-      color: var(--white);
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-      &:hover:not(:disabled) {
-        background: var(--blue-800);
-      }
     }
     .error-msg {
       color: var(--danger);
@@ -125,51 +57,53 @@ import { PropertyService, Property } from '../../../core/services/property.servi
   template: `
     <div class="modal-header">
       <h2>Edit HouseDocument</h2>
-      <button class="close-btn" type="button" (click)="cancelled.emit()">
+      <button app-button variant="icon" type="button" aria-label="Close" (click)="cancelled.emit()">
         <ng-icon name="heroXMark" size="20" />
       </button>
     </div>
 
     <form [formGroup]="form" (ngSubmit)="onSave()">
-      <div class="form-field">
-        <label for="doc-title">Title</label>
+      <app-field
+        label="Title"
+        forId="doc-title"
+        [error]="
+          form.controls.title.invalid && form.controls.title.touched ? 'Title is required.' : null
+        "
+      >
         <input
           id="doc-title"
           type="text"
           formControlName="title"
           placeholder="HouseDocument title"
         />
-        @if (form.controls.title.invalid && form.controls.title.touched) {
-          <span class="field-error">Title is required.</span>
-        }
-      </div>
+      </app-field>
 
-      <div class="form-field">
-        <label for="doc-desc">Description</label>
+      <app-field label="Description" forId="doc-desc">
         <textarea
           id="doc-desc"
           formControlName="description"
           placeholder="Brief description of this document"
         ></textarea>
-      </div>
+      </app-field>
 
-      <div class="form-field">
-        <label for="doc-property">Property</label>
+      <app-field label="Property" forId="doc-property">
         <select id="doc-property" formControlName="property_id">
           <option [value]="null">LLC</option>
           @for (prop of properties(); track prop.id) {
             <option [value]="prop.id">{{ prop.address_line1 }}</option>
           }
         </select>
-      </div>
+      </app-field>
 
       @if (saveError()) {
         <p class="error-msg">{{ saveError() }}</p>
       }
 
       <div class="form-actions">
-        <button class="btn-cancel" type="button" (click)="cancelled.emit()">Cancel</button>
-        <button class="btn-save" type="submit" [disabled]="form.invalid || saving()">
+        <button app-button variant="secondary" type="button" (click)="cancelled.emit()">
+          Cancel
+        </button>
+        <button app-button variant="primary" type="submit" [disabled]="form.invalid || saving()">
           {{ saving() ? 'Saving…' : 'Save' }}
         </button>
       </div>

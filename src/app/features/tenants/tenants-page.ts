@@ -15,11 +15,17 @@ import { RoleService } from '../../core/role/role.service';
 import { TenantFormComponent } from '../properties/tenant-form/tenant-form.component';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { ModalComponent } from '../../shared/components/modal/modal.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-tenants-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ButtonComponent,
+    EmptyStateComponent,
+    PageHeaderComponent,
     ModalComponent,
     LoadErrorComponent,
     RouterLink,
@@ -30,18 +36,7 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
   styles: `
     .page-header {
       padding: 1.25rem 1.5rem 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 1.375rem;
-      font-weight: 700;
-      color: var(--slate-800);
+      margin-bottom: 0;
     }
 
     .toolbar {
@@ -62,7 +57,7 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
 
       &:focus {
         outline: none;
-        border-color: var(--blue-500);
+        border-color: var(--brand-500);
         box-shadow: 0 0 0 2px var(--focus-ring-strong);
       }
     }
@@ -89,7 +84,7 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
         box-shadow 0.15s;
 
       &:hover {
-        border-color: var(--blue-200);
+        border-color: var(--brand-border);
         box-shadow: 0 1px 4px rgb(0 0 0 / 0.06);
       }
     }
@@ -106,29 +101,6 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
       margin: 0;
     }
 
-    .btn-primary {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: var(--blue-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      white-space: nowrap;
-
-      &:hover {
-        background: var(--blue-800);
-      }
-    }
-
-    .empty {
-      padding: 2rem 1.5rem;
-      color: var(--slate-600);
-    }
     .loading {
       padding: 2rem 1.5rem;
       color: var(--slate-500);
@@ -145,15 +117,14 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
     @if (loadError()) {
       <app-load-error what="tenants" [detail]="loadError()" (retry)="retryLoad()" />
     }
-    <div class="page-header">
-      <h1>Tenants</h1>
+    <app-page-header class="page-header" title="Tenants">
       @if (canManage()) {
-        <button class="btn-primary" (click)="showForm.set(true)">
+        <button app-button variant="primary" (click)="showForm.set(true)">
           <ng-icon name="heroPlus" size="16" />
           Add tenant
         </button>
       }
-    </div>
+    </app-page-header>
 
     <div class="toolbar">
       <input
@@ -168,9 +139,9 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
     @if (loading()) {
       <p class="loading">Loading tenants…</p>
     } @else if (filtered().length === 0) {
-      <p class="empty">
-        {{ searchQuery() ? 'No tenants match your search.' : 'No tenants yet.' }}
-      </p>
+      <app-empty-state
+        [message]="searchQuery() ? 'No tenants match your search.' : 'No tenants yet.'"
+      />
     } @else {
       <div class="tenant-list">
         @for (tenant of filtered(); track tenant.id) {

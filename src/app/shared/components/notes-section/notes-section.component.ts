@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { EmptyStateComponent } from '../../ui/empty-state.component';
+import { ButtonComponent } from '../../ui/button.component';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { AuthenticationService } from '../../../core/auth/authentication.service';
@@ -10,7 +12,7 @@ import { dateTime } from '../../format';
 @Component({
   selector: 'app-notes-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, FormsModule],
+  imports: [EmptyStateComponent, ButtonComponent, LoadErrorComponent, FormsModule],
   styles: `
     :host {
       display: block;
@@ -66,20 +68,6 @@ import { dateTime } from '../../format';
       word-break: break-word;
     }
 
-    .deactivate-btn {
-      background: none;
-      border: none;
-      cursor: pointer;
-      font-size: 0.75rem;
-      color: var(--slate-600);
-      padding: 0;
-      line-height: 1;
-
-      &:hover {
-        color: var(--danger);
-      }
-    }
-
     .empty-state {
       color: var(--slate-600);
       font-size: 0.9375rem;
@@ -106,7 +94,7 @@ import { dateTime } from '../../format';
 
       &:focus {
         outline: none;
-        border-color: var(--blue-500);
+        border-color: var(--brand-500);
         box-shadow: 0 0 0 2px var(--focus-ring);
       }
     }
@@ -114,27 +102,6 @@ import { dateTime } from '../../format';
     .add-note-actions {
       display: flex;
       justify-content: flex-end;
-    }
-
-    .submit-btn {
-      padding: 0.5rem 1.25rem;
-      background: var(--blue-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.15s;
-
-      &:hover:not(:disabled) {
-        background: var(--blue-800);
-      }
-
-      &:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
     }
   `,
   template: `
@@ -144,9 +111,9 @@ import { dateTime } from '../../format';
     <h3 class="notes-header">Notes</h3>
 
     @if (loading()) {
-      <p class="empty-state">Loading…</p>
+      <app-empty-state message="Loading…" />
     } @else if (notes().length === 0) {
-      <p class="empty-state">No notes yet.</p>
+      <app-empty-state message="No notes yet." />
     } @else {
       <ul class="note-list">
         @for (note of notes(); track note.id) {
@@ -156,7 +123,8 @@ import { dateTime } from '../../format';
               <span class="note-time">{{ dateTime(note.created_at) }}</span>
               @if (canManage()) {
                 <button
-                  class="deactivate-btn"
+                  app-button
+                  variant="icon-danger"
                   title="Remove note"
                   (click)="deactivate(note)"
                   [disabled]="saving()"
@@ -174,7 +142,12 @@ import { dateTime } from '../../format';
     <div class="add-note">
       <textarea placeholder="Add a note…" [(ngModel)]="newContent" [disabled]="saving()"></textarea>
       <div class="add-note-actions">
-        <button class="submit-btn" (click)="addNote()" [disabled]="saving() || !newContent.trim()">
+        <button
+          app-button
+          variant="primary"
+          (click)="addNote()"
+          [disabled]="saving() || !newContent.trim()"
+        >
           {{ saving() ? 'Saving…' : 'Add Note' }}
         </button>
       </div>

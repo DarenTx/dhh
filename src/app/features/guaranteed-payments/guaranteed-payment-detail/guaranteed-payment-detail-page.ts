@@ -24,6 +24,8 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { GuaranteedPaymentFormComponent } from '../guaranteed-payment-form/guaranteed-payment-form.component';
 import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { CardComponent } from '../../../shared/ui/card.component';
 
 @Component({
   selector: 'app-guaranteed-payment-detail-page',
@@ -34,48 +36,19 @@ import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
     ModalComponent,
     LoadErrorComponent,
     NgIconComponent,
+    ButtonComponent,
+    CardComponent,
   ],
   styles: `
+    .page > button[app-button] {
+      margin-bottom: 1.25rem;
+    }
+    app-card {
+      margin-bottom: 1rem;
+    }
     .page {
       padding: 1.5rem;
       max-width: 40rem;
-    }
-    .back-btn {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: var(--slate-700);
-      font-size: 0.875rem;
-      padding: 0;
-      margin-bottom: 1.25rem;
-    }
-    h1 {
-      margin: 0 0 0.25rem;
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--slate-800);
-    }
-    .meta {
-      color: var(--slate-500);
-      font-size: 0.9375rem;
-      margin-bottom: 1.5rem;
-    }
-
-    .card {
-      background: var(--white);
-      border: 1px solid var(--slate-200);
-      border-radius: 0.75rem;
-      padding: 1.25rem;
-      margin-bottom: 1rem;
-    }
-    .card-title {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--slate-800);
-      margin: 0 0 1rem;
     }
 
     .expense-header {
@@ -96,15 +69,6 @@ import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
       margin: 0;
     }
 
-    .section-label {
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--slate-600);
-      margin: 0 0 0.75rem;
-    }
-
     .detail-grid {
       display: grid;
       grid-template-columns: max-content 1fr;
@@ -119,15 +83,6 @@ import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
       color: var(--slate-800);
     }
 
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.25rem 0.625rem;
-      border-radius: 9999px;
-      font-size: 0.8125rem;
-      font-weight: 600;
-    }
-
     .action-row {
       display: flex;
       gap: 0.75rem;
@@ -135,133 +90,13 @@ import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
       padding-top: 1rem;
       border-top: 1px solid var(--slate-100);
     }
-    .btn-edit {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: var(--white);
-      color: var(--blue-700);
-      border: 1px solid var(--blue-200);
-      border-radius: 0.375rem;
-      font-size: 0.875rem;
-      cursor: pointer;
-      &:hover {
-        background: var(--blue-50);
-      }
-    }
-    .btn-delete {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: var(--white);
-      color: var(--danger-dark);
-      border: 1px solid var(--danger-border);
-      border-radius: 0.375rem;
-      font-size: 0.875rem;
-      cursor: pointer;
-      &:hover {
-        background: var(--danger-soft);
-      }
-    }
-
-    .modal h3 {
-      margin: 0 0 1.25rem;
-      font-size: 1.125rem;
-      font-weight: 700;
-      color: var(--slate-800);
-    }
-
-    .field label {
-      font-size: 0.875rem;
-      font-weight: 500;
-      color: var(--slate-700);
-    }
-    .field input,
-    .field textarea {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      color: var(--slate-800);
-      background: var(--white);
-      width: 100%;
-      box-sizing: border-box;
-      &:focus {
-        outline: 2px solid var(--blue-600);
-        outline-offset: -1px;
-      }
-      &.invalid {
-        border-color: var(--danger);
-      }
-    }
-    .form-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-    }
-    .btn-row {
-      display: flex;
-      gap: 0.75rem;
-      justify-content: flex-end;
-      margin-top: 0.5rem;
-    }
-    .btn-secondary {
-      padding: 0.5rem 1rem;
-      background: var(--slate-100);
-      color: var(--slate-700);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      cursor: pointer;
-    }
-    .btn-primary {
-      padding: 0.5rem 1.25rem;
-      background: var(--brand-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-    }
-    .btn-danger {
-      padding: 0.5rem 1.25rem;
-      background: var(--danger);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    .confirm-body {
-      font-size: 0.9375rem;
-      color: var(--slate-700);
-      margin-bottom: 1.5rem;
-      line-height: 1.5;
-    }
-    .server-error {
-      padding: 0.625rem;
-      background: var(--danger-soft);
-      border: 1px solid var(--danger-border);
-      border-radius: 0.375rem;
-      color: var(--danger-dark);
-      font-size: 0.875rem;
-      margin-bottom: 0.75rem;
-    }
   `,
   template: `
     @if (loadError()) {
       <app-load-error what="this entry" [detail]="loadError()" (retry)="retryLoad()" />
     }
     <div class="page">
-      <button class="back-btn" (click)="back()">
+      <button app-button variant="link" (click)="back()">
         <ng-icon name="heroChevronLeft" size="16" />
         Back to Guaranteed Payments
       </button>
@@ -271,7 +106,7 @@ import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
       } @else if (!payment()) {
         <p style="color:var(--slate-500)">Entry not found.</p>
       } @else {
-        <div class="card">
+        <app-card>
           <div class="expense-header">
             <p class="expense-title">{{ submitterName() ?? 'Unknown Submitter' }}</p>
             <p class="expense-amount">
@@ -301,20 +136,25 @@ import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../../core/config';
           @if (canEdit() || canDelete()) {
             <div class="action-row">
               @if (canEdit()) {
-                <button class="btn-edit" (click)="openEdit()">
+                <button app-button variant="ghost" size="sm" (click)="openEdit()">
                   <ng-icon name="heroPencilSquare" size="14" />
                   Edit
                 </button>
               }
               @if (canDelete()) {
-                <button class="btn-delete" (click)="showDeleteConfirm.set(true)">
+                <button
+                  app-button
+                  variant="danger-ghost"
+                  size="sm"
+                  (click)="showDeleteConfirm.set(true)"
+                >
                   <ng-icon name="heroTrash" size="14" />
                   Delete
                 </button>
               }
             </div>
           }
-        </div>
+        </app-card>
       }
     </div>
 

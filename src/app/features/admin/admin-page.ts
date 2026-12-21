@@ -1,4 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
+import { BadgeComponent } from '../../shared/ui/badge.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { NgIconComponent } from '@ng-icons/core';
 import { AuthenticationService } from '../../core/auth/authentication.service';
@@ -8,7 +11,13 @@ import { map } from 'rxjs';
 @Component({
   selector: 'app-admin-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, NgIconComponent],
+  imports: [
+    PageHeaderComponent,
+    BadgeComponent,
+    ButtonComponent,
+    ReactiveFormsModule,
+    NgIconComponent,
+  ],
   styles: `
     :host {
       display: block;
@@ -116,7 +125,7 @@ import { map } from 'rxjs';
       outline: none;
 
       &:focus {
-        border-color: var(--blue-500);
+        border-color: var(--brand-500);
         box-shadow: 0 0 0 3px var(--focus-ring);
       }
     }
@@ -142,19 +151,6 @@ import { map } from 'rxjs';
         opacity: 0.6;
         cursor: not-allowed;
       }
-    }
-
-    .btn-danger {
-      background: var(--danger-light);
-      color: var(--white);
-      font-size: 0.8125rem;
-      padding: 0.25rem 0.625rem;
-    }
-    .btn-success {
-      background: var(--green-light);
-      color: var(--white);
-      font-size: 0.8125rem;
-      padding: 0.25rem 0.625rem;
     }
 
     .avatar {
@@ -201,9 +197,7 @@ import { map } from 'rxjs';
     }
   `,
   template: `
-    <div class="page-header">
-      <h1>Admin</h1>
-    </div>
+    <app-page-header title="Admin" />
 
     <div class="section">
       <h2>Users</h2>
@@ -241,31 +235,35 @@ import { map } from 'rxjs';
                   </div>
                 </td>
                 <td>
-                  <span
-                    class="badge"
-                    [class.badge-admin]="user.role === 'admin'"
-                    [class.badge-manager]="user.role === 'manager'"
-                    [class.badge-view-only]="user.role === 'view_only'"
-                    >{{ user.role }}</span
+                  <app-badge
+                    [variant]="
+                      user.role === 'admin'
+                        ? 'info'
+                        : user.role === 'manager'
+                          ? 'success'
+                          : 'purple'
+                    "
+                    >{{ user.role }}</app-badge
                   >
                 </td>
                 <td>
-                  <span
-                    class="badge"
-                    [class.badge-active]="user.is_active"
-                    [class.badge-inactive]="!user.is_active"
-                    >{{ user.is_active ? 'Active' : 'Inactive' }}</span
-                  >
+                  <app-badge [variant]="user.is_active ? 'success' : 'danger'">{{
+                    user.is_active ? 'Active' : 'Inactive'
+                  }}</app-badge>
                 </td>
                 <td>
                   @if (user.user_id !== currentUserId()) {
                     @if (user.is_active) {
-                      <button class="btn btn-danger" (click)="deactivate(user)">Deactivate</button>
+                      <button app-button variant="danger" (click)="deactivate(user)">
+                        Deactivate
+                      </button>
                     } @else {
-                      <button class="btn btn-success" (click)="reactivate(user)">Reactivate</button>
+                      <button app-button variant="primary" (click)="reactivate(user)">
+                        Reactivate
+                      </button>
                     }
                   } @else {
-                    <button class="btn btn-danger" disabled>Deactivate</button>
+                    <button app-button variant="danger" disabled>Deactivate</button>
                   }
                 </td>
               </tr>
@@ -313,7 +311,7 @@ import { map } from 'rxjs';
             </select>
           </div>
 
-          <button class="btn btn-primary" type="submit" [disabled]="submitting()">
+          <button app-button variant="primary" type="submit" [disabled]="submitting()">
             <ng-icon name="heroEnvelope" size="16" />
             {{ submitting() ? 'Sending…' : 'Send Invite' }}
           </button>

@@ -23,6 +23,11 @@ import {
   GuaranteedPayment,
 } from '../../core/services/guaranteed-payment.service';
 import { HOURLY_RATE_USD, guaranteedPaymentAmount, mileageRateLabel } from '../../core/config';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { BadgeComponent } from '../../shared/ui/badge.component';
+import { CardComponent } from '../../shared/ui/card.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
 interface MonthGroup {
   year: number;
@@ -43,21 +48,15 @@ interface MonthGroup {
     ExpenseFormComponent,
     MileageFormComponent,
     RouterLink,
+    ButtonComponent,
+    BadgeComponent,
+    CardComponent,
+    EmptyStateComponent,
+    PageHeaderComponent,
   ],
   styles: `
-    .page-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.75rem;
+    app-page-header {
       padding: 1.5rem 1.5rem 0;
-    }
-    h1 {
-      margin: 0;
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--ink);
     }
 
     .nav-row {
@@ -65,26 +64,6 @@ interface MonthGroup {
       align-items: center;
       gap: 0.75rem;
       padding: 1rem 1.5rem 0;
-    }
-    .nav-btn {
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: var(--ink);
-      display: flex;
-      align-items: center;
-      padding: 0.25rem;
-      &:disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
-      }
-    }
-    .month-label {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--ink);
-      min-width: 8rem;
-      text-align: center;
     }
 
     .accordion {
@@ -187,42 +166,10 @@ interface MonthGroup {
       font-weight: 600;
       color: var(--ink);
     }
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.125rem 0.5rem;
-      border-radius: 9999px;
-      font-size: 0.75rem;
-      font-weight: 600;
-    }
 
-    .empty-state {
-      padding: 3rem 1.5rem;
-      text-align: center;
-      color: var(--muted);
-    }
     .loading {
       padding: 2rem 1.5rem;
       color: var(--muted);
-    }
-
-    .header-actions {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-    .btn-add {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: var(--brand-700);
-      color: var(--white);
-      border: none;
-      border-radius: 999px;
-      font-size: 0.9375rem;
-      font-weight: 650;
-      cursor: pointer;
     }
 
     .section {
@@ -237,7 +184,7 @@ interface MonthGroup {
       display: grid;
       gap: 1rem;
     }
-    .owed-card .big {
+    .owed-list .big {
       font-size: 1.3125rem;
       font-weight: 740;
       margin: 0 0 0.25rem;
@@ -317,7 +264,7 @@ interface MonthGroup {
       font-weight: 760;
       margin: 0.125rem 0 0.25rem;
     }
-    .bank-total .big {
+    .bank-total-amount {
       font-size: 2.25rem;
       font-weight: 800;
       margin: 0.125rem 0 0.25rem;
@@ -350,40 +297,35 @@ interface MonthGroup {
     @if (loadError()) {
       <app-load-error what="expenses" [detail]="loadError()" (retry)="retryLoad()" />
     }
-    <div class="page-header">
-      <div>
-        <h1 class="dhh-page-title">Money</h1>
-        <p class="dhh-page-sub">
-          Only what needs a decision, up top. Details are here when you want them.
-        </p>
-      </div>
+    <app-page-header
+      title="Money"
+      subtitle="Only what needs a decision, up top. Details are here when you want them."
+    >
       @if (canManage()) {
-        <div class="header-actions">
-          <button class="btn-add" (click)="showMileageForm.set(true)">
-            <ng-icon name="heroTruck" size="16" />
-            Log mileage
-          </button>
-          <button class="btn-add" (click)="showForm.set(true)">
-            <ng-icon name="heroPlus" size="16" />
-            Log expense
-          </button>
-        </div>
+        <button app-button variant="primary" (click)="showMileageForm.set(true)">
+          <ng-icon name="heroTruck" size="16" />
+          Log mileage
+        </button>
+        <button app-button variant="primary" (click)="showForm.set(true)">
+          <ng-icon name="heroPlus" size="16" />
+          Log expense
+        </button>
       }
-    </div>
+    </app-page-header>
 
     <div class="section">
       <h2>Owed to family</h2>
       @if (owedByPerson().length === 0) {
-        <div class="dhh-card">
+        <app-card>
           <p style="margin:0">
             <strong>All settled.</strong>
             <span style="color:var(--muted)">Nobody is waiting on a reimbursement.</span>
           </p>
-        </div>
+        </app-card>
       } @else {
         <div class="owed-list">
           @for (person of owedByPerson(); track person.name) {
-            <div class="dhh-card owed-card">
+            <app-card>
               <p class="dhh-kicker">Reimbursement owed</p>
               <p class="big">{{ person.name }} — {{ money(person.total) }}</p>
               <p style="color:var(--muted);margin:0">
@@ -393,12 +335,13 @@ interface MonthGroup {
               </p>
               <div class="owed-actions">
                 <button
-                  class="dhh-btn"
+                  app-button
+                  variant="secondary"
                   (click)="expandedOwed.set(expandedOwed() === person.name ? null : person.name)"
                 >
                   {{ expandedOwed() === person.name ? 'Hide items' : 'See items' }}
                 </button>
-                <button class="dhh-btn dhh-btn--primary" (click)="markPersonReimbursed(person)">
+                <button app-button variant="primary" (click)="markPersonReimbursed(person)">
                   <ng-icon name="heroCheck" size="15" /> Mark all reimbursed
                 </button>
               </div>
@@ -415,7 +358,7 @@ interface MonthGroup {
                   }
                 </div>
               }
-            </div>
+            </app-card>
           }
         </div>
       }
@@ -427,46 +370,46 @@ interface MonthGroup {
     <div class="section">
       <h2>This year</h2>
       <div class="totals">
-        <div class="dhh-card">
+        <app-card>
           <p class="dhh-kicker">Expenses</p>
           <p class="big">\${{ yearTotal().toFixed(0) }}</p>
           <p style="color:var(--muted);margin:0">{{ yearCount() }} entries in {{ currentYear }}</p>
-        </div>
-        <div class="dhh-card">
+        </app-card>
+        <app-card>
           <p class="dhh-kicker">Approved</p>
           <p class="big">\${{ yearApprovedTotal().toFixed(0) }}</p>
           <p style="color:var(--muted);margin:0">expenses approved this year</p>
-        </div>
-        <div class="dhh-card">
+        </app-card>
+        <app-card>
           <p class="dhh-kicker">Hours</p>
           <p class="big">
             <a routerLink="/guaranteed-payments" style="color:inherit">Guaranteed payments</a>
           </p>
           <p style="color:var(--muted);margin:0">family hours and payouts live there</p>
-        </div>
+        </app-card>
       </div>
     </div>
 
     @if (bankAccounts().length > 0) {
       <div class="section">
         <h2>Relay bank</h2>
-        <div class="dhh-card bank-total" style="margin-bottom:1rem">
+        <app-card style="margin-bottom:1rem">
           <p class="dhh-kicker">Total across all Relay accounts</p>
-          <p class="big">
+          <p class="big bank-total-amount">
             {{ money(bankTotal()) }}
           </p>
-        </div>
+        </app-card>
         <div class="bank-grid">
           @for (acct of bankAccounts(); track acct.account_id) {
-            <div class="dhh-card">
+            <app-card>
               <p class="dhh-kicker">{{ shortAccount(acct.name) }} ··{{ acct.mask }}</p>
               <p class="big">
                 {{ money(acct.current) }}
               </p>
-            </div>
+            </app-card>
           }
         </div>
-        <div class="dhh-card">
+        <app-card>
           <p class="dhh-kicker">Recent bank activity</p>
           @for (t of bankTxns(); track t.id) {
             <div class="bank-row">
@@ -482,7 +425,7 @@ interface MonthGroup {
               </span>
             </div>
           }
-        </div>
+        </app-card>
       </div>
     }
 
@@ -492,7 +435,7 @@ interface MonthGroup {
     } @else {
       <div class="accordion">
         @if (months().length === 0) {
-          <p class="empty-state">No expenses logged yet.</p>
+          <app-empty-state message="No expenses logged yet." />
         }
         @for (grp of months(); track grp.label) {
           <div>
@@ -543,13 +486,9 @@ interface MonthGroup {
                       </span>
                     </div>
                     <div class="expense-right">
-                      <span
-                        class="status-badge status-{{
-                          expense.reimbursed_at ? 'reimbursed' : 'owed'
-                        }}"
-                      >
+                      <app-badge [variant]="expense.reimbursed_at ? 'success' : 'warn'">
                         {{ expense.reimbursed_at ? 'reimbursed' : 'owed' }}
-                      </span>
+                      </app-badge>
                       <span class="expense-amount">{{ money(expense.amount) }}</span>
                     </div>
                   </a>

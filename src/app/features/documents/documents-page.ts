@@ -11,6 +11,10 @@ import { openAsyncUrl } from '../../shared/open-external';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ModalComponent } from '../../shared/components/modal/modal.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { BadgeComponent } from '../../shared/ui/badge.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
 @Component({
   selector: 'app-documents-page',
@@ -23,46 +27,19 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
     NgIconComponent,
     DocumentUploadWizardComponent,
     DocumentEditModalComponent,
+    ButtonComponent,
+    BadgeComponent,
+    EmptyStateComponent,
+    PageHeaderComponent,
   ],
   styles: `
-    .page-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    app-page-header {
       padding: 1.5rem 1.5rem 0;
-    }
-    h1 {
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--slate-800);
-      margin: 0;
-    }
-    .btn-add {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: var(--blue-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      &:hover {
-        background: var(--blue-800);
-      }
     }
     .loading {
       color: var(--slate-500);
       font-size: 0.9375rem;
       padding: 1rem 1.5rem;
-    }
-    .empty-state {
-      text-align: center;
-      color: var(--slate-600);
-      padding: 3rem 1.5rem;
-      font-size: 0.9375rem;
     }
     .content {
       padding: 1rem 1.5rem 4rem;
@@ -112,59 +89,14 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
       color: var(--slate-500);
       margin-top: 0.25rem;
     }
-    .property-badge {
-      display: inline-block;
-      padding: 0.125rem 0.5rem;
-      border-radius: 9999px;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      background: var(--blue-100);
-      color: var(--blue-700);
-    }
-    .property-llc {
-      background: var(--green-soft);
-      color: var(--green-800);
-    }
     .row-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem;
     }
-    .btn-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.375rem;
-      min-height: 2.25rem;
-      padding: 0.375rem 0.75rem;
-      font-size: 0.875rem;
-      font-weight: 600;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      background: var(--white);
-      cursor: pointer;
-      color: var(--slate-700);
-      &:hover {
-        background: var(--slate-50);
-      }
-    }
-    .btn-icon-danger {
-      color: var(--danger);
-      border-color: var(--danger-bg-soft);
-      &:hover {
-        background: var(--danger-soft);
-      }
-    }
-    .btn-icon-primary {
-      color: var(--blue-700);
-      border-color: var(--blue-200);
-      &:hover {
-        background: var(--blue-100);
-      }
-    }
 
     @media (max-width: 639px) {
-      .page-header {
+      app-page-header {
         padding: 1rem 1rem 0;
       }
       .content {
@@ -237,20 +169,19 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
     @if (loadError()) {
       <app-load-error what="documents" [detail]="loadError()" (retry)="retryLoad()" />
     }
-    <div class="page-header">
-      <h1>Documents</h1>
+    <app-page-header title="Documents">
       @if (canManage()) {
-        <button class="btn-add" (click)="showWizard.set(true)">
+        <button app-button variant="primary" (click)="showWizard.set(true)">
           <ng-icon name="heroPlus" size="16" />
           Add HouseDocument
         </button>
       }
-    </div>
+    </app-page-header>
 
     @if (loading()) {
       <p class="loading">Loading…</p>
     } @else if (documents().length === 0) {
-      <p class="empty-state">No documents uploaded yet.</p>
+      <app-empty-state message="No documents uploaded yet." />
     } @else {
       <div class="content">
         <div class="table-wrap">
@@ -274,20 +205,28 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
                   </td>
                   <td>
                     @if (doc.property) {
-                      <span class="property-badge">{{ doc.property.address_line1 }}</span>
+                      <app-badge variant="info">{{ doc.property.address_line1 }}</app-badge>
                     } @else {
-                      <span class="property-badge property-llc">LLC</span>
+                      <app-badge variant="success">LLC</app-badge>
                     }
                   </td>
                   <td>{{ doc.created_at | date: 'MMM d, y' }}</td>
                   <td>
                     <div class="row-actions">
-                      <button class="btn-icon btn-icon-primary" title="View" (click)="onView(doc)">
+                      <button
+                        app-button
+                        variant="ghost"
+                        size="sm"
+                        title="View"
+                        (click)="onView(doc)"
+                      >
                         <ng-icon name="heroEye" size="16" />
                         View
                       </button>
                       <button
-                        class="btn-icon btn-icon-primary"
+                        app-button
+                        variant="ghost"
+                        size="sm"
                         title="Download"
                         (click)="onDownload(doc)"
                       >
@@ -295,12 +234,20 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
                         Download
                       </button>
                       @if (canManage()) {
-                        <button class="btn-icon" title="Edit" (click)="editingDocument.set(doc)">
+                        <button
+                          app-button
+                          variant="secondary"
+                          size="sm"
+                          title="Edit"
+                          (click)="editingDocument.set(doc)"
+                        >
                           <ng-icon name="heroPencil" size="16" />
                           Edit
                         </button>
                         <button
-                          class="btn-icon btn-icon-danger"
+                          app-button
+                          variant="danger-ghost"
+                          size="sm"
                           title="Delete"
                           (click)="onDelete(doc)"
                         >

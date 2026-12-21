@@ -11,11 +11,13 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Lease, LeaseService, CreateLeaseData } from '../../../core/services/lease.service';
 import { PropertyStorageService } from '../../../core/services/property-storage.service';
 import { BUCKETS } from '../../../core/services/storage-primitives';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { FieldComponent } from '../../../shared/ui/field.component';
 
 @Component({
   selector: 'app-lease-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ButtonComponent, FieldComponent, ReactiveFormsModule],
   styles: `
     @media (max-width: 600px) {
       .form-grid {
@@ -23,7 +25,7 @@ import { BUCKETS } from '../../../core/services/storage-primitives';
       }
     }
 
-    .form-group.full-width {
+    .full-width {
       grid-column: 1 / -1;
     }
 
@@ -31,23 +33,6 @@ import { BUCKETS } from '../../../core/services/storage-primitives';
       font-size: 0.875rem;
       font-weight: 600;
       color: var(--slate-700);
-    }
-
-    input,
-    select {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      color: var(--slate-800);
-      font-family: inherit;
-      background: var(--white);
-
-      &:focus {
-        outline: none;
-        border-color: var(--blue-500);
-        box-shadow: 0 0 0 2px var(--focus-ring);
-      }
     }
 
     input[type='file'] {
@@ -81,77 +66,47 @@ import { BUCKETS } from '../../../core/services/storage-primitives';
       color: var(--slate-500);
       margin: 0;
     }
-
-    .doc-link {
-      font-size: 0.8125rem;
-      color: var(--blue-700);
-      text-decoration: none;
-      width: fit-content;
-    }
-
-    .doc-link:hover {
-      text-decoration: underline;
-    }
-
-    .btn-cancel {
-      padding: 0.5rem 1.25rem;
-      background: var(--white);
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      cursor: pointer;
-      color: var(--slate-700);
-
-      &:hover {
-        background: var(--slate-50);
-      }
-    }
-
-    .btn-submit {
-      padding: 0.5rem 1.25rem;
-      background: var(--blue-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-
-      &:hover:not(:disabled) {
-        background: var(--blue-800);
-      }
-      &:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-    }
   `,
   template: `
     <form [formGroup]="form" (ngSubmit)="submit()">
       <div class="form-grid">
-        <div class="form-group">
-          <label for="start">Start date *</label>
+        <app-field
+          label="Start date *"
+          forId="start"
+          [error]="
+            form.controls.start_date.invalid && form.controls.start_date.touched
+              ? 'Start date is required'
+              : null
+          "
+        >
           <input id="start" type="date" formControlName="start_date" />
-          @if (form.controls.start_date.invalid && form.controls.start_date.touched) {
-            <span class="error">Start date is required</span>
-          }
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="end">End date</label>
+        <app-field label="End date" forId="end">
           <input id="end" type="date" formControlName="end_date" />
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="rent">Monthly rent *</label>
+        <app-field
+          label="Monthly rent *"
+          forId="rent"
+          [error]="
+            form.controls.monthly_rent.invalid && form.controls.monthly_rent.touched
+              ? 'Monthly rent is required'
+              : null
+          "
+        >
           <input id="rent" type="number" min="0" step="0.01" formControlName="monthly_rent" />
-          @if (form.controls.monthly_rent.invalid && form.controls.monthly_rent.touched) {
-            <span class="error">Monthly rent is required</span>
-          }
-        </div>
+        </app-field>
 
-        <div class="form-group">
-          <label for="deposit">Security deposit *</label>
+        <app-field
+          label="Security deposit *"
+          forId="deposit"
+          [error]="
+            form.controls.security_deposit.invalid && form.controls.security_deposit.touched
+              ? 'Security deposit is required'
+              : null
+          "
+        >
           <input
             id="deposit"
             type="number"
@@ -159,10 +114,7 @@ import { BUCKETS } from '../../../core/services/storage-primitives';
             step="0.01"
             formControlName="security_deposit"
           />
-          @if (form.controls.security_deposit.invalid && form.controls.security_deposit.touched) {
-            <span class="error">Security deposit is required</span>
-          }
-        </div>
+        </app-field>
 
         <div class="form-group">
           <label>Status</label>
@@ -172,8 +124,7 @@ import { BUCKETS } from '../../../core/services/storage-primitives';
           </label>
         </div>
 
-        <div class="form-group full-width">
-          <label for="doc-upload">Lease document</label>
+        <app-field class="full-width" label="Lease document" forId="doc-upload">
           <input
             id="doc-upload"
             type="file"
@@ -184,11 +135,18 @@ import { BUCKETS } from '../../../core/services/storage-primitives';
             <p class="field-hint">Selected file: {{ selectedDocumentName() }}</p>
           }
           @if (existingDocumentUrl()) {
-            <a class="doc-link" [href]="existingDocumentUrl()" target="_blank" rel="noopener">
+            <a
+              app-button
+              variant="link"
+              size="sm"
+              [href]="existingDocumentUrl()"
+              target="_blank"
+              rel="noopener"
+            >
               View current lease document
             </a>
           }
-        </div>
+        </app-field>
       </div>
 
       @if (serverError()) {
@@ -196,8 +154,16 @@ import { BUCKETS } from '../../../core/services/storage-primitives';
       }
 
       <div class="actions">
-        <button type="button" class="btn-cancel" (click)="cancelled.emit()">Cancel</button>
-        <button type="submit" class="btn-submit" [disabled]="saving()">
+        <button app-button variant="secondary" type="button" (click)="cancelled.emit()">
+          Cancel
+        </button>
+        <button
+          app-button
+          variant="primary"
+          type="submit"
+          [disabled]="saving()"
+          [loading]="saving()"
+        >
           {{ saving() ? 'Saving…' : lease() ? 'Save changes' : 'Create lease' }}
         </button>
       </div>

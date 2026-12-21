@@ -4,12 +4,14 @@ import { NgIconComponent } from '@ng-icons/core';
 import { Lease } from '../../../core/services/lease.service';
 import { Tenant } from '../../../core/services/tenant.service';
 import { PROPERTY_TAB_STYLES } from './tab-styles';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { CardComponent } from '../../../shared/ui/card.component';
 
 /** One lease with its tenants (was duplicated in overview + leases tabs). */
 @Component({
   selector: 'app-lease-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, DatePipe, TitleCasePipe, NgIconComponent],
+  imports: [ButtonComponent, CardComponent, CurrencyPipe, DatePipe, TitleCasePipe, NgIconComponent],
   styles: [
     PROPERTY_TAB_STYLES,
     `
@@ -33,39 +35,10 @@ import { PROPERTY_TAB_STYLES } from './tab-styles';
         font-size: 0.875rem;
         color: var(--slate-500);
       }
-      .doc-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.375rem;
-        margin-top: 0.75rem;
-        font-size: 0.875rem;
-        color: var(--blue-700);
-        text-decoration: none;
-        font-weight: 500;
-      }
-      .doc-link:hover {
-        text-decoration: underline;
-      }
-      .btn-ghost {
-        display: flex;
-        align-items: center;
-        gap: 0.25rem;
-        padding: 0.25rem 0.6rem;
-        background: none;
-        border: 1px solid var(--slate-200);
-        border-radius: 0.375rem;
-        font-size: 0.8125rem;
-        font-weight: 500;
-        color: var(--slate-700);
-        cursor: pointer;
-      }
-      .btn-ghost:hover {
-        background: var(--slate-50);
-      }
     `,
   ],
   template: `
-    <div class="lease-card" [class.compact]="compact()">
+    <app-card padding="sm" class="lease-card" [class.compact]="compact()">
       <h3>Lease — {{ lease().status | titlecase }}</h3>
       <div class="lease-meta">
         <span>Start: {{ lease().start_date | date: 'mediumDate' }}</span>
@@ -101,7 +74,14 @@ import { PROPERTY_TAB_STYLES } from './tab-styles';
         style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:0.75rem"
       >
         @if (documentLink()) {
-          <a class="doc-link" [href]="documentLink()" target="_blank" rel="noopener">
+          <a
+            app-button
+            variant="link"
+            size="sm"
+            [href]="documentLink()"
+            target="_blank"
+            rel="noopener"
+          >
             <ng-icon name="heroDocument" size="14" />
             View lease document
           </a>
@@ -111,26 +91,18 @@ import { PROPERTY_TAB_STYLES } from './tab-styles';
 
         @if (canManage()) {
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-            <button
-              class="btn-primary"
-              style="padding:0.375rem 0.75rem;font-size:0.8125rem"
-              (click)="editLease.emit(lease())"
-            >
+            <button app-button variant="primary" size="sm" (click)="editLease.emit(lease())">
               <ng-icon name="heroPencilSquare" size="14" />
               Edit Lease
             </button>
-            <button
-              class="btn-ghost"
-              style="padding:0.375rem 0.75rem;font-size:0.8125rem"
-              (click)="editTenants.emit(lease())"
-            >
+            <button app-button variant="ghost" size="sm" (click)="editTenants.emit(lease())">
               <ng-icon name="heroUsers" size="14" />
               Edit Tenants
             </button>
           </div>
         }
       </div>
-    </div>
+    </app-card>
   `,
 })
 export class LeaseCardComponent {

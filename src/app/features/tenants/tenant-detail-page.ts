@@ -9,6 +9,10 @@ import { NotesSectionComponent } from '../../shared/components/notes-section/not
 import { TenantFormComponent } from '../properties/tenant-form/tenant-form.component';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { ModalComponent } from '../../shared/components/modal/modal.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { CardComponent } from '../../shared/ui/card.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 
 type TabId = 'info' | 'leases' | 'notes';
 
@@ -22,6 +26,10 @@ const TABS: { id: TabId; label: string }[] = [
   selector: 'app-tenant-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ButtonComponent,
+    CardComponent,
+    EmptyStateComponent,
+    PageHeaderComponent,
     ModalComponent,
     LoadErrorComponent,
     RouterLink,
@@ -37,63 +45,20 @@ const TABS: { id: TabId; label: string }[] = [
       padding: 1rem 1.5rem 0;
       font-size: 0.875rem;
       color: var(--slate-500);
-
-      a {
-        color: var(--blue-700);
-        text-decoration: none;
-        &:hover {
-          text-decoration: underline;
-        }
-      }
     }
 
     .header {
       padding: 0.75rem 1.5rem 0;
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 1.375rem;
-      font-weight: 700;
-      color: var(--slate-800);
+      margin-bottom: 0;
     }
 
     .tab-bar {
       display: flex;
-      gap: 0;
+      gap: 0.5rem;
       border-bottom: 1px solid var(--slate-200);
-      padding: 0 1.5rem;
+      padding: 0 1.5rem 0.75rem;
       margin-top: 1rem;
       overflow-x: auto;
-    }
-
-    .tab-btn {
-      padding: 0.625rem 1rem;
-      background: none;
-      border: none;
-      border-bottom: 2px solid transparent;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      color: var(--slate-500);
-      cursor: pointer;
-      white-space: nowrap;
-      transition:
-        color 0.15s,
-        border-color 0.15s;
-      margin-bottom: -1px;
-
-      &:hover {
-        color: var(--slate-800);
-      }
-      &.active {
-        color: var(--blue-700);
-        border-bottom-color: var(--blue-700);
-      }
     }
 
     .tab-content {
@@ -127,10 +92,6 @@ const TABS: { id: TabId; label: string }[] = [
     }
 
     .lease-card {
-      background: var(--white);
-      border: 1px solid var(--slate-200);
-      border-radius: 0.5rem;
-      padding: 1rem;
       margin-bottom: 0.75rem;
     }
 
@@ -148,28 +109,6 @@ const TABS: { id: TabId; label: string }[] = [
       gap: 0.5rem 1.5rem;
     }
 
-    .btn-primary {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.5rem 1rem;
-      background: var(--blue-700);
-      color: var(--white);
-      border: none;
-      border-radius: 0.375rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      white-space: nowrap;
-
-      &:hover {
-        background: var(--blue-800);
-      }
-    }
-
-    .empty {
-      color: var(--slate-600);
-    }
     .loading {
       color: var(--slate-500);
     }
@@ -186,7 +125,7 @@ const TABS: { id: TabId; label: string }[] = [
       <app-load-error what="this tenant" [detail]="loadError()" (retry)="retryLoad()" />
     }
     <nav class="breadcrumb">
-      <a routerLink="/tenants">Tenants</a>
+      <a app-button variant="link" size="sm" routerLink="/tenants">Tenants</a>
       <span>/</span>
       <span>{{ tenant() ? tenant()!.first_name + ' ' + tenant()!.last_name : 'Loading…' }}</span>
     </nav>
@@ -196,21 +135,21 @@ const TABS: { id: TabId; label: string }[] = [
     } @else if (!tenant()) {
       <p style="padding: 2rem 1.5rem; color: var(--danger);">Tenant not found.</p>
     } @else {
-      <div class="header">
-        <h1>{{ tenant()!.first_name }} {{ tenant()!.last_name }}</h1>
+      <app-page-header class="header" [title]="tenant()!.first_name + ' ' + tenant()!.last_name">
         @if (canManage()) {
-          <button class="btn-primary" (click)="showForm.set(true)">
+          <button app-button variant="primary" (click)="showForm.set(true)">
             <ng-icon name="heroPencilSquare" size="16" />
             Edit
           </button>
         }
-      </div>
+      </app-page-header>
 
       <div class="tab-bar">
         @for (tab of tabs; track tab.id) {
           <button
-            class="tab-btn"
-            [class.active]="activeTab() === tab.id"
+            app-button
+            variant="chip"
+            [active]="activeTab() === tab.id"
             (click)="activeTab.set(tab.id)"
           >
             {{ tab.label }}
@@ -247,10 +186,10 @@ const TABS: { id: TabId; label: string }[] = [
             @if (leasesLoading()) {
               <p class="loading">Loading lease history…</p>
             } @else if (leases().length === 0) {
-              <p class="empty">No lease history.</p>
+              <app-empty-state message="No lease history." />
             } @else {
               @for (lease of leases(); track lease.id) {
-                <div class="lease-card">
+                <app-card padding="sm" class="lease-card">
                   <h3>
                     <a [routerLink]="['/properties', lease.property_id]">
                       {{ lease.property_id }}
@@ -263,7 +202,7 @@ const TABS: { id: TabId; label: string }[] = [
                       <span>End: {{ lease.end_date }}</span>
                     }
                   </div>
-                </div>
+                </app-card>
               }
             }
           }

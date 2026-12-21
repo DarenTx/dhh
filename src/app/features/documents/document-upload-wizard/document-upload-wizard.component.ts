@@ -9,14 +9,19 @@ import {
 } from '../../../core/services/ai-extraction.service';
 import { PropertyService, Property } from '../../../core/services/property.service';
 import { switchMap, map, forkJoin } from 'rxjs';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { FieldComponent } from '../../../shared/ui/field.component';
 
 type WizardStep = 1 | 2;
 
 @Component({
   selector: 'app-document-upload-wizard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, NgIconComponent],
+  imports: [ReactiveFormsModule, NgIconComponent, ButtonComponent, FieldComponent],
   styles: `
+    app-field {
+      margin-bottom: 1rem;
+    }
     .wizard-steps {
       display: flex;
       align-items: center;
@@ -30,7 +35,7 @@ type WizardStep = 1 | 2;
       font-size: 0.875rem;
       color: var(--slate-600);
       &.active {
-        color: var(--blue-700);
+        color: var(--brand-700);
         font-weight: 600;
       }
       &.done {
@@ -67,18 +72,6 @@ type WizardStep = 1 | 2;
       font-weight: 700;
       color: var(--slate-800);
     }
-    .close-btn {
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: var(--slate-500);
-      padding: 0.25rem;
-      display: flex;
-      align-items: center;
-      &:hover {
-        color: var(--slate-800);
-      }
-    }
     .drop-zone {
       display: flex;
       flex-direction: column;
@@ -94,8 +87,8 @@ type WizardStep = 1 | 2;
         background 0.15s;
       &:hover,
       &.dragover {
-        border-color: var(--blue-400);
-        background: var(--blue-100);
+        border-color: var(--brand-500);
+        background: var(--brand-soft);
       }
     }
     .drop-zone input[type='file'] {
@@ -132,76 +125,15 @@ type WizardStep = 1 | 2;
       color: var(--slate-800);
       padding: 0.125rem 0;
     }
-    .form-field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
-      margin-bottom: 1rem;
-    }
-    label {
-      font-size: 0.875rem;
-      font-weight: 600;
-      color: var(--slate-700);
-    }
-    input,
-    textarea,
-    select {
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      padding: 0.5rem 0.75rem;
-      font-size: 0.9375rem;
-      color: var(--slate-800);
-      background: var(--white);
-      width: 100%;
-      box-sizing: border-box;
-      &:focus {
-        outline: none;
-        border-color: var(--blue-400);
-        box-shadow: 0 0 0 3px var(--focus-ring);
-      }
-    }
     textarea {
       resize: vertical;
       min-height: 80px;
-    }
-    .field-error {
-      font-size: 0.8125rem;
-      color: var(--danger);
     }
     .form-actions {
       display: flex;
       justify-content: space-between;
       align-items: center;
       margin-top: 1.5rem;
-    }
-    .btn-cancel {
-      padding: 0.5rem 1.25rem;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
-      background: var(--white);
-      color: var(--slate-700);
-      font-size: 0.9375rem;
-      cursor: pointer;
-      &:hover {
-        background: var(--slate-50);
-      }
-    }
-    .btn-primary {
-      padding: 0.5rem 1.25rem;
-      border: none;
-      border-radius: 0.375rem;
-      background: var(--blue-700);
-      color: var(--white);
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      &:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-      &:hover:not(:disabled) {
-        background: var(--blue-800);
-      }
     }
     .loading-state {
       display: flex;
@@ -215,7 +147,7 @@ type WizardStep = 1 | 2;
       width: 2rem;
       height: 2rem;
       border: 3px solid var(--slate-200);
-      border-top-color: var(--blue-700);
+      border-top-color: var(--brand-700);
       border-radius: 50%;
       animation: spin 0.75s linear infinite;
     }
@@ -233,7 +165,7 @@ type WizardStep = 1 | 2;
   template: `
     <div class="modal-header">
       <h2>Add HouseDocument</h2>
-      <button class="close-btn" type="button" (click)="onCancel()">
+      <button app-button variant="icon" type="button" aria-label="Close" (click)="onCancel()">
         <ng-icon name="heroXMark" size="20" />
       </button>
     </div>
@@ -304,9 +236,10 @@ type WizardStep = 1 | 2;
         }
 
         <div class="form-actions">
-          <button class="btn-cancel" type="button" (click)="onCancel()">Cancel</button>
+          <button app-button variant="secondary" type="button" (click)="onCancel()">Cancel</button>
           <button
-            class="btn-primary"
+            app-button
+            variant="primary"
             type="button"
             [disabled]="!selectedFiles().length"
             (click)="onNext()"
@@ -319,45 +252,45 @@ type WizardStep = 1 | 2;
 
     @if (step() === 2) {
       <form [formGroup]="form" (ngSubmit)="onSave()">
-        <div class="form-field">
-          <label for="wiz-title">Title</label>
+        <app-field
+          label="Title"
+          forId="wiz-title"
+          [error]="
+            form.controls.title.invalid && form.controls.title.touched ? 'Title is required.' : null
+          "
+        >
           <input
             id="wiz-title"
             type="text"
             formControlName="title"
             placeholder="HouseDocument title"
           />
-          @if (form.controls.title.invalid && form.controls.title.touched) {
-            <span class="field-error">Title is required.</span>
-          }
-        </div>
+        </app-field>
 
-        <div class="form-field">
-          <label for="wiz-desc">Description</label>
+        <app-field label="Description" forId="wiz-desc">
           <textarea
             id="wiz-desc"
             formControlName="description"
             placeholder="Brief description of this document"
           ></textarea>
-        </div>
+        </app-field>
 
-        <div class="form-field">
-          <label for="wiz-property">Property</label>
+        <app-field label="Property" forId="wiz-property">
           <select id="wiz-property" formControlName="property_id">
             <option [value]="null">LLC</option>
             @for (prop of properties(); track prop.id) {
               <option [value]="prop.id">{{ prop.address_line1 }}</option>
             }
           </select>
-        </div>
+        </app-field>
 
         @if (stepError()) {
           <p class="error-msg">{{ stepError() }}</p>
         }
 
         <div class="form-actions">
-          <button class="btn-cancel" type="button" (click)="onBack()">Back</button>
-          <button class="btn-primary" type="submit" [disabled]="form.invalid || saving()">
+          <button app-button variant="secondary" type="button" (click)="onBack()">Back</button>
+          <button app-button variant="primary" type="submit" [disabled]="form.invalid || saving()">
             {{ saving() ? 'Saving…' : 'Save HouseDocument' }}
           </button>
         </div>

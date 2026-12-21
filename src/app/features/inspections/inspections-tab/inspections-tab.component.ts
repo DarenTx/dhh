@@ -7,6 +7,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { ButtonComponent } from '../../../shared/ui/button.component';
 import { Router } from '@angular/router';
 import { DatePipe, TitleCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -28,6 +29,7 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
   selector: 'app-inspections-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ButtonComponent,
     ModalComponent,
     LoadErrorComponent,
     DatePipe,
@@ -284,7 +286,7 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
           </p>
         </div>
         @if (canManage()) {
-          <button class="dhh-btn dhh-btn--primary" (click)="openStartModal()">
+          <button app-button variant="primary" (click)="openStartModal()">
             <ng-icon name="heroPlus" size="18" />
             Start inspection
           </button>
@@ -302,7 +304,7 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
             anything that needs attention. It takes a few minutes and settles questions later.
           </p>
           @if (canManage()) {
-            <button class="dhh-btn dhh-btn--primary" (click)="openStartModal()">
+            <button app-button variant="primary" (click)="openStartModal()">
               <ng-icon name="heroCamera" size="18" />
               Start the first inspection
             </button>
@@ -354,17 +356,18 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
                   }
                 </div>
                 <div class="actions">
-                  <button class="dhh-btn dhh-btn--primary" (click)="viewInspection(insp)">
+                  <button app-button variant="primary" (click)="viewInspection(insp)">
                     <ng-icon name="heroEye" size="16" />
                     View report
                   </button>
                   @if (canManage()) {
-                    <button class="dhh-btn" (click)="editInspection(insp)">
+                    <button app-button variant="secondary" (click)="editInspection(insp)">
                       <ng-icon name="heroPencilSquare" size="16" />
                       Edit
                     </button>
                     <button
-                      class="dhh-btn dhh-btn--danger"
+                      app-button
+                      variant="danger-ghost"
                       [disabled]="deleting() === insp.id"
                       (click)="deleteInspection(insp)"
                     >
@@ -441,12 +444,8 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
         }
 
         <div class="modal-actions">
-          <button class="dhh-btn" (click)="closeStartModal()">Cancel</button>
-          <button
-            class="dhh-btn dhh-btn--primary"
-            [disabled]="starting()"
-            (click)="startInspection()"
-          >
+          <button app-button variant="secondary" (click)="closeStartModal()">Cancel</button>
+          <button app-button variant="primary" [disabled]="starting()" (click)="startInspection()">
             <ng-icon name="heroCamera" size="16" />
             {{ starting() ? 'Starting…' : 'Start walkthrough' }}
           </button>

@@ -3,17 +3,27 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { NgIconComponent } from '@ng-icons/core';
 import { PropertyMarketValue } from '../../../core/services/property-market-value.service';
 import { PROPERTY_TAB_STYLES } from './tab-styles';
+import { ButtonComponent } from '../../../shared/ui/button.component';
+import { CardComponent } from '../../../shared/ui/card.component';
+import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 
 /** Market-values tab for one house. */
 @Component({
   selector: 'app-property-market-values-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, DatePipe, NgIconComponent],
+  imports: [
+    ButtonComponent,
+    CardComponent,
+    EmptyStateComponent,
+    CurrencyPipe,
+    DatePipe,
+    NgIconComponent,
+  ],
   styles: [PROPERTY_TAB_STYLES],
   template: `
     @if (canManage()) {
       <div class="action-bar">
-        <button class="btn-primary" (click)="add.emit()">
+        <button app-button variant="primary" (click)="add.emit()">
           <ng-icon name="heroPlus" size="16" />
           Add value
         </button>
@@ -22,10 +32,11 @@ import { PROPERTY_TAB_STYLES } from './tab-styles';
     @if (loading()) {
       <p class="loading">Loading market values…</p>
     } @else if (values().length === 0) {
-      <p class="empty">No market values on record.</p>
+      <app-empty-state message="No market values on record." />
     } @else {
       @for (mv of values(); track mv.id) {
-        <div
+        <app-card
+          padding="sm"
           class="lease-card"
           style="display:flex;align-items:center;justify-content:space-between;gap:1rem;"
         >
@@ -45,7 +56,9 @@ import { PROPERTY_TAB_STYLES } from './tab-styles';
           </div>
           @if (canManage()) {
             <button
-              class="btn-icon btn-icon-primary"
+              app-button
+              variant="ghost"
+              size="sm"
               title="Edit"
               style="flex-shrink:0"
               (click)="edit.emit(mv)"
@@ -54,7 +67,7 @@ import { PROPERTY_TAB_STYLES } from './tab-styles';
               Edit
             </button>
           }
-        </div>
+        </app-card>
       }
     }
   `,
