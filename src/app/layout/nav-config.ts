@@ -51,7 +51,7 @@ export const NAV_ITEMS: NavItem[] = [
     section: 'primary',
   },
   {
-    label: 'Guaranteed Payments',
+    label: 'Hours Worked',
     path: '/guaranteed-payments',
     icon: 'heroClock',
     minRole: 'manager',

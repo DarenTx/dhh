@@ -93,7 +93,7 @@ async function mockGPData(page: Page) {
   );
 }
 
-test.describe('Guaranteed Payments page', () => {
+test.describe('Hours Worked page', () => {
   test.beforeEach(async ({ page }) => {
     await setupManagerSession(page);
     await mockGPData(page);
@@ -101,18 +101,18 @@ test.describe('Guaranteed Payments page', () => {
   });
 
   test('page title is set', async ({ page }) => {
-    await expect(page).toHaveTitle(/Guaranteed Payments/);
+    await expect(page).toHaveTitle(/Hours Worked/);
   });
 
-  test('displays the Guaranteed Payments heading', async ({ page }) => {
-    await expect(page.locator('h1')).toContainText('Guaranteed Payments');
+  test('displays the Hours Worked heading', async ({ page }) => {
+    await expect(page.locator('h1')).toContainText('Hours Worked');
   });
 
-  test('shows the Log entry button for managers', async ({ page }) => {
-    await expect(page.getByRole('button', { name: /log entry/i })).toBeVisible();
+  test('shows the Log hours button for managers', async ({ page }) => {
+    await expect(page.getByRole('button', { name: /log hours/i })).toBeVisible();
   });
 
-  test('renders GP rows with work descriptions', async ({ page }) => {
+  test('renders hours rows with work descriptions', async ({ page }) => {
     await expect(page.getByText('Property inspections')).toBeVisible();
     await expect(page.getByText('Tenant communication and lease review')).toBeVisible();
   });
@@ -128,42 +128,42 @@ test.describe('Guaranteed Payments page', () => {
   });
 });
 
-test.describe('Guaranteed Payment form', () => {
+test.describe('Hours worked form', () => {
   test.beforeEach(async ({ page }) => {
     await setupManagerSession(page);
     await mockGPData(page);
     await page.goto('/guaranteed-payments');
   });
 
-  test('opens the GP form when Log entry is clicked', async ({ page }) => {
-    await page.getByRole('button', { name: /log entry/i }).click();
+  test('opens the hours form when Log hours is clicked', async ({ page }) => {
+    await page.getByRole('button', { name: /log hours/i }).click();
     await expect(page.locator('app-guaranteed-payment-form')).toBeAttached();
   });
 
-  test('GP form has a work date field', async ({ page }) => {
-    await page.getByRole('button', { name: /log entry/i }).click();
+  test('hours form has a work date field', async ({ page }) => {
+    await page.getByRole('button', { name: /log hours/i }).click();
     await expect(page.locator('#work_date')).toBeVisible();
   });
 
-  test('GP form has an hours field', async ({ page }) => {
-    await page.getByRole('button', { name: /log entry/i }).click();
+  test('hours form has an hours field', async ({ page }) => {
+    await page.getByRole('button', { name: /log hours/i }).click();
     await expect(page.locator('#hours_billed')).toBeVisible();
   });
 
-  test('GP form shows rate and calculates amount from hours', async ({ page }) => {
-    await page.getByRole('button', { name: /log entry/i }).click();
+  test('hours form shows rate and calculates amount from hours', async ({ page }) => {
+    await page.getByRole('button', { name: /log hours/i }).click();
     await expect(page.getByText(/Rate: \$50\.00\/hour/)).toBeVisible();
     await page.locator('#hours_billed').fill('3');
     await expect(page.getByText(/Amount:/)).toContainText('$150.00');
   });
 
-  test('GP form has a description field', async ({ page }) => {
-    await page.getByRole('button', { name: /log entry/i }).click();
+  test('hours form has a description field', async ({ page }) => {
+    await page.getByRole('button', { name: /log hours/i }).click();
     await expect(page.locator('#work_description')).toBeVisible();
   });
 });
 
-test.describe('Guaranteed Payments auth guard', () => {
+test.describe('Hours Worked auth guard', () => {
   test('redirects view_only users accessing /guaranteed-payments', async ({ page }) => {
     await page.addInitScript((projectRef: string) => {
       const toBase64Url = (str: string) =>
