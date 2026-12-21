@@ -1,88 +1,161 @@
 // Inbound email capture for Dahl Heritage Homes.
-// Receives forwarded mail (Resend receiving webhook, or a direct JSON payload),
-// stores it raw, classifies PDF/image attachments with Gemini, and files:
-//  - leases  -> leases + tenants + lease_tenants + document (when confident)
-//  - other property documents -> documents bucket + row
-// Anything uncertain becomes an inbox_items row for one-tap review in the app.
-// No human or external agent is in this loop.
+// Receives forwarded mail (Resend receiving webhook, or a direct JSON
+// payload gated by CAPTURE_SECRET), stores it raw, classifies attachments
+// with Gemini, and files:
+//  - leases     -> leases + tenants + lease_tenants + document (confident)
+//  - statements -> monthly_statements rows + LLC-wide document (PDF kept)
+//  - documents  -> documents bucket + row, house or LLC-wide, when confident
+//                 AND capture_settings.document_auto_file is on (rollout flag)
+// Anything uncertain, oversize, unsupported, or errored becomes an
+// inbox_items row for one-tap review in the app. Junk (inline logos,
+// repeat-hash boilerplate, classifier junk) is dropped and logged on
+// inbound_emails.results. No human or external agent is in this loop.
+//
+// Security: verify_jwt=false (webhook). Resend deliveries are Svix-verified
+// when RESEND_WEBHOOK_SECRET is set; until then the Resend path can only
+// trigger a fetch of a real received email, whose sender must pass the
+// @okcmomentum.com allowlist. Direct payloads require CAPTURE_SECRET.
+// See docs/email-capture.md.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-capture-secret',
-};
+import {
+  buildInboxPayload,
+  bytesToBase64,
+  filingDecision,
+  hashDecision,
+  isAllowedSender,
+  isInlineImage,
+  isSupportedType,
+  MAX_CLASSIFY_BYTES,
+  MAX_STORAGE_BYTES,
+  sha256Hex,
+  verifySvixSignature,
+  type DocumentKind,
+  type Scope,
+} from './capture-logic.ts';
 
 interface Attachment {
   filename: string;
-  content_type: string;
-  content_base64: string;
+  contentType: string;
+  contentDisposition: string | null;
+  contentId: string | null;
+  bytes: Uint8Array;
+}
+
+interface ClassifyResult {
+  kind: DocumentKind;
+  is_document: boolean;
+  scope: Scope;
+  property_address: string | null;
+  confidence: number;
+  title: string | null;
+  summary: string | null;
+  lease?: {
+    tenants?: { first_name: string; last_name: string }[];
+    start_date?: string | null;
+    end_date?: string | null;
+    monthly_rent?: number | null;
+    security_deposit?: number | null;
+  } | null;
 }
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS, 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
   });
 }
 
-async function geminiClassify(apiKey: string, model: string, att: Attachment, addresses: string[]) {
-  const prompt = `You are filing documents for a rental-home business. The houses are: ${addresses.join('; ')}.
-Read the attached document and return ONLY JSON with this shape:
-{"kind":"lease|statement|invoice|inspection|other","property_address":"<exact address from the list, or null>","confidence":0.0,
- "lease":{"tenants":[{"first_name":"","last_name":""}],"start_date":"YYYY-MM-DD","end_date":"YYYY-MM-DD","monthly_rent":0,"security_deposit":0},
- "title":"<short plain-language title>","summary":"<one sentence>"}
-Use kind "lease" only for a signed residential lease contract. Dates must be ISO. If a field is unknown use null.`;
+async function geminiJson(
+  apiKey: string,
+  model: string,
+  prompt: string,
+  att: Attachment,
+  temperature: number,
+): Promise<any> {
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents: [{
-          parts: [
-            { text: prompt },
-            { inline_data: { mime_type: att.content_type, data: att.content_base64 } },
-          ],
-        }],
-        generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              {
+                inline_data: { mime_type: att.contentType, data: bytesToBase64(att.bytes) },
+              },
+            ],
+          },
+        ],
+        generationConfig: { temperature, responseMimeType: 'application/json' },
       }),
     },
   );
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? '').join('') ?? '{}';
+  const text =
+    data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? '').join('') ?? '{}';
   return JSON.parse(text);
 }
 
-async function geminiStatement(apiKey: string, model: string, att: Attachment, addresses: string[]) {
-  const prompt = `This is a monthly property-management statement PDF. It has one page/section per house with a year-to-date table (columns per month). The houses are: ${addresses.join('; ')}.
+function classifyPrompt(addresses: string[], subject: string, bodyText: string): string {
+  return `You are filing documents for a rental-home business (Dahl Heritage Homes LLC). The houses are: ${addresses.join('; ')}.
+The email subject is: ${JSON.stringify(subject)}
+The email body is: ${JSON.stringify(bodyText.slice(0, 2000))}
+Read the attached file, using the subject/body as context, and return ONLY JSON with this shape:
+{"kind":"lease|statement|invoice|inspection|notice|insurance|tax|legal|other|junk","is_document":true,"scope":"house|llc|null","property_address":"<exact address from the list, or null>","confidence":0.0,
+ "lease":{"tenants":[{"first_name":"","last_name":""}],"start_date":"YYYY-MM-DD","end_date":"YYYY-MM-DD","monthly_rent":0,"security_deposit":0},
+ "title":"<short plain-language title>","summary":"<one sentence>"}
+Kind guide: lease = signed residential lease contract; statement = monthly property-management statement; invoice = bill/repair invoice/receipt; inspection = inspection report; notice = tenant/legal notice (late rent, eviction, HOA, city); insurance = policy/declaration/claim; tax = tax bill/assessment/1099; legal = contract/court/attorney document; other = a real document that fits none of these; junk = logo, signature image, decorative art, blank page, marketing flyer, or anything that is not a business record.
+Set is_document=false exactly when kind is "junk". scope is "house" when the document is about one specific house (set property_address from the list), "llc" when it covers the whole business or several houses (property_address null), null when unclear. confidence is your confidence in kind+scope+house together. Dates must be ISO. If a field is unknown use null.`;
+}
+
+function statementPrompt(addresses: string[]): string {
+  return `This is a monthly property-management statement PDF. It has one page/section per house with a year-to-date table (columns per month). The houses are: ${addresses.join('; ')}.
 Extract ONLY the most recent month column that has data. Return ONLY JSON:
 {"period_start":"YYYY-MM-01","rows":[{"property_address":"<exact address from list>","rent_collected":0,"other_income":0,"total_income":0,"management_fee":0,"other_expenses":0,"total_expenses":0,"disbursement":0}]}
 Rules: total_income = rent_collected + other_income (pet rent counts as other_income). total_expenses = management_fee + other_expenses. disbursement = total_income - total_expenses (may be negative). Use exact numbers from the table; do not round. Include every house in the PDF.`;
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: att.content_type, data: att.content_base64 } }] }],
-        generationConfig: { temperature: 0, responseMimeType: 'application/json' },
-      }),
-    },
-  );
-  if (!res.ok) throw new Error(`Gemini statement ${res.status}`);
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? '').join('') ?? '{}';
-  return JSON.parse(text);
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
 
-  const secret = Deno.env.get('CAPTURE_SECRET');
-  if (secret && req.headers.get('x-capture-secret') !== secret) {
-    return json({ error: 'bad secret' }, 401);
+  const rawBody = await req.text();
+  let payload: any;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return json({ error: 'bad json' }, 400);
+  }
+
+  const isResendWebhook = payload.type === 'email.received' && Boolean(payload.data?.email_id);
+
+  // --- Authentication -------------------------------------------------------
+  if (isResendWebhook) {
+    const webhookSecret = Deno.env.get('RESEND_WEBHOOK_SECRET');
+    if (webhookSecret) {
+      const verified = await verifySvixSignature({
+        secret: webhookSecret,
+        svixId: req.headers.get('svix-id'),
+        svixTimestamp: req.headers.get('svix-timestamp'),
+        svixSignature: req.headers.get('svix-signature'),
+        rawBody,
+      });
+      if (!verified) return json({ error: 'bad webhook signature' }, 401);
+    } else {
+      // Interim posture (see docs/email-capture.md): without the signing
+      // secret a caller can only name a real received email_id; the fetched
+      // sender must still pass the allowlist below, and processing is
+      // idempotent, so this cannot inject content.
+      console.warn('RESEND_WEBHOOK_SECRET unset; Svix verification skipped');
+    }
+  } else {
+    // Direct payloads carry file content, so they always need the secret.
+    const secret = Deno.env.get('CAPTURE_SECRET');
+    if (!secret || req.headers.get('x-capture-secret') !== secret) {
+      return json({ error: 'bad secret' }, 401);
+    }
   }
 
   const supabase = createClient(
@@ -92,22 +165,20 @@ Deno.serve(async (req: Request) => {
   const geminiKey = Deno.env.get('GEMINI_API_KEY')!;
   const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-2.5-flash';
 
-  const payload = await req.json().catch(() => null);
-  if (!payload) return json({ error: 'bad json' }, 400);
+  // --- Normalize ------------------------------------------------------------
+  let from = String(payload.from ?? payload.data?.from ?? '');
+  let subject = String(payload.subject ?? payload.data?.subject ?? '');
+  let text = String(payload.text ?? '');
+  let messageId: string | null = payload.message_id ?? payload.data?.email_id ?? null;
+  const attachments: Attachment[] = [];
 
-  // Normalize: Resend receiving webhook or direct payload.
-  let from = payload.from ?? payload.data?.from ?? '';
-  let subject = payload.subject ?? payload.data?.subject ?? '';
-  let text = payload.text ?? '';
-  let messageId = payload.message_id ?? payload.data?.email_id ?? null;
-  let attachments: Attachment[] = payload.attachments ?? [];
-
-  if (payload.type === 'email.received' && payload.data?.email_id) {
+  if (isResendWebhook) {
     const resendKey = Deno.env.get('RESEND_API_KEY');
     if (!resendKey) return json({ error: 'RESEND_API_KEY not set' }, 500);
-    const emailRes = await fetch(`https://api.resend.com/emails/receiving/${payload.data.email_id}`, {
-      headers: { Authorization: `Bearer ${resendKey}` },
-    });
+    const emailRes = await fetch(
+      `https://api.resend.com/emails/receiving/${payload.data.email_id}`,
+      { headers: { Authorization: `Bearer ${resendKey}` } },
+    );
     if (!emailRes.ok) return json({ error: `Resend fetch ${emailRes.status}` }, 502);
     const email = await emailRes.json();
     from = email.from ?? from;
@@ -118,28 +189,84 @@ Deno.serve(async (req: Request) => {
         `https://api.resend.com/emails/receiving/${payload.data.email_id}/attachments/${att.id}`,
         { headers: { Authorization: `Bearer ${resendKey}` } },
       );
-      if (!attRes.ok) continue;
-      const attData = await attRes.json();
-      if (attData.download_url) {
-        const fileRes = await fetch(attData.download_url);
-        const buf = new Uint8Array(await fileRes.arrayBuffer());
-        let binary = '';
-        for (let i = 0; i < buf.length; i += 8192) {
-          binary += String.fromCharCode(...buf.subarray(i, i + 8192));
-        }
-        attachments.push({
-          filename: att.filename ?? 'attachment',
-          content_type: att.content_type ?? 'application/octet-stream',
-          content_base64: btoa(binary),
-        });
+      if (!attRes.ok) {
+        throw new Error(`Resend attachment fetch ${attRes.status} for ${att.filename ?? att.id}`);
       }
+      const attData = await attRes.json();
+      if (!attData.download_url) {
+        throw new Error(`Resend attachment ${att.filename ?? att.id} has no download_url`);
+      }
+      const fileRes = await fetch(attData.download_url);
+      if (!fileRes.ok) throw new Error(`Attachment download ${fileRes.status}`);
+      attachments.push({
+        filename: att.filename ?? attData.filename ?? 'attachment',
+        contentType: att.content_type ?? attData.content_type ?? 'application/octet-stream',
+        contentDisposition: att.content_disposition ?? attData.content_disposition ?? null,
+        contentId: att.content_id ?? attData.content_id ?? null,
+        bytes: new Uint8Array(await fileRes.arrayBuffer()),
+      });
     }
+  } else {
+    for (const att of payload.attachments ?? []) {
+      attachments.push({
+        filename: att.filename ?? 'attachment',
+        contentType: att.content_type ?? 'application/octet-stream',
+        contentDisposition: att.content_disposition ?? null,
+        contentId: att.content_id ?? null,
+        bytes: Uint8Array.from(atob(att.content_base64 ?? ''), (c) => c.charCodeAt(0)),
+      });
+    }
+    // Idempotency key for direct payloads that carry no message_id.
+    if (!messageId) {
+      messageId = `direct:${await sha256Hex(new TextEncoder().encode(rawBody))}`;
+    }
+  }
+
+  // --- Idempotent retry: already-processed message short-circuits ----------
+  const { data: existingEmail } = await supabase
+    .from('inbound_emails')
+    .select('id, status')
+    .eq('message_id', messageId)
+    .maybeSingle();
+  if (existingEmail?.status === 'processed') {
+    return json({ ok: true, duplicate: true, results: [] });
+  }
+  if (existingEmail?.status === 'quarantined') {
+    return json({ ok: true, dropped: 'sender-not-allowed', duplicate: true });
+  }
+
+  // --- Sender allowlist ------------------------------------------------------
+  if (!isAllowedSender(from)) {
+    const { error } = await supabase.from('inbound_emails').upsert(
+      {
+        message_id: messageId,
+        sender: from,
+        subject,
+        body_text: text,
+        raw: { subject, from },
+        status: 'quarantined',
+        error_detail: 'sender not on @okcmomentum.com allowlist',
+        results: [{ outcome: 'quarantined', reason: 'sender-not-allowed' }],
+        processed_at: new Date().toISOString(),
+      },
+      { onConflict: 'message_id' },
+    );
+    if (error) return json({ error: error.message }, 500);
+    return json({ ok: true, dropped: 'sender-not-allowed' });
   }
 
   const { data: emailRow, error: emailErr } = await supabase
     .from('inbound_emails')
     .upsert(
-      { message_id: messageId, sender: from, subject, body_text: text, raw: { subject, from }, status: 'processing' },
+      {
+        message_id: messageId,
+        sender: from,
+        subject,
+        body_text: text,
+        raw: { subject, from },
+        status: 'processing',
+        error_detail: null,
+      },
       { onConflict: 'message_id' },
     )
     .select()
@@ -151,32 +278,202 @@ Deno.serve(async (req: Request) => {
     .select('id, address_line1')
     .eq('is_active', true);
   const addresses = (properties ?? []).map((p: any) => p.address_line1);
-  const byAddress = new Map((properties ?? []).map((p: any) => [p.address_line1.toLowerCase(), p.id]));
+  const byAddress = new Map(
+    (properties ?? []).map((p: any) => [p.address_line1.toLowerCase(), p.id]),
+  );
 
-  const results: unknown[] = [];
-  try {
-    for (const att of attachments) {
-      if (!/pdf|image\//.test(att.content_type)) continue;
-      if (att.content_base64.length > 14_000_000) continue; // ~10MB
-      const info = await geminiClassify(geminiKey, model, att, addresses);
-      const propertyId = info.property_address
-        ? byAddress.get(String(info.property_address).toLowerCase()) ?? null
+  const { data: autoFileSetting } = await supabase
+    .from('capture_settings')
+    .select('value')
+    .eq('key', 'document_auto_file')
+    .maybeSingle();
+  const documentAutoFile = autoFileSetting?.value === true;
+
+  const results: Record<string, unknown>[] = [];
+  let unhandledErrors = 0;
+
+  const queueInbox = async (input: {
+    kind: string;
+    title: string;
+    detail: string;
+    propertyId: string | null;
+    payload: ReturnType<typeof buildInboxPayload> & Record<string, unknown>;
+  }) => {
+    const { error } = await supabase.from('inbox_items').insert({
+      kind: input.kind,
+      title: input.title,
+      detail: input.detail,
+      property_id: input.propertyId,
+      payload: input.payload,
+      source_email_id: emailRow.id,
+    });
+    if (error) throw new Error(`inbox insert failed: ${error.message}`);
+  };
+
+  const fileDocument = async (input: {
+    title: string;
+    description: string;
+    propertyId: string | null;
+    storagePath: string;
+    sha256: string;
+  }) => {
+    const { error } = await supabase.from('documents').insert({
+      title: input.title,
+      description: input.description,
+      property_id: input.propertyId,
+      storage_path: input.storagePath,
+      sha256: input.sha256,
+      is_active: true,
+    });
+    if (error) throw new Error(`document insert failed: ${error.message}`);
+  };
+
+  for (const att of attachments) {
+    // Per-attachment isolation: one bad file queues for review and never
+    // blocks the rest of the email.
+    let sha256: string | null = null;
+    let storagePath: string | null = null;
+    let info: ClassifyResult | null = null;
+    let propertyId: string | null = null;
+    try {
+      sha256 = await sha256Hex(att.bytes);
+
+      // Record the sighting before deciding, so repeat boilerplate learns.
+      const { data: hashRow } = await supabase
+        .from('attachment_hashes')
+        .select('sightings, blocklisted')
+        .eq('sha256', sha256)
+        .maybeSingle();
+      const sightings = (hashRow?.sightings ?? 0) + 1;
+      const { error: hashErr } = await supabase.from('attachment_hashes').upsert(
+        {
+          sha256,
+          sightings,
+          blocklisted: hashRow?.blocklisted ?? false,
+          last_seen: new Date().toISOString(),
+          example_name: att.filename,
+        },
+        { onConflict: 'sha256' },
+      );
+      if (hashErr) throw new Error(`attachment_hashes upsert failed: ${hashErr.message}`);
+
+      // Duplicate = same bytes already filed, or already queued with the
+      // file safely in storage. (An errored queue row without a stored
+      // file does not count, so a retry can still rescue the document.)
+      const { data: filedDoc } = await supabase
+        .from('documents')
+        .select('id')
+        .eq('sha256', sha256)
+        .limit(1)
+        .maybeSingle();
+      let queued = false;
+      if (!filedDoc) {
+        const { data: queuedRows } = await supabase
+          .from('inbox_items')
+          .select('payload')
+          .eq('payload->>sha256', sha256);
+        queued = (queuedRows ?? []).some((r: any) => r.payload?.storage_path);
+      }
+
+      const decision = hashDecision({
+        sightings,
+        blocklisted: hashRow?.blocklisted ?? false,
+        alreadyFiledOrQueued: Boolean(filedDoc) || queued,
+      });
+      if (decision !== 'process') {
+        results.push({ file: att.filename, outcome: decision, sha256, sightings });
+        continue;
+      }
+
+      if (isInlineImage(att)) {
+        results.push({ file: att.filename, outcome: 'skipped-inline-image', sha256, sightings });
+        continue;
+      }
+
+      // Oversize / unsupported: never silence — queue with what we have.
+      if (!isSupportedType(att.contentType) || att.bytes.length > MAX_CLASSIFY_BYTES) {
+        const reason = !isSupportedType(att.contentType)
+          ? `unsupported type ${att.contentType}`
+          : `oversize (${att.bytes.length} bytes)`;
+        if (isSupportedType(att.contentType) && att.bytes.length <= MAX_STORAGE_BYTES) {
+          storagePath = `unfiled/${sha256.slice(0, 16)}-${att.filename.replace(/[^\w.\-]+/g, '_')}`;
+          const { error: upErr } = await supabase.storage
+            .from('documents')
+            .upload(storagePath, att.bytes, { contentType: att.contentType, upsert: true });
+          if (upErr) throw new Error(`storage upload failed: ${upErr.message}`);
+        }
+        await queueInbox({
+          kind: 'other',
+          title: att.filename,
+          detail: `Attachment needs manual filing: ${reason} (from ${from}: ${subject})`,
+          propertyId: null,
+          payload: buildInboxPayload({
+            kind: 'other',
+            title: att.filename,
+            summary: null,
+            confidence: null,
+            scope: null,
+            storagePath,
+            contentType: att.contentType,
+            originalName: att.filename,
+            sha256,
+            error: reason,
+            from,
+            subject,
+          }),
+        });
+        results.push({ file: att.filename, outcome: 'queued-inbox', reason, sha256 });
+        continue;
+      }
+
+      info = await geminiJson(geminiKey, model, classifyPrompt(addresses, subject, text), att, 0.1);
+      propertyId = info.property_address
+        ? (byAddress.get(String(info.property_address).toLowerCase()) ?? null)
         : null;
-      const confident = (info.confidence ?? 0) >= 0.75 && propertyId;
+      if (info.scope === 'llc') propertyId = null;
 
-      // Always keep the file itself.
-      const path = `${propertyId ?? 'unfiled'}/${Date.now()}-${att.filename.replace(/[^\w.\-]+/g, '_')}`;
-      const bytes = Uint8Array.from(atob(att.content_base64), (c) => c.charCodeAt(0));
-      await supabase.storage.from('documents').upload(path, bytes, { contentType: att.content_type });
+      const filing = filingDecision(
+        {
+          kind: info.kind,
+          isDocument: info.is_document !== false,
+          confidence: info.confidence ?? 0,
+          scope: info.scope ?? null,
+          propertyId,
+          leaseReady: Boolean(info.lease?.start_date && info.lease?.monthly_rent),
+        },
+        documentAutoFile,
+      );
 
-      if (info.kind === 'lease' && confident && info.lease?.start_date && info.lease?.monthly_rent) {
-        const { data: existing } = await supabase
+      if (filing.action === 'drop-junk') {
+        results.push({
+          file: att.filename,
+          outcome: 'dropped-junk',
+          kind: info.kind,
+          sha256,
+          sightings,
+        });
+        continue;
+      }
+
+      // Keep the file itself before any structured filing. Deterministic
+      // path + upsert makes retries idempotent.
+      storagePath = `${propertyId ?? 'llc'}/${sha256.slice(0, 16)}-${att.filename.replace(/[^\w.\-]+/g, '_')}`;
+      const { error: uploadErr } = await supabase.storage
+        .from('documents')
+        .upload(storagePath, att.bytes, { contentType: att.contentType, upsert: true });
+      if (uploadErr) throw new Error(`storage upload failed: ${uploadErr.message}`);
+
+      const title = info.title ?? att.filename;
+      const description = info.summary ?? `Received by email: ${subject}`;
+
+      if (filing.action === 'create-lease' && info.lease) {
+        const { data: existingLease } = await supabase
           .from('leases')
           .select('id')
           .eq('property_id', propertyId)
           .eq('start_date', info.lease.start_date)
           .eq('status', 'active');
-        if (!existing?.length) {
+        if (!existingLease?.length) {
           const { data: lease, error: leaseErr } = await supabase
             .from('leases')
             .insert({
@@ -190,43 +487,94 @@ Deno.serve(async (req: Request) => {
             })
             .select()
             .single();
-          if (leaseErr) throw leaseErr;
+          if (leaseErr) throw new Error(`lease insert failed: ${leaseErr.message}`);
           for (const tenant of info.lease.tenants ?? []) {
             if (!tenant.first_name && !tenant.last_name) continue;
-            const { data: t } = await supabase
+            const { data: t, error: tenantErr } = await supabase
               .from('tenants')
-              .insert({ first_name: tenant.first_name, last_name: tenant.last_name, is_active: true })
+              .insert({
+                first_name: tenant.first_name,
+                last_name: tenant.last_name,
+                is_active: true,
+              })
               .select()
               .single();
-            if (t) await supabase.from('lease_tenants').insert({ lease_id: lease.id, tenant_id: t.id });
+            if (tenantErr) throw new Error(`tenant insert failed: ${tenantErr.message}`);
+            const { error: linkErr } = await supabase
+              .from('lease_tenants')
+              .insert({ lease_id: lease.id, tenant_id: t.id });
+            if (linkErr) throw new Error(`lease_tenant insert failed: ${linkErr.message}`);
           }
-          await supabase.from('documents').insert({
-            title: info.title ?? `Lease — ${info.property_address}`,
-            description: info.summary ?? `Lease received by email: ${subject}`,
-            property_id: propertyId,
-            storage_path: path,
-            is_active: true,
+          await fileDocument({ title, description, propertyId, storagePath, sha256 });
+          results.push({ file: att.filename, outcome: 'filed-lease', propertyId, sha256 });
+        } else {
+          // Same lease, different scan: keep the file as a house document.
+          await fileDocument({ title, description, propertyId, storagePath, sha256 });
+          results.push({
+            file: att.filename,
+            outcome: 'filed-document',
+            reason: 'lease already exists',
+            propertyId,
+            sha256,
           });
-          results.push({ file: att.filename, filed: 'lease', property: info.property_address });
-          continue;
         }
-        results.push({ file: att.filename, filed: 'lease-duplicate-skipped' });
         continue;
       }
 
-      if (info.kind === 'statement') {
-        const stmt = await geminiStatement(geminiKey, model, att, addresses);
+      if (filing.action === 'parse-statement') {
+        const stmt = await geminiJson(geminiKey, model, statementPrompt(addresses), att, 0);
         const rows = stmt.rows ?? [];
         const problems: string[] = [];
         if (!stmt.period_start || rows.length < 8) problems.push(`only ${rows.length} rows`);
         for (const row of rows) {
-          if (!byAddress.get(String(row.property_address).toLowerCase())) problems.push(`unknown house ${row.property_address}`);
-          const check = Math.abs((row.total_income - row.total_expenses) - row.disbursement);
-          if (check > 0.02) problems.push(`${row.property_address}: income-expenses != disbursement (off $${check.toFixed(2)})`);
+          if (!byAddress.get(String(row.property_address).toLowerCase())) {
+            problems.push(`unknown house ${row.property_address}`);
+          }
+          const check = Math.abs(row.total_income - row.total_expenses - row.disbursement);
+          if (check > 0.02) {
+            problems.push(
+              `${row.property_address}: income-expenses != disbursement (off $${check.toFixed(2)})`,
+            );
+          }
         }
-        if (problems.length === 0) {
-          for (const row of rows) {
-            await supabase.from('monthly_statements').upsert({
+        if (problems.length > 0) {
+          await queueInbox({
+            kind: 'statement',
+            title: info.title ?? 'Monthly statement needs review',
+            detail: `Statement checks failed: ${problems.join('; ')} (from ${from}: ${subject})`,
+            propertyId: null,
+            payload: {
+              ...buildInboxPayload({
+                kind: 'statement',
+                title,
+                summary: info.summary,
+                confidence: info.confidence,
+                scope: 'llc',
+                storagePath,
+                contentType: att.contentType,
+                originalName: att.filename,
+                sha256,
+                error: problems.join('; '),
+                from,
+                subject,
+              }),
+              period_start: stmt.period_start ?? null,
+              rows,
+            },
+          });
+          results.push({
+            file: att.filename,
+            outcome: 'queued-inbox',
+            kind: 'statement',
+            problems,
+            sha256,
+          });
+          continue;
+        }
+
+        for (const row of rows) {
+          const { error: stmtErr } = await supabase.from('monthly_statements').upsert(
+            {
               property_id: byAddress.get(String(row.property_address).toLowerCase()),
               period_start: stmt.period_start,
               rent_collected: row.rent_collected ?? 0,
@@ -239,84 +587,182 @@ Deno.serve(async (req: Request) => {
               source: 'Momentum Real Estate',
               source_detail: `Email capture: ${subject}`,
               is_active: true,
-            }, { onConflict: 'property_id,period_start' });
-          }
-          results.push({ file: att.filename, filed: 'statement', period: stmt.period_start, houses: rows.length });
-          // Proactive Telegram heads-up to the siblings group.
-          try {
-            const tgToken = Deno.env.get('TELEGRAM_BOT_TOKEN');
-            const tgChats = (Deno.env.get('TELEGRAM_ALLOWED_CHAT_IDS') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-            if (tgToken && tgChats.length) {
-              const total = (k: string) => rows.reduce((a: number, r: any) => a + Number(r[k] ?? 0), 0);
-              const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-              const monthName = new Date(stmt.period_start + 'T12:00:00').toLocaleString('en-US', { month: 'long', year: 'numeric' });
-              const zeroIncome = rows.filter((r: any) => Number(r.total_income) === 0).map((r: any) => r.property_address);
-              const negative = rows.filter((r: any) => Number(r.disbursement) < 0)
-                .map((r: any) => `${r.property_address} (${money(Number(r.disbursement))})`);
-              const bigExpenses = rows.filter((r: any) => Number(r.total_expenses) > 500)
-                .map((r: any) => `${r.property_address} (${money(Number(r.total_expenses))} expenses)`);
-              const lines = [
-                `📊 ${monthName} statement from Momentum is in and filed.`,
-                `Revenue ${money(total('total_income'))} · Expenses ${money(total('total_expenses'))} · Disbursement ${money(total('disbursement'))} across ${rows.length} houses.`,
-              ];
-              if (zeroIncome.length) lines.push(`No income: ${zeroIncome.join(', ')}.`);
-              if (negative.length) lines.push(`Negative disbursement: ${negative.join(', ')}.`);
-              if (bigExpenses.length) lines.push(`Larger expenses: ${bigExpenses.join(', ')}.`);
-              lines.push('Ask me anything about it with /ask.');
-              for (const chatId of tgChats) {
-                await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
-                  method: 'POST', headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ chat_id: chatId, text: lines.join('\n') }),
-                });
-              }
+            },
+            { onConflict: 'property_id,period_start' },
+          );
+          if (stmtErr) throw new Error(`statement upsert failed: ${stmtErr.message}`);
+        }
+        // Keep the statement PDF itself as an LLC-wide document.
+        await fileDocument({
+          title: info.title ?? `Momentum statement ${stmt.period_start}`,
+          description,
+          propertyId: null,
+          storagePath,
+          sha256,
+        });
+        results.push({
+          file: att.filename,
+          outcome: 'filed-statement',
+          period: stmt.period_start,
+          houses: rows.length,
+          sha256,
+        });
+
+        // Proactive Telegram heads-up to the siblings group.
+        try {
+          const tgToken = Deno.env.get('TELEGRAM_BOT_TOKEN');
+          const tgChats = (Deno.env.get('TELEGRAM_ALLOWED_CHAT_IDS') ?? '')
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean);
+          if (tgToken && tgChats.length) {
+            const total = (k: string) =>
+              rows.reduce((a: number, r: any) => a + Number(r[k] ?? 0), 0);
+            const money = (n: number) =>
+              `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            const monthName = new Date(stmt.period_start + 'T12:00:00').toLocaleString('en-US', {
+              month: 'long',
+              year: 'numeric',
+            });
+            const zeroIncome = rows
+              .filter((r: any) => Number(r.total_income) === 0)
+              .map((r: any) => r.property_address);
+            const negative = rows
+              .filter((r: any) => Number(r.disbursement) < 0)
+              .map((r: any) => `${r.property_address} (${money(Number(r.disbursement))})`);
+            const bigExpenses = rows
+              .filter((r: any) => Number(r.total_expenses) > 500)
+              .map(
+                (r: any) => `${r.property_address} (${money(Number(r.total_expenses))} expenses)`,
+              );
+            const lines = [
+              `📊 ${monthName} statement from Momentum is in and filed.`,
+              `Revenue ${money(total('total_income'))} · Expenses ${money(total('total_expenses'))} · Disbursement ${money(total('disbursement'))} across ${rows.length} houses.`,
+            ];
+            if (zeroIncome.length) lines.push(`No income: ${zeroIncome.join(', ')}.`);
+            if (negative.length) lines.push(`Negative disbursement: ${negative.join(', ')}.`);
+            if (bigExpenses.length) lines.push(`Larger expenses: ${bigExpenses.join(', ')}.`);
+            lines.push('Ask me anything about it with /ask.');
+            for (const chatId of tgChats) {
+              await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ chat_id: chatId, text: lines.join('\n') }),
+              });
             }
-          } catch (err) {
-            console.error('telegram notify failed', String(err).slice(0, 200));
           }
-        } else {
-          await supabase.from('inbox_items').insert({
-            kind: 'statement',
-            title: info.title ?? 'Monthly statement needs review',
-            detail: `Statement checks failed: ${problems.join('; ')} (from ${from}: ${subject})`,
-            payload: { ...stmt, storage_path: path, filename: att.filename },
-            source_email_id: emailRow.id,
-          });
-          results.push({ file: att.filename, filed: 'inbox-review', kind: 'statement', problems });
+        } catch (err) {
+          console.error('telegram notify failed', String(err).slice(0, 200));
         }
         continue;
       }
 
-      if (confident) {
-        await supabase.from('documents').insert({
-          title: info.title ?? att.filename,
-          description: info.summary ?? `Received by email: ${subject}`,
-          property_id: propertyId,
-          storage_path: path,
-          is_active: true,
+      if (filing.action === 'file-house-document' || filing.action === 'file-llc-document') {
+        await fileDocument({
+          title,
+          description,
+          propertyId: filing.action === 'file-llc-document' ? null : propertyId,
+          storagePath,
+          sha256,
         });
-        results.push({ file: att.filename, filed: 'document', property: info.property_address });
-      } else {
-        await supabase.from('inbox_items').insert({
-          kind: info.kind ?? 'document',
-          title: info.title ?? att.filename,
-          detail: `${info.summary ?? ''} (from ${from}: ${subject})`.trim(),
-          property_id: propertyId,
-          payload: { ...info, storage_path: path, filename: att.filename },
-          source_email_id: emailRow.id,
+        results.push({
+          file: att.filename,
+          outcome: 'filed-document',
+          kind: info.kind,
+          scope: info.scope,
+          propertyId: filing.action === 'file-llc-document' ? null : propertyId,
+          sha256,
         });
-        results.push({ file: att.filename, filed: 'inbox-review', kind: info.kind });
+        continue;
+      }
+
+      // queue-inbox with the classifier's guess for one-tap filing.
+      await queueInbox({
+        kind: info.kind,
+        title,
+        detail: `${info.summary ?? ''} (${filing.reason}; from ${from}: ${subject})`.trim(),
+        propertyId,
+        payload: buildInboxPayload({
+          kind: info.kind,
+          title,
+          summary: info.summary,
+          confidence: info.confidence,
+          propertyId,
+          propertyAddress: info.property_address,
+          scope: info.scope ?? null,
+          storagePath,
+          contentType: att.contentType,
+          originalName: att.filename,
+          sha256,
+          from,
+          subject,
+          wouldAutoFile: filing.wouldAutoFile,
+        }),
+      });
+      results.push({
+        file: att.filename,
+        outcome: 'queued-inbox',
+        kind: info.kind,
+        reason: filing.reason,
+        would_auto_file: filing.wouldAutoFile,
+        sha256,
+      });
+    } catch (err) {
+      const message = String(err instanceof Error ? err.message : err).slice(0, 500);
+      console.error(`attachment ${att.filename} failed`, message);
+      try {
+        await queueInbox({
+          kind: info?.kind ?? 'other',
+          title: info?.title ?? att.filename,
+          detail: `Processing failed: ${message} (from ${from}: ${subject})`,
+          propertyId,
+          payload: buildInboxPayload({
+            kind: info?.kind ?? 'other',
+            title: info?.title ?? att.filename,
+            summary: info?.summary ?? null,
+            confidence: info?.confidence ?? null,
+            propertyId,
+            propertyAddress: info?.property_address ?? null,
+            scope: info?.scope ?? null,
+            storagePath,
+            contentType: att.contentType,
+            originalName: att.filename,
+            sha256,
+            error: message,
+            from,
+            subject,
+          }),
+        });
+        results.push({ file: att.filename, outcome: 'queued-inbox', error: message, sha256 });
+      } catch (queueErr) {
+        unhandledErrors++;
+        results.push({
+          file: att.filename,
+          outcome: 'error',
+          error: `${message}; queue failed: ${String(queueErr).slice(0, 200)}`,
+          sha256,
+        });
       }
     }
-    await supabase
-      .from('inbound_emails')
-      .update({ status: 'processed', processed_at: new Date().toISOString() })
-      .eq('id', emailRow.id);
-    return json({ ok: true, results });
-  } catch (err) {
-    await supabase
-      .from('inbound_emails')
-      .update({ status: 'error', error_detail: String(err).slice(0, 500) })
-      .eq('id', emailRow.id);
-    return json({ ok: false, error: String(err) }, 500);
   }
+
+  const failed = results.filter((r) => r.outcome === 'error' || r.error);
+  await supabase
+    .from('inbound_emails')
+    .update({
+      status: unhandledErrors > 0 ? 'error' : 'processed',
+      processed_at: new Date().toISOString(),
+      results,
+      error_detail: failed.length
+        ? failed
+            .map((r) => `${r.file}: ${r.error}`)
+            .join('; ')
+            .slice(0, 500)
+        : null,
+    })
+    .eq('id', emailRow.id);
+
+  // 500 only when something could not even be queued, so Resend retries
+  // (processing is idempotent). Handled per-attachment errors return 200.
+  return json({ ok: unhandledErrors === 0, results }, unhandledErrors > 0 ? 500 : 200);
 });
