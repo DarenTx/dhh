@@ -243,19 +243,10 @@ function describeAuditRow(row: AuditRow): string {
       color: var(--slate-500);
     }
 
-    input[type='date'],
-    select {
+    /* Input look comes from the global .dhh-input class. */
+    input[type='date'] {
       padding: 0.375rem 0.625rem;
-      border: 1px solid var(--slate-300);
-      border-radius: 0.375rem;
       font-size: 0.875rem;
-      color: var(--slate-800);
-      background: var(--white);
-      outline: none;
-
-      &:focus {
-        border-color: var(--brand-500);
-      }
     }
 
     .btn {
@@ -381,11 +372,11 @@ function describeAuditRow(row: AuditRow): string {
     <div class="filters">
       <div class="filter-group">
         <label for="from">From</label>
-        <input id="from" type="date" [(ngModel)]="filters.from" />
+        <input class="dhh-input" id="from" type="date" [(ngModel)]="filters.from" />
       </div>
       <div class="filter-group">
         <label for="to">To</label>
-        <input id="to" type="date" [(ngModel)]="filters.to" />
+        <input class="dhh-input" id="to" type="date" [(ngModel)]="filters.to" />
       </div>
       <button app-button variant="primary" (click)="applyFilters()">
         <ng-icon name="heroFunnel" size="16" />

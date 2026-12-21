@@ -137,11 +137,20 @@ export type ButtonVariant =
       padding: 0.375rem 0.75rem;
       font-size: 0.875rem;
       font-weight: 600;
+      /* Chips can carry long text (Ask example questions): wrap inside
+         the container instead of overflowing it on mobile. */
+      white-space: normal;
+      text-align: left;
+      justify-content: flex-start;
+      max-width: 100%;
+      overflow-wrap: break-word;
+      border-radius: 1.125rem;
+      line-height: 1.35;
     }
     :host([data-variant='chip']:hover:not(:disabled)) {
       border-color: var(--brand-700);
     }
-    :host(.ui-btn--chip.ui-btn--active) {
+    :host([data-variant='chip'].ui-btn--active) {
       background: var(--brand-700);
       border-color: var(--brand-700);
       color: var(--white);

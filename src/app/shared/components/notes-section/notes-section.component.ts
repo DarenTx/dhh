@@ -80,23 +80,12 @@ import { dateTime } from '../../format';
       gap: 0.625rem;
     }
 
+    /* Input look comes from the global .dhh-input class. */
     .add-note textarea {
       width: 100%;
       min-height: 5rem;
-      padding: 0.625rem 0.75rem;
-      border: 1px solid var(--slate-200);
-      border-radius: 0.375rem;
       font-size: 0.9375rem;
-      font-family: inherit;
       resize: vertical;
-      color: var(--slate-800);
-      box-sizing: border-box;
-
-      &:focus {
-        outline: none;
-        border-color: var(--brand-500);
-        box-shadow: 0 0 0 2px var(--focus-ring);
-      }
     }
 
     .add-note-actions {
@@ -140,7 +129,12 @@ import { dateTime } from '../../format';
     }
 
     <div class="add-note">
-      <textarea placeholder="Add a note…" [(ngModel)]="newContent" [disabled]="saving()"></textarea>
+      <textarea
+        class="dhh-input"
+        placeholder="Add a note…"
+        [(ngModel)]="newContent"
+        [disabled]="saving()"
+      ></textarea>
       <div class="add-note-actions">
         <button
           app-button
