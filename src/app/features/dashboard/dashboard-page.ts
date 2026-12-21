@@ -22,7 +22,12 @@ import {
   GuaranteedPayment,
 } from '../../core/services/guaranteed-payment.service';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
-import { friendlyDate, money } from '../../shared/format';
+import {
+  MonthlyStatement,
+  MonthlyStatementService,
+} from '../../core/services/monthly-statement.service';
+import { friendlyDate, money, moneyWhole, todayIso } from '../../shared/format';
+import { computeVacancy, leaseCoversDate, VacancyInfo } from '../../shared/vacancy';
 
 interface AttentionItem {
   kind: 'expiring' | 'mismatch' | 'vacant';
@@ -290,6 +295,7 @@ export class DashboardPage implements OnInit {
   private readonly propertyService = inject(PropertyService);
   private readonly leaseService = inject(LeaseService);
   private readonly expenseService = inject(ExpenseService);
+  private readonly statementService = inject(MonthlyStatementService);
   private readonly gpService = inject(GuaranteedPaymentService);
   private readonly roles = inject(RoleService);
   private readonly title = inject(Title);
@@ -301,15 +307,33 @@ export class DashboardPage implements OnInit {
   readonly leases = signal<Lease[]>([]);
   readonly recentExpenses = signal<ExpenseWithCategory[]>([]);
   readonly recentGPs = signal<GuaranteedPayment[]>([]);
+  /** Manager-only inputs for vacancy costs; empty for view-only. */
+  readonly allExpenses = signal<ExpenseWithCategory[]>([]);
+  readonly statements = signal<MonthlyStatement[]>([]);
   question = '';
 
   readonly rentedCount = computed(() => this.properties().filter((p) => p.isOccupied).length);
   readonly vacantCount = computed(() => this.properties().length - this.rentedCount());
   readonly totalMonthlyRent = computed(() =>
     this.leases()
-      .filter((l) => l.status === 'active')
+      .filter((l) => leaseCoversDate(l, todayIso()))
       .reduce((sum, l) => sum + Number(l.monthly_rent), 0),
   );
+
+  /** Vacancy cost per house id; only houses with no lease covering today. */
+  readonly vacancyByProperty = computed(() => {
+    const today = todayIso();
+    const expenses = this.allExpenses().map((e) => ({
+      ...e,
+      categoryName: e.irs_expense_categories?.name ?? null,
+    }));
+    const map = new Map<string, VacancyInfo>();
+    for (const property of this.properties()) {
+      const info = computeVacancy(property.id, this.leases(), expenses, this.statements(), today);
+      if (info) map.set(property.id, info);
+    }
+    return map;
+  });
   readonly totalMarketValue = computed(() =>
     this.properties().reduce((sum, p) => sum + (p.latestMarketValue?.market_value ?? 0), 0),
   );
@@ -321,7 +345,8 @@ export class DashboardPage implements OnInit {
 
     for (const lease of this.leases()) {
       const property = byId.get(lease.property_id);
-      if (!property || !lease.end_date) continue;
+      // Soft-deleted leases are history (e.g. an eviction), not mismatches.
+      if (!property || !lease.end_date || !lease.is_active) continue;
       const end = new Date(lease.end_date + 'T00:00:00').getTime();
       const days = Math.ceil((end - now) / DAY_MS);
 
@@ -358,15 +383,15 @@ export class DashboardPage implements OnInit {
       }
     }
 
-    const vacant = this.properties().filter((p) => !p.isOccupied);
     const mismatchIds = new Set(items.filter((i) => i.kind === 'mismatch').map((i) => i.title));
-    for (const property of vacant) {
-      if (mismatchIds.has(property.address_line1)) continue;
+    for (const property of this.properties()) {
+      const vacancy = this.vacancyByProperty().get(property.id);
+      if (!vacancy || mismatchIds.has(property.address_line1)) continue;
       items.push({
         kind: 'vacant',
         kicker: 'Vacant house',
         title: property.address_line1,
-        body: 'No rent coming in on this one right now.',
+        body: this.vacancyHeadline(vacancy),
         link: ['/properties', property.id],
         linkLabel: 'Look at this house',
         tone: 'amber',
@@ -398,6 +423,25 @@ export class DashboardPage implements OnInit {
   });
 
   readonly canManage = this.roles.canManage;
+
+  /** Headline vacancy cost, visible on Home without drilling in. */
+  private vacancyHeadline(vacancy: VacancyInfo): string {
+    if (vacancy.days === null || vacancy.total === null) {
+      return 'No rent coming in on this one right now.';
+    }
+    const days = `${vacancy.days} ${vacancy.days === 1 ? 'day' : 'days'} vacant`;
+    if (!this.canManage()) {
+      return vacancy.lostRent === null
+        ? `${days}. No rent coming in on this one right now.`
+        : `${days} · ~${moneyWhole(vacancy.lostRent)} in estimated lost rent so far.`;
+    }
+    const costs = vacancy.statementCosts + vacancy.turnCosts + vacancy.otherOwnerCosts;
+    const lost =
+      vacancy.lostRent === null
+        ? 'lost rent unknown (no prior rent on file)'
+        : `~${moneyWhole(vacancy.lostRent)} estimated lost rent`;
+    return `${days} · ~${moneyWhole(vacancy.total)} lost so far (${lost} + ${moneyWhole(costs)} in costs).`;
+  }
 
   greeting(): string {
     const hour = new Date().getHours();
@@ -435,6 +479,14 @@ export class DashboardPage implements OnInit {
       });
       this.gpService.getRecentPayments(5).subscribe({
         next: (gps) => this.recentGPs.set(gps),
+        error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
+      });
+      this.expenseService.getAllExpenses().subscribe({
+        next: (expenses) => this.allExpenses.set(expenses),
+        error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
+      });
+      this.statementService.getAll().subscribe({
+        next: (statements) => this.statements.set(statements),
         error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
       });
     }

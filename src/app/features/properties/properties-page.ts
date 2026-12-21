@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
@@ -13,6 +20,9 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { PageHeaderComponent } from '../../shared/ui/page-header.component';
+import { Lease, LeaseService } from '../../core/services/lease.service';
+import { computeVacancy } from '../../shared/vacancy';
+import { todayIso } from '../../shared/format';
 
 @Component({
   selector: 'app-properties-page',
@@ -110,7 +120,11 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
         <app-empty-state class="empty-state" message="No houses match that filter." />
       } @else {
         @for (p of visible(); track p.id) {
-          <app-property-card [property]="p" [signedPhotoUrl]="signedUrls()[p.id] || null" />
+          <app-property-card
+            [property]="p"
+            [signedPhotoUrl]="signedUrls()[p.id] || null"
+            [vacancyDays]="vacancyDays()[p.id] ?? null"
+          />
         }
       }
     </div>
@@ -129,6 +143,7 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
 })
 export class PropertiesPage implements OnInit {
   private readonly propertyService = inject(PropertyService);
+  private readonly leaseService = inject(LeaseService);
   private readonly storageService = inject(PropertyStorageService);
   private readonly roles = inject(RoleService);
   private readonly title = inject(Title);
@@ -138,6 +153,19 @@ export class PropertiesPage implements OnInit {
   readonly loadError = signal<string | null>(null);
   readonly filter = signal<'all' | 'occupied' | 'vacant'>('all');
   readonly allProperties = signal<PropertySummary[]>([]);
+  readonly leases = signal<Lease[]>([]);
+
+  /** Days vacant per house id, for the card badge. */
+  readonly vacancyDays = computed(() => {
+    const today = todayIso();
+    const map: Record<string, number> = {};
+    for (const property of this.allProperties()) {
+      if (property.isOccupied) continue;
+      const info = computeVacancy(property.id, this.leases(), [], [], today);
+      if (info?.days !== null && info?.days !== undefined) map[property.id] = info.days;
+    }
+    return map;
+  });
   readonly signedUrls = signal<Record<string, string>>({});
   readonly showForm = signal(false);
   readonly pendingId = signal<string | null>(null);
@@ -168,6 +196,10 @@ export class PropertiesPage implements OnInit {
 
   private load(): void {
     this.loading.set(true);
+    this.leaseService.getAllLeases().subscribe({
+      next: (leases) => this.leases.set(leases),
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
+    });
     this.propertyService.getProperties().subscribe({
       next: (props) => {
         this.allProperties.set(props);

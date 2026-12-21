@@ -54,6 +54,9 @@ import { PropertyExpensesTabComponent } from './property-expenses-tab.component'
 import { PropertyMarketValuesTabComponent } from './property-market-values-tab.component';
 import { PropertyDocumentsTabComponent } from './property-documents-tab.component';
 import { LeaseCardComponent } from './lease-card.component';
+import { VacancyCardComponent } from '../../../shared/components/vacancy-card/vacancy-card.component';
+import { computeVacancy } from '../../../shared/vacancy';
+import { todayIso } from '../../../shared/format';
 import { BadgeComponent } from '../../../shared/ui/badge.component';
 import { ButtonComponent } from '../../../shared/ui/button.component';
 import { CardComponent } from '../../../shared/ui/card.component';
@@ -81,6 +84,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
     CardComponent,
     EmptyStateComponent,
     LeaseCardComponent,
+    VacancyCardComponent,
     PropertyDocumentsTabComponent,
     PropertyMarketValuesTabComponent,
     PropertyExpensesTabComponent,
@@ -463,6 +467,12 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
         </div>
       </div>
 
+      @if (vacancy()) {
+        <div style="padding: 1rem 1.5rem 0">
+          <app-vacancy-card [vacancy]="vacancy()!" [canManage]="canManage()" />
+        </div>
+      }
+
       <app-house-story
         [property]="property()!"
         [activeLease]="activeLease()"
@@ -607,7 +617,7 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
           @case ('expenses') {
             <app-property-expenses-tab
               [propertyId]="property()!.id"
-              [expenses]="propertyExpenses()"
+              [expenses]="currentYearExpenses()"
               [loading]="expensesLoading()"
             />
           }
@@ -787,6 +797,9 @@ export class PropertyDetailPage implements OnInit {
   readonly activeTab = signal<TabId>('overview');
 
   readonly leases = signal<Lease[]>([]);
+  /** Including soft-deleted rows; dates the vacancy after an eviction. */
+  readonly leaseHistory = signal<Lease[]>([]);
+  readonly leaseHistoryLoaded = signal(false);
   readonly leasesLoading = signal(false);
   readonly leaseDocumentLinks = signal<Record<string, string>>({});
 
@@ -803,6 +816,27 @@ export class PropertyDetailPage implements OnInit {
   readonly coverPhotoUrl = signal<string | null>(null);
 
   readonly activeLease = computed(() => this.leases().find((l) => l.status === 'active') ?? null);
+
+  /** Vacancy cost when no lease covers today; null when rented. */
+  readonly vacancy = computed(() => {
+    const property = this.property();
+    if (!property || !this.leaseHistoryLoaded()) return null;
+    return computeVacancy(
+      property.id,
+      this.leaseHistory(),
+      this.propertyExpenses().map((e) => ({
+        ...e,
+        categoryName: e.irs_expense_categories?.name ?? null,
+      })),
+      this.statements(),
+      todayIso(),
+    );
+  });
+
+  /** Expenses tab is a YTD view; propertyExpenses holds all years. */
+  readonly currentYearExpenses = computed(() =>
+    this.propertyExpenses().filter((e) => e.date.startsWith(`${this.currentYear}-`)),
+  );
 
   readonly showPropertyForm = signal(false);
   readonly showLeaseForm = signal(false);
@@ -1016,6 +1050,13 @@ export class PropertyDetailPage implements OnInit {
   }
 
   private loadLeases(propertyId: string): void {
+    this.leaseService.getLeaseHistoryForProperty(propertyId).subscribe({
+      next: (history) => {
+        this.leaseHistory.set(history);
+        this.leaseHistoryLoaded.set(true);
+      },
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
+    });
     this.leasesLoading.set(true);
     this.leaseService.getLeasesForProperty(propertyId).subscribe({
       next: (leases) => {
@@ -1161,7 +1202,7 @@ export class PropertyDetailPage implements OnInit {
 
   private loadExpenses(propertyId: string): void {
     this.expensesLoading.set(true);
-    this.expenseService.getExpensesForProperty(propertyId, this.currentYear).subscribe({
+    this.expenseService.getAllExpensesForProperty(propertyId).subscribe({
       next: (expenses) => {
         this.propertyExpenses.set(expenses);
         this.expensesLoading.set(false);

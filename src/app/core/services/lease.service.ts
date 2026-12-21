@@ -39,13 +39,28 @@ export type UpdateLeaseData = Partial<
 export class LeaseService {
   private readonly supabase = inject(SUPABASE_CLIENT);
 
-  /** All current (not soft-deleted) leases, active and inactive. */
+  /**
+   * Every lease on file, including soft-deleted rows. Vacancy math needs
+   * the history: an eviction deactivates the lease, and that row's end
+   * date is what dates the vacancy.
+   */
   getAllLeases(): Observable<Lease[]> {
     return from(
       this.supabase
         .from('leases')
         .select('*')
-        .eq('is_active', true)
+        .order('start_date', { ascending: false })
+        .then((result) => unwrapList<Lease>(result)),
+    );
+  }
+
+  /** Lease history for one house, including soft-deleted rows. */
+  getLeaseHistoryForProperty(propertyId: string): Observable<Lease[]> {
+    return from(
+      this.supabase
+        .from('leases')
+        .select('*')
+        .eq('property_id', propertyId)
         .order('start_date', { ascending: false })
         .then((result) => unwrapList<Lease>(result)),
     );
