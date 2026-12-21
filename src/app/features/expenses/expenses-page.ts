@@ -11,6 +11,7 @@ import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
 import { ExpenseService, ExpenseWithCategory } from '../../core/services/expense.service';
 import { ExpenseFormComponent } from './expense-form/expense-form.component';
+import { MileageFormComponent } from './mileage-form/mileage-form.component';
 import { RoleService } from '../../core/role/role.service';
 import { BankService, BankAccount, BankTransaction } from '../../core/services/bank.service';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
@@ -21,7 +22,7 @@ import {
   GuaranteedPaymentService,
   GuaranteedPayment,
 } from '../../core/services/guaranteed-payment.service';
-import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../core/config';
+import { HOURLY_RATE_USD, guaranteedPaymentAmount, mileageRateLabel } from '../../core/config';
 
 interface MonthGroup {
   year: number;
@@ -35,7 +36,14 @@ interface MonthGroup {
 @Component({
   selector: 'app-expenses-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ModalComponent, LoadErrorComponent, NgIconComponent, ExpenseFormComponent, RouterLink],
+  imports: [
+    ModalComponent,
+    LoadErrorComponent,
+    NgIconComponent,
+    ExpenseFormComponent,
+    MileageFormComponent,
+    RouterLink,
+  ],
   styles: `
     .page-header {
       display: flex;
@@ -198,6 +206,11 @@ interface MonthGroup {
       color: var(--muted);
     }
 
+    .header-actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
     .btn-add {
       display: flex;
       align-items: center;
@@ -345,10 +358,16 @@ interface MonthGroup {
         </p>
       </div>
       @if (canManage()) {
-        <button class="btn-add" (click)="showForm.set(true)">
-          <ng-icon name="heroPlus" size="16" />
-          Log expense
-        </button>
+        <div class="header-actions">
+          <button class="btn-add" (click)="showMileageForm.set(true)">
+            <ng-icon name="heroTruck" size="16" />
+            Log mileage
+          </button>
+          <button class="btn-add" (click)="showForm.set(true)">
+            <ng-icon name="heroPlus" size="16" />
+            Log expense
+          </button>
+        </div>
       }
     </div>
 
@@ -518,6 +537,9 @@ interface MonthGroup {
                         } @else {
                           · LLC-wide
                         }
+                        @if (expense.miles !== null) {
+                          · {{ expense.miles }} mi @ {{ mileageRateLabel(expense.mileage_rate!) }}
+                        }
                       </span>
                     </div>
                     <div class="expense-right">
@@ -537,6 +559,19 @@ interface MonthGroup {
           </div>
         }
       </div>
+    }
+
+    @if (showMileageForm()) {
+      <app-modal
+        label="Log mileage"
+        maxWidth="600px"
+        surface="card"
+        radius="large"
+        (closed)="showMileageForm.set(false)"
+      >
+        <h2>Log Mileage</h2>
+        <app-mileage-form (saved)="onSaved()" (cancelled)="showMileageForm.set(false)" />
+      </app-modal>
     }
 
     @if (showForm()) {
@@ -568,6 +603,8 @@ export class ExpensesPage implements OnInit {
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly showForm = signal(false);
+  readonly showMileageForm = signal(false);
+  readonly mileageRateLabel = mileageRateLabel;
   private readonly allExpenses = signal<ExpenseWithCategory[]>([]);
   private readonly openMonths = signal<Set<string>>(new Set<string>());
   readonly users = signal<Map<string, string>>(new Map());
@@ -644,7 +681,10 @@ export class ExpensesPage implements OnInit {
           id: e.id,
           label: e.description,
           date: e.date,
-          sub: e.properties?.address_line1 ?? 'LLC-wide',
+          sub:
+            e.miles != null
+              ? `${e.miles} mi @ ${mileageRateLabel(Number(e.mileage_rate))} · ${e.properties?.address_line1 ?? 'LLC-wide'}`
+              : (e.properties?.address_line1 ?? 'LLC-wide'),
           amount: Number(e.amount),
           link: ['/expenses', e.id],
         },
@@ -804,6 +844,7 @@ export class ExpensesPage implements OnInit {
 
   onSaved(): void {
     this.showForm.set(false);
+    this.showMileageForm.set(false);
     this.loading.set(true);
     this.allExpenses.set([]);
     this.openMonths.set(new Set());

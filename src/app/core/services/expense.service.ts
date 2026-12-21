@@ -14,6 +14,10 @@ export interface Expense {
   irs_category_id: number;
   subcategory_id: string;
   property_id: string | null;
+  /** Set only on mileage log entries; null on ordinary expenses. */
+  miles: number | null;
+  /** IRS rate snapshotted at log time (dollars per mile). */
+  mileage_rate: number | null;
   status: 'pending' | 'approved' | 'rejected';
   reimbursed_at: string | null;
   reimbursed_via: string | null;
@@ -36,6 +40,8 @@ export interface CreateExpensePayload {
   irs_category_id: number;
   subcategory_id: string;
   property_id?: string;
+  miles?: number;
+  mileage_rate?: number;
 }
 
 export interface UpdateExpensePayload {
@@ -45,6 +51,8 @@ export interface UpdateExpensePayload {
   irs_category_id?: number;
   subcategory_id?: string;
   property_id?: string | null;
+  miles?: number | null;
+  mileage_rate?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })

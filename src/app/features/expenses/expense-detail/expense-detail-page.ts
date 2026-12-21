@@ -23,12 +23,15 @@ import { money } from '../../../shared/format';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ExpenseFormComponent } from '../expense-form/expense-form.component';
+import { MileageFormComponent } from '../mileage-form/mileage-form.component';
+import { mileageRateLabel } from '../../../core/config';
 
 @Component({
   selector: 'app-expense-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ExpenseFormComponent,
+    MileageFormComponent,
     ConfirmDialogComponent,
     ModalComponent,
     LoadErrorComponent,
@@ -337,6 +340,12 @@ import { ExpenseFormComponent } from '../expense-form/expense-form.component';
             <span class="dv">{{ expense()!.expense_subcategories?.name ?? '—' }}</span>
             <span class="dl">Property</span>
             <span class="dv">{{ expense()!.properties?.address_line1 ?? 'LLC-wide' }}</span>
+            @if (expense()!.miles !== null) {
+              <span class="dl">Miles</span>
+              <span class="dv">{{ expense()!.miles }} mi</span>
+              <span class="dl">IRS rate</span>
+              <span class="dv">{{ mileageRateLabel(expense()!.mileage_rate!) }}</span>
+            }
           </div>
 
           @if (canEdit() || canDelete()) {
@@ -357,47 +366,66 @@ import { ExpenseFormComponent } from '../expense-form/expense-form.component';
           }
         </div>
 
-        <div class="card">
-          <p class="card-title">Evidence ({{ evidence().length }})</p>
-          @if (evidence().length === 0) {
-            <p style="color:var(--slate-500);font-size:0.875rem;">No files attached.</p>
-          } @else {
-            <div class="evidence-grid">
-              @for (ev of evidence(); track ev.id) {
-                <div class="evidence-item">
-                  @if (ev.mime_type === 'application/pdf') {
-                    <div class="evidence-pdf">
-                      <ng-icon name="heroDocument" size="32" />
-                    </div>
-                  } @else {
-                    <img [src]="getSignedUrl(ev.id)" [alt]="ev.file_name" />
-                  }
-                  <div class="evidence-label">{{ ev.file_name }}</div>
-                  @if (canManage()) {
-                    <button
-                      class="evidence-delete"
-                      (click)="deleteEvidence(ev)"
-                      aria-label="Delete file"
-                    >
-                      <ng-icon name="heroXMark" size="12" />
-                    </button>
-                  }
-                </div>
-              }
-            </div>
-          }
-        </div>
+        @if (expense()!.miles === null) {
+          <div class="card">
+            <p class="card-title">Evidence ({{ evidence().length }})</p>
+            @if (evidence().length === 0) {
+              <p style="color:var(--slate-500);font-size:0.875rem;">No files attached.</p>
+            } @else {
+              <div class="evidence-grid">
+                @for (ev of evidence(); track ev.id) {
+                  <div class="evidence-item">
+                    @if (ev.mime_type === 'application/pdf') {
+                      <div class="evidence-pdf">
+                        <ng-icon name="heroDocument" size="32" />
+                      </div>
+                    } @else {
+                      <img [src]="getSignedUrl(ev.id)" [alt]="ev.file_name" />
+                    }
+                    <div class="evidence-label">{{ ev.file_name }}</div>
+                    @if (canManage()) {
+                      <button
+                        class="evidence-delete"
+                        (click)="deleteEvidence(ev)"
+                        aria-label="Delete file"
+                      >
+                        <ng-icon name="heroXMark" size="12" />
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="card">
+            <p class="card-title">Mileage log</p>
+            <p style="color:var(--slate-500);font-size:0.875rem;">
+              No receipt required — this entry (date, miles, purpose) is the IRS record. Standard
+              mileage already covers fuel/charging for this trip.
+            </p>
+          </div>
+        }
       }
     </div>
 
     @if (showEditForm()) {
       <app-modal label="Edit expense" maxWidth="520px" (closed)="showEditForm.set(false)">
-        <h3>Edit Expense</h3>
-        <app-expense-form
-          [expense]="expense()"
-          (saved)="onEditSaved()"
-          (cancelled)="showEditForm.set(false)"
-        />
+        @if (expense()?.miles !== null) {
+          <h3>Edit Mileage</h3>
+          <app-mileage-form
+            [expense]="expense()"
+            (saved)="onEditSaved()"
+            (cancelled)="showEditForm.set(false)"
+          />
+        } @else {
+          <h3>Edit Expense</h3>
+          <app-expense-form
+            [expense]="expense()"
+            (saved)="onEditSaved()"
+            (cancelled)="showEditForm.set(false)"
+          />
+        }
       </app-modal>
     }
 
@@ -428,6 +456,7 @@ export class ExpenseDetailPage implements OnInit {
   );
 
   readonly money = money;
+  readonly mileageRateLabel = mileageRateLabel;
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly expense = signal<ExpenseWithCategory | null>(null);

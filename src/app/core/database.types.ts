@@ -432,6 +432,8 @@ export type Database = {
           id: string;
           irs_category_id: number;
           is_active: boolean;
+          mileage_rate: number | null;
+          miles: number | null;
           property_id: string | null;
           reimbursed_at: string | null;
           reimbursed_via: string | null;
@@ -450,6 +452,8 @@ export type Database = {
           id?: string;
           irs_category_id: number;
           is_active?: boolean;
+          mileage_rate?: number | null;
+          miles?: number | null;
           property_id?: string | null;
           reimbursed_at?: string | null;
           reimbursed_via?: string | null;
@@ -467,6 +471,8 @@ export type Database = {
           id?: string;
           irs_category_id?: number;
           is_active?: boolean;
+          mileage_rate?: number | null;
+          miles?: number | null;
           property_id?: string | null;
           reimbursed_at?: string | null;
           reimbursed_via?: string | null;
