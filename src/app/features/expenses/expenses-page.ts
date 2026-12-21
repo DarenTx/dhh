@@ -15,6 +15,11 @@ import { RoleService } from '../../core/role/role.service';
 import { BankService, BankAccount, BankTransaction } from '../../core/services/bank.service';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { AdminService } from '../../core/services/admin.service';
+import {
+  GuaranteedPaymentService,
+  GuaranteedPayment,
+} from '../../core/services/guaranteed-payment.service';
+import { HOURLY_RATE_USD, guaranteedPaymentAmount } from '../../core/config';
 
 interface MonthGroup {
   year: number;
@@ -387,16 +392,16 @@ interface MonthGroup {
               <p class="dhh-kicker">Reimbursement owed</p>
               <p class="big">{{ person.name }} — \${{ person.total.toFixed(2) }}</p>
               <p style="color:var(--muted);margin:0">
-                {{ person.count }} purchase{{ person.count === 1 ? '' : 's' }}, oldest
-                {{ person.oldest }}. Pay by Relay ACH and it closes automatically, or mark paid
-                below.
+                {{ person.count }} item{{ person.count === 1 ? '' : 's' }} (purchases + logged hours
+                at \${{ hourlyRate.toFixed(2) }}/hour), oldest {{ person.oldest }}. Pay by Relay ACH
+                and it closes automatically, or mark paid below.
               </p>
               <div class="owed-actions">
                 <button
                   class="dhh-btn"
                   (click)="expandedOwed.set(expandedOwed() === person.name ? null : person.name)"
                 >
-                  {{ expandedOwed() === person.name ? 'Hide purchases' : 'See purchases' }}
+                  {{ expandedOwed() === person.name ? 'Hide items' : 'See items' }}
                 </button>
                 <button class="dhh-btn dhh-btn--primary" (click)="markPersonReimbursed(person)">
                   <ng-icon name="heroCheck" size="15" /> Mark all reimbursed
@@ -405,19 +410,12 @@ interface MonthGroup {
               @if (expandedOwed() === person.name) {
                 <div class="owed-items">
                   @for (item of person.items; track item.id) {
-                    <a class="owed-item" [routerLink]="['/expenses', item.id]">
+                    <a class="owed-item" [routerLink]="item.link">
                       <span class="owed-item-main">
-                        <strong>{{ item.description }}</strong>
-                        <span
-                          >{{ item.date }}
-                          @if (item.properties?.address_line1) {
-                            · {{ item.properties?.address_line1 }}
-                          } @else {
-                            · LLC-wide
-                          }
-                        </span>
+                        <strong>{{ item.label }}</strong>
+                        <span>{{ item.date }} · {{ item.sub }}</span>
                       </span>
-                      <strong>\${{ item.amount }}</strong>
+                      <strong>\${{ item.amount.toFixed(2) }}</strong>
                     </a>
                   }
                 </div>
@@ -576,6 +574,9 @@ export class ExpensesPage implements OnInit {
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly bankService = inject(BankService);
+  private readonly gpService = inject(GuaranteedPaymentService);
+  readonly hourlyRate = HOURLY_RATE_USD;
+  private readonly rawGps = signal<GuaranteedPayment[]>([]);
 
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
@@ -602,6 +603,14 @@ export class ExpensesPage implements OnInit {
   }
 
   readonly owedByPerson = computed(() => {
+    interface OwedItem {
+      id: string;
+      label: string;
+      date: string;
+      sub: string;
+      amount: number;
+      link: string[];
+    }
     const map = new Map<
       string,
       {
@@ -610,26 +619,75 @@ export class ExpensesPage implements OnInit {
         count: number;
         oldest: string;
         ids: string[];
-        items: ExpenseWithCategory[];
+        gpIds: string[];
+        items: OwedItem[];
       }
     >();
-    for (const e of this.raw()) {
-      if (e.status === 'rejected' || e.reimbursed_at) continue;
-      const name = (e.created_by && this.users().get(e.created_by)) || 'Family';
+    const add = (
+      name: string,
+      date: string,
+      amount: number,
+      item: OwedItem,
+      kind: 'expense' | 'gp',
+    ) => {
       const entry = map.get(name) ?? {
         name,
         total: 0,
         count: 0,
-        oldest: e.date,
+        oldest: date,
         ids: [],
+        gpIds: [],
         items: [],
       };
-      entry.total += Number(e.amount);
+      entry.total += amount;
       entry.count += 1;
-      entry.oldest = entry.oldest < e.date ? entry.oldest : e.date;
-      entry.ids.push(e.id);
-      entry.items.push(e);
+      entry.oldest = entry.oldest < date ? entry.oldest : date;
+      (kind === 'expense' ? entry.ids : entry.gpIds).push(item.id);
+      entry.items.push(item);
       map.set(name, entry);
+    };
+    for (const e of this.raw()) {
+      if (e.status === 'rejected' || e.reimbursed_at) continue;
+      const name = (e.created_by && this.users().get(e.created_by)) || 'Family';
+      add(
+        name,
+        e.date,
+        Number(e.amount),
+        {
+          id: e.id,
+          label: e.description,
+          date: e.date,
+          sub: e.properties?.address_line1 ?? 'LLC-wide',
+          amount: Number(e.amount),
+          link: ['/expenses', e.id],
+        },
+        'expense',
+      );
+    }
+    for (const gp of this.rawGps()) {
+      if (gp.status === 'rejected' || gp.reimbursed_at) continue;
+      const name = (gp.created_by && this.users().get(gp.created_by)) || 'Family';
+      const amount =
+        gp.amount != null
+          ? Number(gp.amount)
+          : guaranteedPaymentAmount(
+              Number(gp.hours_billed),
+              Number(gp.hourly_rate ?? HOURLY_RATE_USD),
+            );
+      add(
+        name,
+        gp.work_date,
+        amount,
+        {
+          id: gp.id,
+          label: gp.work_description,
+          date: gp.work_date,
+          sub: `${gp.hours_billed} hrs logged`,
+          amount,
+          link: ['/guaranteed-payments', gp.id],
+        },
+        'gp',
+      );
     }
     return [...map.values()]
       .map((person) => ({
@@ -639,12 +697,16 @@ export class ExpensesPage implements OnInit {
       .sort((a, b) => b.total - a.total);
   });
 
-  markPersonReimbursed(person: { name: string; ids: string[] }): void {
+  markPersonReimbursed(person: { name: string; ids: string[]; gpIds: string[] }): void {
     this.expenseService.markReimbursed(person.ids).subscribe({
-      next: () => {
-        this.actionMessage.set(`Marked ${person.name} reimbursed.`);
-        this.loadAll();
-      },
+      next: () =>
+        this.gpService.markReimbursed(person.gpIds).subscribe({
+          next: () => {
+            this.actionMessage.set(`Marked ${person.name} reimbursed.`);
+            this.loadAll();
+          },
+          error: () => this.actionMessage.set('Could not mark hours paid. Try again.'),
+        }),
       error: () => this.actionMessage.set('Could not mark reimbursed. Try again.'),
     });
   }
@@ -728,6 +790,10 @@ export class ExpensesPage implements OnInit {
   }
 
   private loadAll(): void {
+    this.gpService.getAllPaymentsHistory().subscribe({
+      next: (rows) => this.rawGps.set(rows),
+      error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
+    });
     this.expenseService.getAllExpenses().subscribe({
       next: (rows) => {
         this.raw.set(rows);
