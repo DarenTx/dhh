@@ -101,11 +101,6 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
       >
         Vacant
       </button>
-      @for (city of cities(); track city) {
-        <button app-button variant="chip" [active]="filter() === city" (click)="filter.set(city)">
-          {{ city }}
-        </button>
-      }
     </div>
 
     <div class="grid">
@@ -141,7 +136,7 @@ export class PropertiesPage implements OnInit {
 
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
-  readonly filter = signal<string>('all');
+  readonly filter = signal<'all' | 'occupied' | 'vacant'>('all');
   readonly allProperties = signal<PropertySummary[]>([]);
   readonly signedUrls = signal<Record<string, string>>({});
   readonly showForm = signal(false);
@@ -149,22 +144,11 @@ export class PropertiesPage implements OnInit {
 
   readonly canManage = this.roles.canManage;
 
-  cities(): string[] {
-    return [
-      ...new Set(
-        this.allProperties()
-          .map((p) => p.city)
-          .filter((c): c is string => !!c),
-      ),
-    ].sort();
-  }
-
   visible(): PropertySummary[] {
     const f = this.filter();
     const all = this.allProperties();
     if (f === 'occupied') return all.filter((p) => p.isOccupied);
     if (f === 'vacant') return all.filter((p) => !p.isOccupied);
-    if (f !== 'all') return all.filter((p) => p.city === f);
     return all;
   }
 
