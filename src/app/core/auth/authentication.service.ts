@@ -44,7 +44,7 @@ export class AuthenticationService {
     unwrapVoid(
       await this.supabase.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: this.callbackUrl },
+        options: { emailRedirectTo: this.callbackUrl, shouldCreateUser: false },
       }),
     );
   }

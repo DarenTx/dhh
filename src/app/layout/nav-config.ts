@@ -30,7 +30,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Inbox',
     path: '/inbox',
     icon: 'heroInbox',
-    minRole: 'all',
+    minRole: 'manager',
     bottomNav: true,
     section: 'primary',
   },
@@ -61,7 +61,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Documents',
     path: '/documents',
     icon: 'heroDocumentText',
-    minRole: 'all',
+    minRole: 'manager',
     section: 'more',
   },
   {

@@ -128,24 +128,26 @@ import { dateTime } from '../../format';
       </ul>
     }
 
-    <div class="add-note">
-      <textarea
-        class="dhh-input"
-        placeholder="Add a note…"
-        [(ngModel)]="newContent"
-        [disabled]="saving()"
-      ></textarea>
-      <div class="add-note-actions">
-        <button
-          app-button
-          variant="primary"
-          (click)="addNote()"
-          [disabled]="saving() || !newContent.trim()"
-        >
-          {{ saving() ? 'Saving…' : 'Add Note' }}
-        </button>
+    @if (canManage()) {
+      <div class="add-note">
+        <textarea
+          class="dhh-input"
+          placeholder="Add a note…"
+          [(ngModel)]="newContent"
+          [disabled]="saving()"
+        ></textarea>
+        <div class="add-note-actions">
+          <button
+            app-button
+            variant="primary"
+            (click)="addNote()"
+            [disabled]="saving() || !newContent.trim()"
+          >
+            {{ saving() ? 'Saving…' : 'Add Note' }}
+          </button>
+        </div>
       </div>
-    </div>
+    }
   `,
 })
 export class NotesSectionComponent {

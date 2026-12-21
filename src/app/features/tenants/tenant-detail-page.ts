@@ -183,7 +183,7 @@ const TABS: { id: TabId; label: string }[] = [
                 }
               } @else {
                 <p style="color:var(--slate-600);font-size:0.875rem;">
-                  Contact details are visible to managers only.
+                  Contact details are visible to owners only.
                 </p>
               }
             </div>

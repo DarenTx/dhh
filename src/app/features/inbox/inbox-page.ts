@@ -193,7 +193,7 @@ interface PreviewItem {
                     </div>
                   } @else {
                     <p class="guess" style="margin-top:0.75rem">
-                      A manager can file this with one tap.
+                      An owner can file this with one tap.
                     </p>
                   }
                 </app-card>

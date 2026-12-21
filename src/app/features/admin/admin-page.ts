@@ -7,6 +7,7 @@ import { NgIconComponent } from '@ng-icons/core';
 import { AuthenticationService } from '../../core/auth/authentication.service';
 import { AdminService, UserRecord, UserRole } from '../../core/services/admin.service';
 import { map } from 'rxjs';
+import { ROLE_DESCRIPTIONS, ROLE_LABELS, roleLabel } from '../../core/role/user-role';
 
 @Component({
   selector: 'app-admin-page',
@@ -77,7 +78,7 @@ import { map } from 'rxjs';
       background: var(--blue-50);
       color: var(--blue-700);
     }
-    .badge-manager {
+    .badge-owner {
       background: var(--green-soft);
       color: var(--green-800);
     }
@@ -185,6 +186,34 @@ import { map } from 'rxjs';
       color: var(--slate-500);
     }
 
+    .role-descriptions {
+      display: grid;
+      gap: 0.75rem;
+      max-width: 56rem;
+    }
+    .role-description {
+      background: var(--white);
+      border: 1px solid var(--slate-200);
+      border-radius: 0.75rem;
+      padding: 1rem 1.25rem;
+    }
+    .role-description h3 {
+      margin: 0 0 0.25rem;
+      font-size: 1rem;
+      color: var(--slate-800);
+    }
+    .role-description p {
+      margin: 0;
+      color: var(--slate-600);
+      line-height: 1.5;
+    }
+    .role-hint {
+      margin: 0.375rem 0 0;
+      font-size: 0.8125rem;
+      color: var(--slate-600);
+      line-height: 1.45;
+    }
+
     .success-msg {
       color: var(--green-800);
       font-size: 0.9375rem;
@@ -243,7 +272,7 @@ import { map } from 'rxjs';
                           ? 'success'
                           : 'purple'
                     "
-                    >{{ user.role }}</app-badge
+                    >{{ roleLabel(user.role) }}</app-badge
                   >
                 </td>
                 <td>
@@ -271,6 +300,18 @@ import { map } from 'rxjs';
           </tbody>
         </table>
       }
+    </div>
+
+    <div class="section">
+      <h2>Roles</h2>
+      <div class="role-descriptions">
+        @for (role of roleOptions; track role) {
+          <div class="role-description">
+            <h3>{{ roleLabels[role] }}</h3>
+            <p>{{ roleDescriptions[role] }}</p>
+          </div>
+        }
+      </div>
     </div>
 
     <div class="section">
@@ -305,10 +346,11 @@ import { map } from 'rxjs';
           <div class="form-group">
             <label for="role">Role</label>
             <select id="role" formControlName="role">
-              <option value="view_only">View Only</option>
-              <option value="manager">Manager</option>
+              <option value="view_only">View only</option>
+              <option value="manager">Owner</option>
               <option value="admin">Admin</option>
             </select>
+            <p class="role-hint">{{ selectedRoleDescription() }}</p>
           </div>
 
           <button app-button variant="primary" type="submit" [disabled]="submitting()">
@@ -328,6 +370,15 @@ import { map } from 'rxjs';
   `,
 })
 export class AdminPage {
+  readonly roleOptions: UserRole[] = ['admin', 'manager', 'view_only'];
+  readonly roleLabels = ROLE_LABELS;
+  readonly roleDescriptions = ROLE_DESCRIPTIONS;
+  readonly roleLabel = roleLabel;
+
+  selectedRoleDescription(): string {
+    return ROLE_DESCRIPTIONS[this.inviteForm.controls.role.value ?? 'view_only'];
+  }
+
   private readonly adminService = inject(AdminService);
   private readonly authService = inject(AuthenticationService);
   private readonly fb = inject(FormBuilder);
