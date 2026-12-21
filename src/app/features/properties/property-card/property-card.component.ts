@@ -113,6 +113,10 @@ import { BadgeComponent } from '../../../shared/ui/badge.component';
         <div class="badge-row">
           @if (property().isOccupied) {
             <app-badge variant="rented">Rented</app-badge>
+          } @else if (vacancyDays() !== null) {
+            <app-badge variant="vacant">
+              Vacant · {{ vacancyDays() }} {{ vacancyDays() === 1 ? 'day' : 'days' }}
+            </app-badge>
           } @else {
             <app-badge variant="vacant">Vacant</app-badge>
           }
@@ -153,4 +157,6 @@ import { BadgeComponent } from '../../../shared/ui/badge.component';
 export class PropertyCardComponent {
   readonly property = input.required<PropertySummary>();
   readonly signedPhotoUrl = input<string | null>(null);
+  /** Inclusive days vacant, when the vacancy start is known. */
+  readonly vacancyDays = input<number | null>(null);
 }
