@@ -15,7 +15,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       flex-direction: column;
       height: 100%;
       background: var(--brand-900);
-      color: #eef4ee;
+      color: var(--brand-soft-2);
       padding: 1.625rem 1.125rem;
     }
 
@@ -33,7 +33,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       display: block;
       font-size: 0.75rem;
       font-weight: 500;
-      color: #b9cbbd;
+      color: var(--brand-border);
       margin-top: 0.3125rem;
     }
 
@@ -50,7 +50,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       font-weight: 750;
       letter-spacing: 0.09em;
       text-transform: uppercase;
-      color: #8fae97;
+      color: var(--brand-350);
       margin: 1.125rem 0.75rem 0.375rem;
     }
 
@@ -60,7 +60,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       gap: 0.75rem;
       padding: 0.6875rem 0.75rem;
       border-radius: var(--radius-sm);
-      color: #dbe7dc;
+      color: var(--brand-soft-3);
       text-decoration: none;
       font-size: 1rem;
       font-weight: 500;
@@ -70,13 +70,13 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
 
       &:hover {
         background: rgba(255, 255, 255, 0.07);
-        color: #fff;
+        color: var(--white);
       }
     }
 
     .nav-link.active {
       background: var(--brand-600);
-      color: #fff;
+      color: var(--white);
     }
 
     .nav-footer {
@@ -91,7 +91,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       gap: 0.75rem;
       padding: 0.6875rem 0.75rem;
       border-radius: var(--radius-sm);
-      color: #dbe7dc;
+      color: var(--brand-soft-3);
       font-size: 1rem;
       font-weight: 500;
       background: none;
@@ -104,7 +104,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
 
       &:hover {
         background: rgba(255, 255, 255, 0.07);
-        color: #fff;
+        color: var(--white);
       }
     }
   `,

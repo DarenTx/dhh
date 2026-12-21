@@ -1,10 +1,10 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { forkJoin, from, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { PropertyMarketValue } from './property-market-value.service';
 import { fetchAllRows } from './fetch-all';
+import { unwrap, unwrapList } from './unwrap';
 
 export interface Property {
   id: string;
@@ -16,6 +16,7 @@ export interface Property {
   square_footage: number | null;
   bedrooms: number | null;
   bathrooms: number | null;
+  /** Storage path in the property-photos bucket, not a URL (DB column name). */
   cover_photo_url: string | null;
   is_active: boolean;
   created_by: string | null;
@@ -23,7 +24,7 @@ export interface Property {
   updated_at: string;
 }
 
-export interface PropertyWithOccupancy extends Property {
+export interface PropertySummary extends Property {
   isOccupied: boolean;
   latestMarketValue: PropertyMarketValue | null;
   monthlyRent: number | null;
@@ -46,19 +47,16 @@ export type UpdatePropertyData = Partial<CreatePropertyData>;
 
 @Injectable({ providedIn: 'root' })
 export class PropertyService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
-  getProperties(): Observable<PropertyWithOccupancy[]> {
+  getProperties(): Observable<PropertySummary[]> {
     const properties$ = from(
       this.supabase
         .from('properties')
         .select('*')
         .eq('is_active', true)
         .order('address_line1')
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as Property[];
-        }),
+        .then((result) => unwrapList<Property>(result)),
     );
 
     const occupiedIds$ = from(
@@ -67,9 +65,8 @@ export class PropertyService {
         .select('property_id, monthly_rent')
         .eq('is_active', true)
         .eq('status', 'active')
-        .then(({ data, error }) => {
-          if (error) throw error;
-          const rows = (data ?? []) as { property_id: string; monthly_rent: number }[];
+        .then((result) => {
+          const rows = unwrapList<{ property_id: string; monthly_rent: number }>(result);
           return {
             occupied: new Set(rows.map((l) => l.property_id)),
             rentMap: new Map(rows.map((l) => [l.property_id, l.monthly_rent])),
@@ -88,11 +85,11 @@ export class PropertyService {
         const map = new Map<string, PropertyMarketValue>();
         // Headline value prefers market estimates (Zillow/appraisal) over
         // county assessor tax values, which run low; assessor is fallback.
-        for (const row of (data ?? []) as PropertyMarketValue[]) {
+        for (const row of data) {
           if (row.source === 'county_assessor') continue;
           if (!map.has(row.property_id)) map.set(row.property_id, row);
         }
-        for (const row of (data ?? []) as PropertyMarketValue[]) {
+        for (const row of data) {
           if (!map.has(row.property_id)) map.set(row.property_id, row);
         }
         return map;
@@ -111,17 +108,14 @@ export class PropertyService {
     );
   }
 
-  getProperty(id: string): Observable<PropertyWithOccupancy> {
+  getProperty(id: string): Observable<PropertySummary> {
     const property$ = from(
       this.supabase
         .from('properties')
         .select('*')
         .eq('id', id)
         .single()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data as Property;
-        }),
+        .then((result) => unwrap<Property>(result)),
     );
 
     const occupied$ = from(
@@ -132,9 +126,8 @@ export class PropertyService {
         .eq('is_active', true)
         .eq('status', 'active')
         .limit(1)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          const rows = (data ?? []) as { monthly_rent: number }[];
+        .then((result) => {
+          const rows = unwrapList<{ monthly_rent: number }>(result);
           return { isOccupied: rows.length > 0, monthlyRent: rows[0]?.monthly_rent ?? null };
         }),
     );
@@ -145,9 +138,8 @@ export class PropertyService {
         .select('*')
         .eq('property_id', id)
         .order('value_date', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          const rows = (data ?? []) as PropertyMarketValue[];
+        .then((result) => {
+          const rows = unwrapList<PropertyMarketValue>(result);
           // Headline value prefers market estimates over county assessor tax values.
           return rows.find((r) => r.source !== 'county_assessor') ?? rows[0] ?? null;
         }),
@@ -170,10 +162,7 @@ export class PropertyService {
         .insert({ id, ...data })
         .select()
         .single()
-        .then(({ data: created, error }) => {
-          if (error) throw error;
-          return created as Property;
-        }),
+        .then((result) => unwrap<Property>(result)),
     );
   }
 
@@ -185,34 +174,7 @@ export class PropertyService {
         .eq('id', id)
         .select()
         .single()
-        .then(({ data: updated, error }) => {
-          if (error) throw error;
-          return updated as Property;
-        }),
-    );
-  }
-
-  deactivateProperty(id: string): Observable<void> {
-    return from(
-      this.supabase
-        .from('properties')
-        .update({ is_active: false })
-        .eq('id', id)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
-    );
-  }
-
-  getSignedCoverPhotoUrl(path: string, expirySeconds = 3600): Observable<string> {
-    return from(
-      this.supabase.storage
-        .from('property-photos')
-        .createSignedUrl(path, expirySeconds)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data!.signedUrl;
-        }),
+        .then((result) => unwrap<Property>(result)),
     );
   }
 }

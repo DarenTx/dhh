@@ -1,11 +1,13 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { extractFunctionErrorMessage } from './function-error';
 import { map } from 'rxjs/operators';
+import { unwrapList, unwrapVoid } from './unwrap';
 
-export type UserRole = 'admin' | 'manager' | 'view_only';
+import { UserRole } from '../role/user-role';
+
+export type { UserRole } from '../role/user-role';
 
 export interface UserRecord {
   user_id: string;
@@ -20,7 +22,7 @@ export interface UserRecord {
 
 @Injectable({ providedIn: 'root' })
 export class AdminService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   getUsers(): Observable<UserRecord[]> {
     return from(
@@ -28,10 +30,7 @@ export class AdminService {
         .from('user_roles')
         .select('user_id, email, first_name, last_name, avatar_url, role, is_active, created_at')
         .order('created_at')
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as UserRecord[];
-        }),
+        .then((result) => unwrapList<UserRecord>(result)),
     );
   }
 
@@ -76,9 +75,7 @@ export class AdminService {
         .from('user_roles')
         .update({ is_active: false })
         .eq('user_id', userId)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
+        .then(unwrapVoid),
     );
   }
 
@@ -88,9 +85,7 @@ export class AdminService {
         .from('user_roles')
         .update({ is_active: true })
         .eq('user_id', userId)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
+        .then(unwrapVoid),
     );
   }
 }

@@ -39,7 +39,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
       font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
       font-size: 1.375rem;
       font-weight: 600;
-      color: #eef4ee;
+      color: var(--brand-soft-2);
       letter-spacing: 0.01em;
     }
 
@@ -52,7 +52,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
     .top-bar-tagline {
       font-size: 0.8rem;
       font-weight: 400;
-      color: #b9cbbd;
+      color: var(--brand-border);
       letter-spacing: 0.04em;
       font-style: italic;
     }

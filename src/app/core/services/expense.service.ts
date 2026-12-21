@@ -1,9 +1,10 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { fetchAllRows } from './fetch-all';
+import { unwrap, unwrapList, unwrapVoid } from './unwrap';
+import { todayIso } from '../../shared/format';
 
 export interface Expense {
   id: string;
@@ -48,7 +49,7 @@ export interface UpdateExpensePayload {
 
 @Injectable({ providedIn: 'root' })
 export class ExpenseService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   getAllExpenses(): Observable<ExpenseWithCategory[]> {
     return from(
@@ -65,25 +66,6 @@ export class ExpenseService {
     );
   }
 
-  getExpenses(year: number, month: number): Observable<ExpenseWithCategory[]> {
-    const start = new Date(year, month - 1, 1).toISOString().slice(0, 10);
-    const end = new Date(year, month, 0).toISOString().slice(0, 10);
-    return from(
-      fetchAllRows<ExpenseWithCategory>((fromRow, toRow) =>
-        this.supabase
-          .from('expenses')
-          .select(
-            '*, irs_expense_categories(id, name), expense_subcategories(id, name), properties(id, address_line1)',
-          )
-          .eq('is_active', true)
-          .gte('date', start)
-          .lte('date', end)
-          .order('date', { ascending: false })
-          .range(fromRow, toRow),
-      ),
-    );
-  }
-
   getExpense(id: string): Observable<ExpenseWithCategory> {
     return from(
       this.supabase
@@ -93,10 +75,7 @@ export class ExpenseService {
         )
         .eq('id', id)
         .single()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data as ExpenseWithCategory;
-        }),
+        .then((result) => unwrap<ExpenseWithCategory>(result)),
     );
   }
 
@@ -107,10 +86,7 @@ export class ExpenseService {
         .insert({ ...payload, status: 'approved' })
         .select()
         .single()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data as Expense;
-        }),
+        .then((result) => unwrap<Expense>(result)),
     );
   }
 
@@ -122,10 +98,7 @@ export class ExpenseService {
         .eq('id', id)
         .select()
         .single()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data as Expense;
-        }),
+        .then((result) => unwrap<Expense>(result)),
     );
   }
 
@@ -135,34 +108,16 @@ export class ExpenseService {
         .from('expense_evidence')
         .select('storage_path')
         .eq('expense_id', id)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []).map((r: { storage_path: string }) => r.storage_path);
-        }),
+        .then((result) => unwrapList<{ storage_path: string }>(result).map((r) => r.storage_path)),
     ).pipe(
       switchMap((paths) => {
         const storageDel =
           paths.length > 0
-            ? from(
-                this.supabase.storage
-                  .from('expense-evidence')
-                  .remove(paths)
-                  .then(({ error }) => {
-                    if (error) throw error;
-                  }),
-              )
+            ? from(this.supabase.storage.from('expense-evidence').remove(paths).then(unwrapVoid))
             : from(Promise.resolve());
         return storageDel.pipe(
           switchMap(() =>
-            from(
-              this.supabase
-                .from('expenses')
-                .delete()
-                .eq('id', id)
-                .then(({ error }) => {
-                  if (error) throw error;
-                }),
-            ),
+            from(this.supabase.from('expenses').delete().eq('id', id).then(unwrapVoid)),
           ),
         );
       }),
@@ -193,11 +148,9 @@ export class ExpenseService {
     return from(
       this.supabase
         .from('expenses')
-        .update({ reimbursed_at: new Date().toISOString().slice(0, 10), reimbursed_via: 'manual' })
+        .update({ reimbursed_at: todayIso(), reimbursed_via: 'manual' })
         .in('id', ids)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
+        .then(unwrapVoid),
     );
   }
 
@@ -211,10 +164,7 @@ export class ExpenseService {
         .eq('is_active', true)
         .order('created_at', { ascending: false })
         .limit(limit)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as ExpenseWithCategory[];
-        }),
+        .then((result) => unwrapList<ExpenseWithCategory>(result)),
     );
   }
 }

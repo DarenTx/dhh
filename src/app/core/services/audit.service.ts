@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { unwrapVoid } from './unwrap';
 
 export interface AuditRow {
   id: string;
@@ -30,7 +30,7 @@ const PAGE_SIZE = 150;
 
 @Injectable({ providedIn: 'root' })
 export class AuditService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   loadAudit(params: AuditLoadParams): Observable<AuditResult> {
     const { from: fromDate, to, page } = params;
@@ -54,7 +54,7 @@ export class AuditService {
 
     return from(
       query.then(({ data, error, count }) => {
-        if (error) throw error;
+        unwrapVoid({ error });
         const rows: AuditRow[] = (data ?? []).map((row: any) => ({
           id: row.id,
           table_name: row.table_name,

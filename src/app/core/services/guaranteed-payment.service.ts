@@ -1,8 +1,9 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { fetchAllRows } from './fetch-all';
+import { unwrap, unwrapList, unwrapVoid } from './unwrap';
+import { monthRange } from '../../shared/format';
 import { HOURLY_RATE_USD } from '../config';
 
 export interface GuaranteedPayment {
@@ -38,45 +39,7 @@ export interface UpdateGuaranteedPaymentPayload {
 
 @Injectable({ providedIn: 'root' })
 export class GuaranteedPaymentService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
-
-  getMyPayments(year: number, month: number): Observable<GuaranteedPayment[]> {
-    const start = new Date(year, month - 1, 1).toISOString().slice(0, 10);
-    const end = new Date(year, month, 0).toISOString().slice(0, 10);
-    return from(
-      this.supabase.auth.getUser().then(async ({ data: { user } }) => {
-        if (!user) return [];
-        const { data, error } = await this.supabase
-          .from('guaranteed_payments')
-          .select('*')
-          .eq('is_active', true)
-          .eq('created_by', user.id)
-          .gte('work_date', start)
-          .lte('work_date', end)
-          .order('work_date', { ascending: false });
-        if (error) throw error;
-        return (data ?? []) as GuaranteedPayment[];
-      }),
-    );
-  }
-
-  getAllPayments(year: number, month: number): Observable<GuaranteedPayment[]> {
-    const start = new Date(year, month - 1, 1).toISOString().slice(0, 10);
-    const end = new Date(year, month, 0).toISOString().slice(0, 10);
-    return from(
-      this.supabase
-        .from('guaranteed_payments')
-        .select('*')
-        .eq('is_active', true)
-        .gte('work_date', start)
-        .lte('work_date', end)
-        .order('work_date', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as GuaranteedPayment[];
-        }),
-    );
-  }
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   getPayment(id: string): Observable<GuaranteedPayment> {
     return from(
@@ -85,10 +48,7 @@ export class GuaranteedPaymentService {
         .select('*')
         .eq('id', id)
         .single()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data as GuaranteedPayment;
-        }),
+        .then((result) => unwrap<GuaranteedPayment>(result)),
     );
   }
 
@@ -99,10 +59,7 @@ export class GuaranteedPaymentService {
         .insert({ ...payload, hourly_rate: HOURLY_RATE_USD })
         .select()
         .single()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data as GuaranteedPayment;
-        }),
+        .then((result) => unwrap<GuaranteedPayment>(result)),
     );
   }
 
@@ -117,10 +74,7 @@ export class GuaranteedPaymentService {
         .eq('id', id)
         .select()
         .single()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data as GuaranteedPayment;
-        }),
+        .then((result) => unwrap<GuaranteedPayment>(result)),
     );
   }
 
@@ -138,15 +92,7 @@ export class GuaranteedPaymentService {
   }
 
   hardDeletePayment(id: string): Observable<void> {
-    return from(
-      this.supabase
-        .from('guaranteed_payments')
-        .delete()
-        .eq('id', id)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
-    );
+    return from(this.supabase.from('guaranteed_payments').delete().eq('id', id).then(unwrapVoid));
   }
 
   getAllPaymentsHistory(): Observable<GuaranteedPayment[]> {
@@ -162,23 +108,6 @@ export class GuaranteedPaymentService {
     );
   }
 
-  getMyPaymentsHistory(): Observable<GuaranteedPayment[]> {
-    return from(
-      this.supabase.auth.getUser().then(async ({ data: { user } }) => {
-        if (!user) return [];
-        return fetchAllRows<GuaranteedPayment>((fromRow, toRow) =>
-          this.supabase
-            .from('guaranteed_payments')
-            .select('*')
-            .eq('is_active', true)
-            .eq('created_by', user.id)
-            .order('work_date', { ascending: false })
-            .range(fromRow, toRow),
-        );
-      }),
-    );
-  }
-
   getRecentPayments(limit = 5): Observable<GuaranteedPayment[]> {
     return from(
       this.supabase
@@ -187,16 +116,12 @@ export class GuaranteedPaymentService {
         .eq('is_active', true)
         .order('created_at', { ascending: false })
         .limit(limit)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as GuaranteedPayment[];
-        }),
+        .then((result) => unwrapList<GuaranteedPayment>(result)),
     );
   }
 
   getMonthlyHours(year: number, month: number): Observable<number> {
-    const start = new Date(year, month - 1, 1).toISOString().slice(0, 10);
-    const end = new Date(year, month, 0).toISOString().slice(0, 10);
+    const { start, end } = monthRange(year, month);
     return from(
       this.supabase.auth.getUser().then(async ({ data: { user } }) => {
         if (!user) return 0;

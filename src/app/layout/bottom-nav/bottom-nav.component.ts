@@ -27,7 +27,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       justify-content: center;
       gap: 0.25rem;
       padding: 0.375rem 0.25rem;
-      color: #b9cbbd;
+      color: var(--brand-border);
       text-decoration: none;
       font-size: 0.75rem;
       font-weight: 500;
@@ -37,7 +37,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
 
     .nav-link.active,
     .nav-link.more-open {
-      color: #fff;
+      color: var(--white);
     }
 
     .label {
@@ -55,7 +55,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       justify-content: center;
       gap: 0.25rem;
       padding: 0.375rem 0.25rem;
-      color: #b9cbbd;
+      color: var(--brand-border);
       font-size: 0.75rem;
       font-weight: 500;
       background: none;
@@ -66,7 +66,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
     }
 
     .more-btn.more-open {
-      color: #fff;
+      color: var(--white);
     }
 
     .overflow-panel {
@@ -103,7 +103,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
 
     .overflow-link.active {
       background: var(--brand-soft);
-      color: #fff;
+      color: var(--white);
     }
 
     .overflow-divider {
@@ -117,7 +117,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       align-items: center;
       gap: 0.75rem;
       padding: 0.75rem 1.25rem;
-      color: #c53030;
+      color: var(--danger-dark);
       font-size: 0.9375rem;
       font-weight: 500;
       background: none;
@@ -127,7 +127,7 @@ import { AuthenticationService } from '../../core/auth/authentication.service';
       transition: background 0.12s;
 
       &:hover {
-        background: #fff5f5;
+        background: var(--danger-soft);
       }
     }
 

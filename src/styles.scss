@@ -11,24 +11,106 @@
   --z-nav: 40;
 
   /* Friendlier UI design tokens (see prototype/index.html) */
-  --brand-900: #22392d;
-  --brand-700: #2f6b4f;
-  --brand-600: #355845;
-  --brand-soft: #e3efe6;
-  --bg: #f6f3ec;
-  --card: #fffdf8;
-  --ink: #26312a;
-  --muted: #6d776f;
-  --line: #e5ded0;
-  --amber: #a86a12;
-  --amber-soft: #f7ead2;
-  --amber-bright: #e9b44c;
-  --red: #a83a32;
-  --red-soft: #f6e0dc;
-  --blue-soft: #e2eaf2;
+  --brand-900: var(--brand-900);
+  --brand-700: var(--brand-700);
+  --brand-600: var(--brand-600);
+  --brand-soft: var(--brand-soft);
+  --bg: var(--bg);
+  --card: var(--card);
+  --ink: var(--ink);
+  --muted: var(--muted);
+  --line: var(--line);
+  --amber: var(--amber);
+  --amber-soft: var(--amber-soft);
+  --amber-bright: var(--amber-bright);
+  --red: var(--red);
+  --red-soft: var(--red-soft);
+  --blue-soft: var(--blue-soft);
   --radius: 18px;
   --radius-sm: 12px;
   --shadow: 0 10px 30px rgba(60, 50, 30, 0.08);
+
+  /* Legacy palette, tokenized 2026-12-20: exact values the older
+     components hardcoded, now named so a future palette change is
+     one edit here instead of ~750 hex literals. */
+  --amber-50: var(--amber-50);
+  --amber-600: var(--amber-600);
+  --amber-700: var(--amber-700);
+  --amber-800: var(--amber-800);
+  --amber-bg: var(--amber-bg);
+  --amber-dark: var(--amber-dark);
+  --amber-light: var(--amber-light);
+  --blue-100: var(--blue-100);
+  --blue-200: var(--blue-200);
+  --blue-400: var(--blue-400);
+  --blue-50: var(--blue-50);
+  --blue-500: var(--blue-500);
+  --blue-550: var(--blue-550);
+  --blue-600: var(--blue-600);
+  --blue-700: var(--blue-700);
+  --blue-800: var(--blue-800);
+  --blue-900: var(--blue-900);
+  --brand-300: var(--brand-300);
+  --brand-350: var(--brand-350);
+  --brand-500: var(--brand-500);
+  --brand-650: var(--brand-650);
+  --brand-750: var(--brand-750);
+  --brand-800: var(--brand-800);
+  --brand-850: var(--brand-850);
+  --brand-950: var(--brand-950);
+  --brand-border: var(--brand-border);
+  --brand-soft-2: var(--brand-soft-2);
+  --brand-soft-3: var(--brand-soft-3);
+  --danger: var(--danger);
+  --danger-bg: var(--danger-bg);
+  --danger-bg-soft: var(--danger-bg-soft);
+  --danger-border: var(--danger-border);
+  --danger-bright: var(--danger-bright);
+  --danger-dark: var(--danger-dark);
+  --danger-darker: var(--danger-darker);
+  --danger-deep: var(--danger-deep);
+  --danger-light: var(--danger-light);
+  --danger-soft: var(--danger-soft);
+  --danger-strong: var(--danger-strong);
+  --gray-200: var(--gray-200);
+  --gray-250: var(--gray-250);
+  --gray-300: var(--gray-300);
+  --gray-350: var(--gray-350);
+  --gray-50: var(--gray-50);
+  --gray-500: var(--gray-500);
+  --gray-700: var(--gray-700);
+  --gray-800: var(--gray-800);
+  --green-600: var(--green-600);
+  --green-800: var(--green-800);
+  --green-900: var(--green-900);
+  --green-bg: var(--green-bg);
+  --green-border: var(--green-border);
+  --green-light: var(--green-light);
+  --green-soft: var(--green-soft);
+  --purple-50: var(--purple-50);
+  --purple-500: var(--purple-500);
+  --purple-800: var(--purple-800);
+  --red-500: var(--red-500);
+  --red-light: var(--red-light);
+  --sand-100: var(--sand-100);
+  --sand-150: var(--sand-150);
+  --sand-200: var(--sand-200);
+  --sand-300: var(--sand-300);
+  --sand-400: var(--sand-400);
+  --sand-50: var(--sand-50);
+  --slate-100: var(--slate-100);
+  --slate-200: var(--slate-200);
+  --slate-25: var(--slate-25);
+  --slate-300: var(--slate-300);
+  --slate-50: var(--slate-50);
+  --slate-500: var(--slate-500);
+  --slate-600: var(--slate-600);
+  --slate-700: var(--slate-700);
+  --slate-75: var(--slate-75);
+  --slate-800: var(--slate-800);
+  --slate-900: var(--slate-900);
+  --slate-950: var(--slate-950);
+  --white: var(--white);
 }
 
 body {
@@ -81,7 +163,7 @@ body {
   }
   &--info {
     background: var(--blue-soft);
-    color: #33566e;
+    color: var(--blue-900);
   }
   &--warn {
     background: var(--red-soft);
@@ -94,7 +176,7 @@ body {
   align-items: center;
   gap: 0.375rem;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--white);
   border-radius: 999px;
   padding: 0.5625rem 0.9375rem;
   font-weight: 650;
@@ -117,7 +199,7 @@ body {
   &--primary {
     background: var(--brand-700);
     border-color: var(--brand-700);
-    color: #fff;
+    color: var(--white);
 
     &:hover {
       background: var(--brand-600);
@@ -188,4 +270,61 @@ h6 {
 :focus-visible {
   outline: 3px solid var(--brand-700);
   outline-offset: 2px;
+}
+
+/* Shared component classes promoted from per-page copies (2026-12-20).
+   Pages whose copy had drifted keep their local override. */
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.btn-primary {
+  background: var(--blue-700);
+  color: var(--white);
+}
+.error {
+  font-size: 0.8125rem;
+  color: var(--danger);
+}
+.error-msg {
+  font-size: 0.8125rem;
+  color: var(--danger);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.page-header {
+  padding: 2rem 1.5rem 1rem;
+  border-bottom: 1px solid var(--slate-200);
+}
+.status-approved {
+  background: var(--green-bg);
+  color: var(--green-900);
+}
+.status-pending {
+  background: var(--amber-bg);
+  color: var(--amber-dark);
+}
+.status-rejected {
+  background: var(--danger-bg);
+  color: var(--danger-darker);
 }

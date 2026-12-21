@@ -5,6 +5,7 @@ import { DatePipe, JsonPipe } from '@angular/common';
 import { NgIconComponent } from '@ng-icons/core';
 import { AuditRow, AuditService, AuditLoadParams } from '../../core/services/audit.service';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
+import { money } from '../../shared/format';
 
 const PAGE_SIZE = 150;
 
@@ -12,11 +13,9 @@ function fmt(data: Record<string, unknown> | null): Record<string, unknown> {
   return data ?? {};
 }
 
-function money(val: unknown): string {
+function moneyOrRaw(val: unknown): string {
   const n = Number(val);
-  return isNaN(n)
-    ? String(val ?? '')
-    : `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return isNaN(n) ? String(val ?? '') : money(n);
 }
 
 function describeAuditRow(row: AuditRow): string {
@@ -27,7 +26,7 @@ function describeAuditRow(row: AuditRow): string {
 
   switch (row.table_name) {
     case 'expenses': {
-      const amount = money(d['amount']);
+      const amount = moneyOrRaw(d['amount']);
       if (op === 'INSERT') return `${actor} submitted an expense for ${amount}`;
       if (op === 'DELETE') return `${actor} deleted an expense for ${amount}`;
       if (op === 'UPDATE') {
@@ -84,7 +83,7 @@ function describeAuditRow(row: AuditRow): string {
     }
 
     case 'leases': {
-      const rent = money(d['monthly_rent']);
+      const rent = moneyOrRaw(d['monthly_rent']);
       if (op === 'INSERT') return `${actor} created a lease at ${rent}/mo`;
       if (op === 'DELETE') return `${actor} deleted a lease`;
       if (op === 'UPDATE') {
@@ -199,16 +198,11 @@ function describeAuditRow(row: AuditRow): string {
       display: block;
     }
 
-    .page-header {
-      padding: 2rem 1.5rem 1rem;
-      border-bottom: 1px solid #e2e8f0;
-    }
-
     h1 {
       margin: 0;
       font-size: 1.5rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .filters {
@@ -217,8 +211,8 @@ function describeAuditRow(row: AuditRow): string {
       flex-wrap: wrap;
       gap: 0.75rem;
       align-items: flex-end;
-      border-bottom: 1px solid #e2e8f0;
-      background: #f7fafc;
+      border-bottom: 1px solid var(--slate-200);
+      background: var(--slate-50);
     }
 
     .filter-group {
@@ -232,21 +226,21 @@ function describeAuditRow(row: AuditRow): string {
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #718096;
+      color: var(--slate-500);
     }
 
     input[type='date'],
     select {
       padding: 0.375rem 0.625rem;
-      border: 1px solid #cbd5e0;
+      border: 1px solid var(--slate-300);
       border-radius: 0.375rem;
       font-size: 0.875rem;
-      color: #2d3748;
-      background: #fff;
+      color: var(--slate-800);
+      background: var(--white);
       outline: none;
 
       &:focus {
-        border-color: #4299e1;
+        border-color: var(--blue-500);
       }
     }
 
@@ -262,14 +256,10 @@ function describeAuditRow(row: AuditRow): string {
       border: none;
     }
 
-    .btn-primary {
-      background: #2b6cb0;
-      color: #fff;
-    }
     .btn-ghost {
       background: transparent;
-      color: #2b6cb0;
-      border: 1px solid #bee3f8;
+      color: var(--blue-700);
+      border: 1px solid var(--blue-200);
     }
 
     .content {
@@ -279,7 +269,7 @@ function describeAuditRow(row: AuditRow): string {
     .empty-state {
       padding: 3rem 0;
       text-align: center;
-      color: #718096;
+      color: var(--slate-500);
     }
 
     table {
@@ -296,14 +286,14 @@ function describeAuditRow(row: AuditRow): string {
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #718096;
-      border-bottom: 2px solid #e2e8f0;
+      color: var(--slate-500);
+      border-bottom: 2px solid var(--slate-200);
     }
 
     td {
       padding: 0.625rem 0.75rem;
-      border-bottom: 1px solid #edf2f7;
-      color: #4a5568;
+      border-bottom: 1px solid var(--slate-100);
+      color: var(--slate-700);
       vertical-align: top;
     }
 
@@ -311,11 +301,11 @@ function describeAuditRow(row: AuditRow): string {
       cursor: pointer;
     }
     tr.expandable:hover td {
-      background: #f7fafc;
+      background: var(--slate-50);
     }
 
     .diff-row td {
-      background: #f7fafc;
+      background: var(--slate-50);
       padding: 0.75rem;
     }
 
@@ -329,8 +319,8 @@ function describeAuditRow(row: AuditRow): string {
     .diff-table {
       font-family: monospace;
       font-size: 0.8125rem;
-      color: #4a5568;
-      background: #edf2f7;
+      color: var(--slate-700);
+      background: var(--slate-100);
       padding: 0.125rem 0.5rem;
       border-radius: 0.25rem;
     }
@@ -344,16 +334,16 @@ function describeAuditRow(row: AuditRow): string {
     }
 
     .op-INSERT {
-      background: #f0fff4;
-      color: #276749;
+      background: var(--green-soft);
+      color: var(--green-800);
     }
     .op-UPDATE {
-      background: #ebf4ff;
-      color: #2b6cb0;
+      background: var(--blue-50);
+      color: var(--blue-700);
     }
     .op-DELETE {
-      background: #fff5f5;
-      color: #c53030;
+      background: var(--danger-soft);
+      color: var(--danger-dark);
     }
 
     pre {
@@ -371,7 +361,7 @@ function describeAuditRow(row: AuditRow): string {
       gap: 0.75rem;
       padding: 1rem 0;
       font-size: 0.9375rem;
-      color: #4a5568;
+      color: var(--slate-700);
     }
   `,
   template: `
@@ -412,7 +402,14 @@ function describeAuditRow(row: AuditRow): string {
           <tbody>
             @for (row of rows(); track row.id) {
               @if (row.performer_display) {
-                <tr class="expandable" (click)="toggleRow(row.id)">
+                <tr
+                  class="expandable"
+                  tabindex="0"
+                  [attr.aria-expanded]="expandedRowId() === row.id"
+                  (click)="toggleRow(row.id)"
+                  (keydown.enter)="toggleRow(row.id)"
+                  (keydown.space)="$event.preventDefault(); toggleRow(row.id)"
+                >
                   <td>{{ row.performed_at | date: 'M/d/yy h:mm a' }}</td>
                   <td>{{ describe(row) }}</td>
                 </tr>

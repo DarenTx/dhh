@@ -1,3 +1,5 @@
+import { unwrapList } from './unwrap';
+
 /**
  * Fetch every row of a PostgREST query, paging with explicit ranges.
  *
@@ -12,14 +14,12 @@
 export const FETCH_ALL_PAGE_SIZE = 500;
 
 export async function fetchAllRows<T>(
-  queryPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+  queryPage: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>,
   pageSize: number = FETCH_ALL_PAGE_SIZE,
 ): Promise<T[]> {
   const rows: T[] = [];
   for (let from = 0; ; from += pageSize) {
-    const { data, error } = await queryPage(from, from + pageSize - 1);
-    if (error) throw error;
-    const page = data ?? [];
+    const page = unwrapList<T>(await queryPage(from, from + pageSize - 1));
     rows.push(...page);
     if (page.length < pageSize) return rows;
   }

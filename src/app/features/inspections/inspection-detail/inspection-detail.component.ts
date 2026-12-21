@@ -21,11 +21,12 @@ import {
   isWithin48h,
 } from '../inspection.types';
 import { LoadErrorComponent } from '../../../shared/components/load-error/load-error.component';
+import { ModalComponent } from '../../../shared/components/modal/modal.component';
 
 @Component({
   selector: 'app-inspection-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, DatePipe, NgIconComponent],
+  imports: [ModalComponent, LoadErrorComponent, DatePipe, NgIconComponent],
   styles: `
     :host {
       display: block;
@@ -199,7 +200,7 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
       border: 1px solid var(--line);
       border-radius: var(--radius-sm);
       overflow: hidden;
-      background: #fff;
+      background: var(--white);
     }
     .photo-cell.flagged {
       border-color: var(--red);
@@ -224,7 +225,7 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
       align-items: center;
       gap: 0.25rem;
       background: var(--red);
-      color: #fff;
+      color: var(--white);
       font-size: 0.8125rem;
       font-weight: 700;
       padding: 0.25rem 0.625rem;
@@ -262,17 +263,6 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
     .skipped {
       color: var(--muted);
       margin: 0;
-    }
-    .lightbox-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(20, 28, 23, 0.94);
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: zoom-out;
-      padding: 1rem;
     }
     .lightbox-img {
       max-width: 95vw;
@@ -479,18 +469,13 @@ import { LoadErrorComponent } from '../../../shared/components/load-error/load-e
     </div>
 
     @if (lightboxUrl()) {
-      <div class="lightbox-overlay" (click)="closeLightbox()">
+      <app-modal label="Photo" maxWidth="95vw" [bare]="true" (closed)="closeLightbox()">
         <button class="dhh-btn lightbox-close" (click)="closeLightbox()">
           <ng-icon name="heroXMark" size="18" />
           Close photo
         </button>
-        <img
-          class="lightbox-img"
-          [src]="lightboxUrl()!"
-          alt="Enlarged photo"
-          (click)="$event.stopPropagation()"
-        />
-      </div>
+        <img class="lightbox-img" [src]="lightboxUrl()!" alt="Enlarged photo" />
+      </app-modal>
     }
   `,
 })

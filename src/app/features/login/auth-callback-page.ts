@@ -28,8 +28,8 @@ import { consumeRedirectDestination } from '../../core/auth/redirect-destination
     .spinner {
       width: 2rem;
       height: 2rem;
-      border: 3px solid #ccc;
-      border-top-color: #333;
+      border: 3px solid var(--gray-300);
+      border-top-color: var(--gray-800);
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
     }

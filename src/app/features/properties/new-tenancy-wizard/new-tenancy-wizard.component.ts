@@ -13,7 +13,7 @@ import { CurrencyPipe } from '@angular/common';
 import { NgIconComponent } from '@ng-icons/core';
 import { Lease, LeaseService, CreateLeaseData } from '../../../core/services/lease.service';
 import { Tenant, TenantService, CreateTenantData } from '../../../core/services/tenant.service';
-import { StorageService } from '../../../core/services/storage.service';
+import { PropertyStorageService } from '../../../core/services/property-storage.service';
 import {
   AiExtractionService,
   LeaseExtractionResult,
@@ -30,7 +30,7 @@ type WizardStep = 1 | 2 | 3 | 4;
   styles: `
     .wizard-property {
       font-size: 0.875rem;
-      color: #718096;
+      color: var(--slate-500);
       margin: -0.25rem 0 1.25rem;
     }
 
@@ -45,14 +45,14 @@ type WizardStep = 1 | 2 | 3 | 4;
       align-items: center;
       gap: 0.5rem;
       font-size: 0.875rem;
-      color: #5a6b7a;
+      color: var(--slate-600);
 
       &.active {
-        color: #2b6cb0;
+        color: var(--blue-700);
         font-weight: 600;
       }
       &.done {
-        color: #38a169;
+        color: var(--green-600);
       }
     }
 
@@ -60,8 +60,8 @@ type WizardStep = 1 | 2 | 3 | 4;
       width: 1.5rem;
       height: 1.5rem;
       border-radius: 50%;
-      background: #e2e8f0;
-      color: #718096;
+      background: var(--slate-200);
+      color: var(--slate-500);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -69,19 +69,19 @@ type WizardStep = 1 | 2 | 3 | 4;
       font-weight: 700;
 
       .active & {
-        background: #2b6cb0;
-        color: #fff;
+        background: var(--blue-700);
+        color: var(--white);
       }
       .done & {
-        background: #38a169;
-        color: #fff;
+        background: var(--green-600);
+        color: var(--white);
       }
     }
 
     .step-sep {
       flex: 1;
       height: 1px;
-      background: #e2e8f0;
+      background: var(--slate-200);
       margin: 0 0.375rem;
       align-self: center;
     }
@@ -91,7 +91,7 @@ type WizardStep = 1 | 2 | 3 | 4;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      border: 2px dashed #cbd5e0;
+      border: 2px dashed var(--slate-300);
       border-radius: 0.5rem;
       padding: 2rem;
       text-align: center;
@@ -103,8 +103,8 @@ type WizardStep = 1 | 2 | 3 | 4;
 
       &:hover,
       &.dragover {
-        border-color: #63b3ed;
-        background: #ebf8ff;
+        border-color: var(--blue-400);
+        background: var(--blue-100);
       }
     }
 
@@ -113,20 +113,20 @@ type WizardStep = 1 | 2 | 3 | 4;
     }
 
     .drop-icon {
-      color: #5a6b7a;
+      color: var(--slate-600);
       margin-bottom: 0.5rem;
       display: flex;
     }
 
     .drop-label {
       font-size: 0.9375rem;
-      color: #4a5568;
+      color: var(--slate-700);
       margin: 0;
     }
 
     .drop-hint {
       font-size: 0.8125rem;
-      color: #5a6b7a;
+      color: var(--slate-600);
       margin: 0.375rem 0 0;
     }
 
@@ -137,7 +137,7 @@ type WizardStep = 1 | 2 | 3 | 4;
       justify-content: center;
       gap: 0.5rem;
       font-size: 0.875rem;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .loading-state {
@@ -146,29 +146,29 @@ type WizardStep = 1 | 2 | 3 | 4;
       align-items: center;
       gap: 1rem;
       padding: 2rem 0;
-      color: #718096;
+      color: var(--slate-500);
     }
 
     .loading-spinner {
       width: 2rem;
       height: 2rem;
-      border: 3px solid #e2e8f0;
-      border-top-color: #2b6cb0;
+      border: 3px solid var(--slate-200);
+      border-top-color: var(--blue-700);
       border-radius: 50%;
       animation: spin 0.75s linear infinite;
     }
 
     .btn-small {
       padding: 0.35rem 0.75rem;
-      border: 1px solid #cbd5e0;
-      background: #fff;
-      color: #2d3748;
+      border: 1px solid var(--slate-300);
+      background: var(--white);
+      color: var(--slate-800);
       border-radius: 0.375rem;
       font-size: 0.8125rem;
       cursor: pointer;
 
       &:hover {
-        background: #edf2f7;
+        background: var(--slate-100);
       }
       &:disabled {
         opacity: 0.6;
@@ -177,8 +177,8 @@ type WizardStep = 1 | 2 | 3 | 4;
     }
 
     .mismatch-box {
-      background: #fffbeb;
-      border: 1px solid #f6ad55;
+      background: var(--amber-50);
+      border: 1px solid var(--amber-light);
       border-radius: 0.5rem;
       padding: 0.875rem;
       margin-top: 0.875rem;
@@ -187,13 +187,13 @@ type WizardStep = 1 | 2 | 3 | 4;
     .mismatch-title {
       font-size: 0.9375rem;
       font-weight: 600;
-      color: #b45309;
+      color: var(--amber-800);
       margin: 0 0 0.375rem;
     }
 
     .mismatch-detail {
       font-size: 0.875rem;
-      color: #92400e;
+      color: var(--amber-dark);
       margin: 0 0 0.75rem;
     }
 
@@ -205,9 +205,9 @@ type WizardStep = 1 | 2 | 3 | 4;
     }
 
     .tenant-row {
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--slate-200);
       border-radius: 0.5rem;
-      background: #f8fafc;
+      background: var(--slate-25);
       padding: 0.875rem;
     }
 
@@ -223,18 +223,18 @@ type WizardStep = 1 | 2 | 3 | 4;
       margin: 0;
       font-size: 0.875rem;
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .hint {
       font-size: 0.8125rem;
-      color: #4a5568;
+      color: var(--slate-700);
       margin: 0.375rem 0 0;
     }
 
     .warn-msg {
       font-size: 0.8125rem;
-      color: #b7791f;
+      color: var(--amber-700);
     }
 
     .review-check {
@@ -245,7 +245,7 @@ type WizardStep = 1 | 2 | 3 | 4;
       gap: 0.5rem;
       margin-top: 0.75rem;
       font-size: 0.875rem;
-      color: #2d3748;
+      color: var(--slate-800);
       cursor: pointer;
 
       input[type='checkbox'] {
@@ -266,7 +266,7 @@ type WizardStep = 1 | 2 | 3 | 4;
       width: 0.875rem;
       height: 0.875rem;
       border: 2px solid rgba(255, 255, 255, 0.4);
-      border-top-color: #fff;
+      border-top-color: var(--white);
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
       vertical-align: text-bottom;
@@ -301,33 +301,28 @@ type WizardStep = 1 | 2 | 3 | 4;
     label {
       font-size: 0.875rem;
       font-weight: 500;
-      color: #4a5568;
+      color: var(--slate-700);
     }
 
     input,
     select {
       padding: 0.5rem 0.75rem;
-      border: 1px solid #cbd5e0;
+      border: 1px solid var(--slate-300);
       border-radius: 0.375rem;
       font-size: 0.9375rem;
-      color: #2d3748;
-      background: #fff;
+      color: var(--slate-800);
+      background: var(--white);
       width: 100%;
       box-sizing: border-box;
 
       &:focus {
         outline: none;
-        border-color: #4299e1;
-        box-shadow: 0 0 0 2px rgb(66 153 225 / 0.25);
+        border-color: var(--blue-500);
+        box-shadow: 0 0 0 2px var(--focus-ring-strong);
       }
       &.invalid {
-        border-color: #e53e3e;
+        border-color: var(--danger);
       }
-    }
-
-    .error-msg {
-      font-size: 0.8125rem;
-      color: #e53e3e;
     }
 
     .btn-row {
@@ -339,22 +334,22 @@ type WizardStep = 1 | 2 | 3 | 4;
 
     .btn-secondary {
       padding: 0.5rem 1rem;
-      background: #edf2f7;
-      color: #4a5568;
+      background: var(--slate-100);
+      color: var(--slate-700);
       border: none;
       border-radius: 0.375rem;
       font-size: 0.9375rem;
       cursor: pointer;
 
       &:hover {
-        background: #e2e8f0;
+        background: var(--slate-200);
       }
     }
 
     .btn-primary {
       padding: 0.5rem 1.25rem;
-      background: #2b6cb0;
-      color: #fff;
+      background: var(--blue-700);
+      color: var(--white);
       border: none;
       border-radius: 0.375rem;
       font-size: 0.9375rem;
@@ -362,7 +357,7 @@ type WizardStep = 1 | 2 | 3 | 4;
       cursor: pointer;
 
       &:hover {
-        background: #2c5282;
+        background: var(--blue-800);
       }
       &:disabled {
         opacity: 0.6;
@@ -371,8 +366,8 @@ type WizardStep = 1 | 2 | 3 | 4;
     }
 
     .confirm-summary {
-      background: #f7fafc;
-      border: 1px solid #e2e8f0;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
       border-radius: 0.5rem;
       padding: 1rem;
       margin-bottom: 1rem;
@@ -382,12 +377,12 @@ type WizardStep = 1 | 2 | 3 | 4;
       margin: 0 0 0.5rem;
       font-size: 0.9375rem;
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
     }
     .confirm-summary p {
       margin: 0.25rem 0;
       font-size: 0.875rem;
-      color: #718096;
+      color: var(--slate-500);
     }
   `,
   template: `
@@ -713,7 +708,7 @@ export class NewTenancyWizardComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly leaseService = inject(LeaseService);
   private readonly tenantService = inject(TenantService);
-  private readonly storage = inject(StorageService);
+  private readonly storage = inject(PropertyStorageService);
   private readonly aiExtraction = inject(AiExtractionService);
   private readonly propertyService = inject(PropertyService);
 

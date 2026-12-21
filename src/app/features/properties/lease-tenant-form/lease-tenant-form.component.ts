@@ -25,7 +25,7 @@ type View = 'list' | 'add' | 'edit';
       justify-content: space-between;
       gap: 0.75rem;
       padding: 0.625rem 0;
-      border-bottom: 1px solid #f7fafc;
+      border-bottom: 1px solid var(--slate-50);
     }
 
     .tenant-row:last-of-type {
@@ -35,13 +35,13 @@ type View = 'list' | 'add' | 'edit';
     .tenant-name {
       font-weight: 600;
       font-size: 0.9375rem;
-      color: #2d3748;
+      color: var(--slate-800);
       margin: 0;
     }
 
     .tenant-contact {
       font-size: 0.8125rem;
-      color: #718096;
+      color: var(--slate-500);
       margin: 0.125rem 0 0;
     }
 
@@ -58,13 +58,13 @@ type View = 'list' | 'add' | 'edit';
       width: 2rem;
       height: 2rem;
       border-radius: 0.375rem;
-      border: 1px solid #e2e8f0;
-      background: #fff;
-      color: #4a5568;
+      border: 1px solid var(--slate-200);
+      background: var(--white);
+      color: var(--slate-700);
       cursor: pointer;
 
       &:hover {
-        background: #f7fafc;
+        background: var(--slate-50);
       }
       &:disabled {
         opacity: 0.5;
@@ -73,16 +73,16 @@ type View = 'list' | 'add' | 'edit';
     }
 
     .btn-icon-danger {
-      color: #e53e3e;
+      color: var(--danger);
 
       &:hover {
-        background: #fff5f5;
-        border-color: #fed7d7;
+        background: var(--danger-soft);
+        border-color: var(--danger-bg-soft);
       }
     }
 
     .empty {
-      color: #5a6b7a;
+      color: var(--slate-600);
       font-size: 0.9375rem;
       margin: 0.5rem 0 0.75rem;
     }
@@ -92,8 +92,8 @@ type View = 'list' | 'add' | 'edit';
       align-items: center;
       gap: 0.375rem;
       padding: 0.5rem 1rem;
-      background: #2b6cb0;
-      color: #fff;
+      background: var(--blue-700);
+      color: var(--white);
       border: none;
       border-radius: 0.375rem;
       font-size: 0.875rem;
@@ -102,7 +102,7 @@ type View = 'list' | 'add' | 'edit';
       margin-top: 0.875rem;
 
       &:hover {
-        background: #2c5282;
+        background: var(--blue-800);
       }
     }
 
@@ -111,13 +111,13 @@ type View = 'list' | 'add' | 'edit';
       justify-content: flex-end;
       margin-top: 1.25rem;
       padding-top: 1rem;
-      border-top: 1px solid #e2e8f0;
+      border-top: 1px solid var(--slate-200);
     }
 
     .btn-done {
       padding: 0.5rem 1.25rem;
-      background: #2b6cb0;
-      color: #fff;
+      background: var(--blue-700);
+      color: var(--white);
       border: none;
       border-radius: 0.375rem;
       font-size: 0.9375rem;
@@ -125,7 +125,7 @@ type View = 'list' | 'add' | 'edit';
       cursor: pointer;
 
       &:hover {
-        background: #2c5282;
+        background: var(--blue-800);
       }
     }
 
@@ -134,7 +134,7 @@ type View = 'list' | 'add' | 'edit';
       align-items: center;
       gap: 0.25rem;
       font-size: 0.875rem;
-      color: #2b6cb0;
+      color: var(--blue-700);
       background: none;
       border: none;
       cursor: pointer;
@@ -149,13 +149,13 @@ type View = 'list' | 'add' | 'edit';
     .sub-heading {
       font-size: 1rem;
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
       margin: 0 0 1rem;
     }
 
     .error {
       font-size: 0.8125rem;
-      color: #e53e3e;
+      color: var(--danger);
       margin: 0.5rem 0 0;
     }
   `,
