@@ -262,9 +262,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
         @if (activity().length > 0) {
           <h2 class="section">Lately</h2>
-          <p class="section-sub">
-            The most recent expenses and hours logged — money activity only, no date window.
-          </p>
+          <p class="section-sub">The most recent expenses and hours logged.</p>
           <app-card>
             <div class="timeline">
               @for (event of activity(); track event.title + event.date) {
