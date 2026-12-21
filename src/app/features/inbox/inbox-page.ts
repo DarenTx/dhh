@@ -204,7 +204,8 @@ interface InboxRow {
               <span class="label">Auto-file documents</span>
               <span class="hint">
                 @if (autoFile()) {
-                  On: documents we're confident about file themselves; the rest wait here.
+                  On: confident documents from Momentum file themselves; everything else — and
+                  anything from other senders — waits here.
                 } @else {
                   Off: every captured document queues here for approval before filing.
                 }
@@ -242,6 +243,9 @@ interface InboxRow {
                 }
                 @if (row.item.payload.scope === 'llc' && !guessedId(row.item)) {
                   <app-badge variant="purple">Looks LLC-wide</app-badge>
+                }
+                @if (row.item.payload.sender_trusted === false) {
+                  <app-badge variant="warn">Unknown sender — approval required</app-badge>
                 }
               </div>
 

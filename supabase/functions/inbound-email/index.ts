@@ -11,10 +11,17 @@
 // repeat-hash boilerplate, classifier junk) is dropped and logged on
 // inbound_emails.results. No human or external agent is in this loop.
 //
+// Sender trust tiers (Daren, 2026-12-20): @okcmomentum.com is trusted
+// (structured lease/statement paths + document auto-file as configured).
+// Any other sender is accepted, but every attachment queues in the Inbox
+// for human approval — never auto-filed, auto-parsed, or auto-created.
+// Junk filtering and hash dedupe apply to both tiers.
+//
 // Security: verify_jwt=false (webhook). Resend deliveries are Svix-verified
 // when RESEND_WEBHOOK_SECRET is set; until then the Resend path can only
-// trigger a fetch of a real received email, whose sender must pass the
-// @okcmomentum.com allowlist. Direct payloads require CAPTURE_SECRET.
+// trigger a fetch of a real received email, so content cannot be injected
+// (mail sent straight to the capture address lands in the Inbox queue at
+// worst, as an unknown sender). Direct payloads require CAPTURE_SECRET.
 // See docs/email-capture.md.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import {
@@ -22,7 +29,7 @@ import {
   bytesToBase64,
   filingDecision,
   hashDecision,
-  isAllowedSender,
+  senderTier,
   isInlineImage,
   isSupportedType,
   MAX_CLASSIFY_BYTES,
@@ -145,9 +152,9 @@ Deno.serve(async (req: Request) => {
       if (!verified) return json({ error: 'bad webhook signature' }, 401);
     } else {
       // Interim posture (see docs/email-capture.md): without the signing
-      // secret a caller can only name a real received email_id; the fetched
-      // sender must still pass the allowlist below, and processing is
-      // idempotent, so this cannot inject content.
+      // secret a caller can only name a real received email_id, and
+      // processing is idempotent, so this cannot inject content. Unknown
+      // senders queue for approval and never auto-file.
       console.warn('RESEND_WEBHOOK_SECRET unset; Svix verification skipped');
     }
   } else {
@@ -231,29 +238,12 @@ Deno.serve(async (req: Request) => {
   if (existingEmail?.status === 'processed') {
     return json({ ok: true, duplicate: true, results: [] });
   }
-  if (existingEmail?.status === 'quarantined') {
-    return json({ ok: true, dropped: 'sender-not-allowed', duplicate: true });
-  }
+  // Rows quarantined under the old allowlist policy fall through and
+  // reprocess under trust tiers (unknown sender -> Inbox queue).
 
-  // --- Sender allowlist ------------------------------------------------------
-  if (!isAllowedSender(from)) {
-    const { error } = await supabase.from('inbound_emails').upsert(
-      {
-        message_id: messageId,
-        sender: from,
-        subject,
-        body_text: text,
-        raw: { subject, from },
-        status: 'quarantined',
-        error_detail: 'sender not on @okcmomentum.com allowlist',
-        results: [{ outcome: 'quarantined', reason: 'sender-not-allowed' }],
-        processed_at: new Date().toISOString(),
-      },
-      { onConflict: 'message_id' },
-    );
-    if (error) return json({ error: error.message }, 500);
-    return json({ ok: true, dropped: 'sender-not-allowed' });
-  }
+  // --- Sender trust tier -----------------------------------------------------
+  const tier = senderTier(from);
+  const trusted = tier === 'trusted';
 
   const { data: emailRow, error: emailErr } = await supabase
     .from('inbound_emails')
@@ -420,6 +410,7 @@ Deno.serve(async (req: Request) => {
             error: reason,
             from,
             subject,
+            senderTrusted: trusted,
           }),
         });
         results.push({ file: att.filename, outcome: 'queued-inbox', reason, sha256 });
@@ -442,6 +433,7 @@ Deno.serve(async (req: Request) => {
           leaseReady: Boolean(info.lease?.start_date && info.lease?.monthly_rent),
         },
         documentAutoFile,
+        tier,
       );
 
       if (filing.action === 'drop-junk') {
@@ -457,7 +449,7 @@ Deno.serve(async (req: Request) => {
 
       // Keep the file itself before any structured filing. Deterministic
       // path + upsert makes retries idempotent.
-      storagePath = `${propertyId ?? 'llc'}/${sha256.slice(0, 16)}-${att.filename.replace(/[^\w.\-]+/g, '_')}`;
+      storagePath = `${trusted ? (propertyId ?? 'llc') : 'unfiled'}/${sha256.slice(0, 16)}-${att.filename.replace(/[^\w.\-]+/g, '_')}`;
       const { error: uploadErr } = await supabase.storage
         .from('documents')
         .upload(storagePath, att.bytes, { contentType: att.contentType, upsert: true });
@@ -557,6 +549,7 @@ Deno.serve(async (req: Request) => {
                 error: problems.join('; '),
                 from,
                 subject,
+                senderTrusted: trusted,
               }),
               period_start: stmt.period_start ?? null,
               rows,
@@ -697,6 +690,7 @@ Deno.serve(async (req: Request) => {
           from,
           subject,
           wouldAutoFile: filing.wouldAutoFile,
+          senderTrusted: trusted,
         }),
       });
       results.push({
@@ -705,6 +699,7 @@ Deno.serve(async (req: Request) => {
         kind: info.kind,
         reason: filing.reason,
         would_auto_file: filing.wouldAutoFile,
+        sender_tier: tier,
         sha256,
       });
     } catch (err) {
@@ -731,6 +726,7 @@ Deno.serve(async (req: Request) => {
             error: message,
             from,
             subject,
+            senderTrusted: trusted,
           }),
         });
         results.push({ file: att.filename, outcome: 'queued-inbox', error: message, sha256 });

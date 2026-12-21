@@ -3,7 +3,8 @@ import {
   buildInboxPayload,
   filingDecision,
   hashDecision,
-  isAllowedSender,
+  isTrustedSender,
+  senderTier,
   isInlineImage,
   isSupportedType,
   parseSenderEmail,
@@ -12,23 +13,31 @@ import {
   type Classification,
 } from './capture-logic';
 
-describe('sender allowlist', () => {
-  it('accepts Momentum addresses, with or without a display name', () => {
-    expect(isAllowedSender('mgmt@okcmomentum.com')).toBe(true);
-    expect(isAllowedSender('Momentum Real Estate <mgmt@okcmomentum.com>')).toBe(true);
-    expect(isAllowedSender('Becca <becca@OKCMomentum.com>')).toBe(true);
+describe('sender trust tiers', () => {
+  it('trusts Momentum addresses, with or without a display name', () => {
+    expect(isTrustedSender('mgmt@okcmomentum.com')).toBe(true);
+    expect(isTrustedSender('Momentum Real Estate <mgmt@okcmomentum.com>')).toBe(true);
+    expect(isTrustedSender('Becca <becca@OKCMomentum.com>')).toBe(true);
   });
 
-  it('rejects other domains, subdomains, and lookalikes', () => {
-    expect(isAllowedSender('mgmt@okcmomentum.com.evil.example')).toBe(false);
-    expect(isAllowedSender('mgmt@mail.okcmomentum.com')).toBe(false);
-    expect(isAllowedSender('someone@gmail.com')).toBe(false);
-    expect(isAllowedSender('')).toBe(false);
-    expect(isAllowedSender(null)).toBe(false);
+  it('treats other domains, subdomains, and lookalikes as unknown', () => {
+    expect(isTrustedSender('mgmt@okcmomentum.com.evil.example')).toBe(false);
+    expect(isTrustedSender('mgmt@mail.okcmomentum.com')).toBe(false);
+    expect(isTrustedSender('someone@gmail.com')).toBe(false);
+    expect(isTrustedSender('')).toBe(false);
+    expect(isTrustedSender(null)).toBe(false);
   });
 
   it('parses the bare address', () => {
     expect(parseSenderEmail('Momentum <MGMT@okcmomentum.com>')).toBe('mgmt@okcmomentum.com');
+  });
+
+  it('assigns tiers: Momentum trusted, everyone else unknown (accepted, queued)', () => {
+    expect(senderTier('mgmt@okcmomentum.com')).toBe('trusted');
+    expect(senderTier('Lawyer <counsel@example-law.com>')).toBe('unknown');
+    expect(senderTier('accountant@example.com')).toBe('unknown');
+    expect(senderTier('')).toBe('unknown');
+    expect(senderTier(null)).toBe('unknown');
   });
 });
 
@@ -113,52 +122,97 @@ const base: Classification = {
 
 describe('filing decision', () => {
   it('drops junk and non-documents', () => {
-    expect(filingDecision({ ...base, kind: 'junk' }, true).action).toBe('drop-junk');
-    expect(filingDecision({ ...base, isDocument: false }, true).action).toBe('drop-junk');
+    expect(filingDecision({ ...base, kind: 'junk' }, true, 'trusted').action).toBe('drop-junk');
+    expect(filingDecision({ ...base, isDocument: false }, true, 'trusted').action).toBe(
+      'drop-junk',
+    );
   });
 
   it('auto-files a confident house document when the flag is on', () => {
-    expect(filingDecision(base, true).action).toBe('file-house-document');
+    expect(filingDecision(base, true, 'trusted').action).toBe('file-house-document');
   });
 
   it('auto-files a confident LLC-wide document with no house', () => {
     const decision = filingDecision(
       { ...base, kind: 'insurance', scope: 'llc', propertyId: null },
       true,
+      'trusted',
     );
     expect(decision.action).toBe('file-llc-document');
   });
 
   it('queues confident documents while the rollout flag is off, flagged would_auto_file', () => {
-    const house = filingDecision(base, false);
+    const house = filingDecision(base, false, 'trusted');
     expect(house.action).toBe('queue-inbox');
     expect(house.wouldAutoFile).toBe(true);
-    const llc = filingDecision({ ...base, scope: 'llc', propertyId: null }, false);
+    const llc = filingDecision({ ...base, scope: 'llc', propertyId: null }, false, 'trusted');
     expect(llc.action).toBe('queue-inbox');
     expect(llc.wouldAutoFile).toBe(true);
   });
 
   it('queues below-threshold, unmatched-house, and unknown-scope documents', () => {
-    expect(filingDecision({ ...base, confidence: 0.84 }, true).action).toBe('queue-inbox');
-    expect(filingDecision({ ...base, confidence: 0.84 }, true).wouldAutoFile).toBe(false);
-    expect(filingDecision({ ...base, propertyId: null }, true).action).toBe('queue-inbox');
-    expect(filingDecision({ ...base, scope: null }, true).action).toBe('queue-inbox');
+    expect(filingDecision({ ...base, confidence: 0.84 }, true, 'trusted').action).toBe(
+      'queue-inbox',
+    );
+    expect(filingDecision({ ...base, confidence: 0.84 }, true, 'trusted').wouldAutoFile).toBe(
+      false,
+    );
+    expect(filingDecision({ ...base, propertyId: null }, true, 'trusted').action).toBe(
+      'queue-inbox',
+    );
+    expect(filingDecision({ ...base, scope: null }, true, 'trusted').action).toBe('queue-inbox');
   });
 
   it('leases and statements are exempt from the rollout flag', () => {
     const lease: Classification = { ...base, kind: 'lease', leaseReady: true };
-    expect(filingDecision(lease, false).action).toBe('create-lease');
+    expect(filingDecision(lease, false, 'trusted').action).toBe('create-lease');
     expect(
-      filingDecision({ ...base, kind: 'statement', scope: 'llc', propertyId: null }, false).action,
+      filingDecision(
+        { ...base, kind: 'statement', scope: 'llc', propertyId: null },
+        false,
+        'trusted',
+      ).action,
     ).toBe('parse-statement');
   });
 
-  it('incomplete or unconfident leases queue for review', () => {
-    expect(filingDecision({ ...base, kind: 'lease', leaseReady: false }, true).action).toBe(
-      'queue-inbox',
-    );
+  it('unknown senders always queue — documents, leases, and statements alike', () => {
+    // Confident house document, auto-file on: still queues.
+    const doc = filingDecision(base, true, 'unknown');
+    expect(doc.action).toBe('queue-inbox');
+    expect(doc.wouldAutoFile).toBe(false);
+    expect(doc.reason).toContain('unknown sender');
+    // Confident LLC document: queues.
     expect(
-      filingDecision({ ...base, kind: 'lease', leaseReady: true, confidence: 0.5 }, true).action,
+      filingDecision({ ...base, scope: 'llc', propertyId: null }, true, 'unknown').action,
+    ).toBe('queue-inbox');
+    // Complete confident lease: no auto-create.
+    expect(
+      filingDecision({ ...base, kind: 'lease', leaseReady: true }, true, 'unknown').action,
+    ).toBe('queue-inbox');
+    // Statement: no auto-parse.
+    expect(
+      filingDecision(
+        { ...base, kind: 'statement', scope: 'llc', propertyId: null },
+        true,
+        'unknown',
+      ).action,
+    ).toBe('queue-inbox');
+  });
+
+  it('unknown-sender junk still drops (junk filter applies to both tiers)', () => {
+    expect(filingDecision({ ...base, kind: 'junk' }, true, 'unknown').action).toBe('drop-junk');
+    expect(filingDecision({ ...base, isDocument: false }, true, 'unknown').action).toBe(
+      'drop-junk',
+    );
+  });
+
+  it('incomplete or unconfident leases queue for review', () => {
+    expect(
+      filingDecision({ ...base, kind: 'lease', leaseReady: false }, true, 'trusted').action,
+    ).toBe('queue-inbox');
+    expect(
+      filingDecision({ ...base, kind: 'lease', leaseReady: true, confidence: 0.5 }, true, 'trusted')
+        .action,
     ).toBe('queue-inbox');
   });
 });
@@ -190,6 +244,7 @@ describe('inbox payload contract', () => {
       from: 'mgmt@okcmomentum.com',
       subject: 'Invoice',
       would_auto_file: false,
+      sender_trusted: false,
     });
   });
 });

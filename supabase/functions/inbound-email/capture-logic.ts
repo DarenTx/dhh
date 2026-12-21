@@ -40,7 +40,7 @@ export const SUPPORTED_CONTENT_TYPES = new Set([
 ]);
 
 // ---------------------------------------------------------------------------
-// Sender allowlist
+// Sender trust tiers
 // ---------------------------------------------------------------------------
 
 /** Extract the bare address from a From header ("Name <a@b.c>" or "a@b.c"). */
@@ -52,14 +52,22 @@ export function parseSenderEmail(from: string | null | undefined): string {
   return (angled ? angled[1] : raw).trim();
 }
 
+export type SenderTier = 'trusted' | 'unknown';
+
 /**
- * Only Momentum Real Estate mail is captured. Anything else is quarantined
- * (logged on inbound_emails, never classified or filed), so a spoofed or
- * mis-forwarded message cannot inject documents.
+ * Trusted senders (Momentum Real Estate) keep the full pipeline: confident
+ * leases/statements run their structured paths and documents may auto-file.
+ * Every other sender is accepted too — lawyer, accountant, anyone — but
+ * their attachments always queue in the Inbox for human approval and never
+ * auto-file or auto-create anything (Daren, 2026-12-20). Junk filtering
+ * and hash dedupe apply to both tiers.
  */
-export function isAllowedSender(from: string | null | undefined): boolean {
-  const email = parseSenderEmail(from);
-  return email.endsWith('@okcmomentum.com');
+export function senderTier(from: string | null | undefined): SenderTier {
+  return parseSenderEmail(from).endsWith('@okcmomentum.com') ? 'trusted' : 'unknown';
+}
+
+export function isTrustedSender(from: string | null | undefined): boolean {
+  return senderTier(from) === 'trusted';
 }
 
 // ---------------------------------------------------------------------------
@@ -143,7 +151,9 @@ export interface FilingDecision {
 
 /**
  * Rules (approved 2026-12-20):
- * - junk / not-a-document is dropped (and logged by the caller);
+ * - junk / not-a-document is dropped (and logged by the caller), both tiers;
+ * - unknown senders: everything else queues in the Inbox for approval —
+ *   no auto-file, no lease creation, no statement parsing, ever;
  * - leases and statements always run their structured path when confident
  *   (statement) / complete (lease) — they are exempt from the rollout flag;
  * - other documents auto-file at confidence >= 0.85: to their house when
@@ -156,9 +166,17 @@ export interface FilingDecision {
 export function filingDecision(
   info: Classification,
   documentAutoFileEnabled: boolean,
+  tier: SenderTier,
 ): FilingDecision {
   if (!info.isDocument || info.kind === 'junk') {
     return { action: 'drop-junk', wouldAutoFile: false, reason: 'classified as junk' };
+  }
+  if (tier === 'unknown') {
+    return {
+      action: 'queue-inbox',
+      wouldAutoFile: false,
+      reason: 'unknown sender — needs approval before filing',
+    };
   }
   const confident = info.confidence >= AUTO_FILE_CONFIDENCE;
 
@@ -224,6 +242,7 @@ export interface InboxPayload {
   from: string;
   subject: string;
   would_auto_file: boolean;
+  sender_trusted: boolean;
 }
 
 export function buildInboxPayload(input: {
@@ -242,6 +261,7 @@ export function buildInboxPayload(input: {
   from: string;
   subject: string;
   wouldAutoFile?: boolean;
+  senderTrusted?: boolean;
 }): InboxPayload {
   return {
     kind: input.kind,
@@ -260,6 +280,7 @@ export function buildInboxPayload(input: {
     from: input.from,
     subject: input.subject,
     would_auto_file: input.wouldAutoFile ?? false,
+    sender_trusted: input.senderTrusted ?? false,
   };
 }
 

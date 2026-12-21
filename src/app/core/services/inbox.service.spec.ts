@@ -143,6 +143,10 @@ describe('inbox payload parsing', () => {
     expect(payload.confidence).toBeNull();
     expect(payload.scope).toBeNull();
     expect(payload.storage_path).toBeNull();
+    expect(payload.sender_trusted).toBeNull();
+    expect(parseInboxPayload({ sender_trusted: false }).sender_trusted).toBe(false);
+    expect(parseInboxPayload({ sender_trusted: true }).sender_trusted).toBe(true);
+    expect(parseInboxPayload({ sender_trusted: 'yes' }).sender_trusted).toBeNull();
     expect(parseInboxPayload(null).kind).toBeNull();
     expect(parseInboxPayload('nope').error).toBeNull();
   });

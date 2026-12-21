@@ -37,6 +37,8 @@ export interface InboxPayload {
   error: string | null;
   from: string | null;
   subject: string | null;
+  /** False = unknown sender, queued for approval; null = older payload. */
+  sender_trusted: boolean | null;
 }
 
 export interface InboxItem {
@@ -72,6 +74,7 @@ const EMPTY_PAYLOAD: InboxPayload = {
   error: null,
   from: null,
   subject: null,
+  sender_trusted: null,
 };
 
 function str(value: unknown): string | null {
@@ -102,6 +105,7 @@ export function parseInboxPayload(raw: unknown): InboxPayload {
     error: str(p['error']),
     from: str(p['from']),
     subject: str(p['subject']),
+    sender_trusted: typeof p['sender_trusted'] === 'boolean' ? p['sender_trusted'] : null,
   };
 }
 
