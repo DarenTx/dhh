@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { unwrapList, unwrapVoid } from './unwrap';
 
 export interface InboxItem {
   id: string;
@@ -16,7 +16,7 @@ export interface InboxItem {
 
 @Injectable({ providedIn: 'root' })
 export class InboxService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   /** Open review-queue items. Explicit columns: `payload` jsonb stays server-side. */
   getOpenItems(): Observable<InboxItem[]> {
@@ -26,10 +26,7 @@ export class InboxService {
         .select('id, kind, title, detail, property_id, status, created_at, resolved_at')
         .eq('status', 'open')
         .order('created_at', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as InboxItem[];
-        }),
+        .then((result) => unwrapList<InboxItem>(result)),
     );
   }
 
@@ -39,9 +36,7 @@ export class InboxService {
         .from('inbox_items')
         .update({ status: 'dismissed', resolved_at: new Date().toISOString() })
         .eq('id', id)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
+        .then(unwrapVoid),
     );
   }
 }

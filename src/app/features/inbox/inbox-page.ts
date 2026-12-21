@@ -79,7 +79,7 @@ interface PreviewItem {
     }
     .toast {
       background: var(--brand-900);
-      color: #fff;
+      color: var(--white);
       border-radius: 999px;
       padding: 0.75rem 1.125rem;
       font-weight: 650;
@@ -205,9 +205,7 @@ export class InboxPage implements OnInit {
   readonly toast = signal<string | null>(null);
   readonly previewItems = signal<PreviewItem[]>(this.examples());
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   retryLoad(): void {
     this.loadError.set(null);

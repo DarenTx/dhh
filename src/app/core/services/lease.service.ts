@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { unwrap, unwrapList, unwrapVoid } from './unwrap';
 
 export interface Lease {
   id: string;
@@ -10,6 +10,7 @@ export interface Lease {
   end_date: string | null;
   monthly_rent: number;
   security_deposit: number;
+  /** Storage path in the lease-documents bucket (or legacy full URL), not always a URL. */
   document_url: string | null;
   status: 'active' | 'inactive';
   is_active: boolean;
@@ -32,22 +33,7 @@ export type UpdateLeaseData = Partial<
 
 @Injectable({ providedIn: 'root' })
 export class LeaseService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
-
-  getActiveLeases(): Observable<Lease[]> {
-    return from(
-      this.supabase
-        .from('leases')
-        .select('*')
-        .eq('is_active', true)
-        .eq('status', 'active')
-        .order('start_date', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as Lease[];
-        }),
-    );
-  }
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   /** All current (not soft-deleted) leases, active and inactive. */
   getAllLeases(): Observable<Lease[]> {
@@ -57,10 +43,7 @@ export class LeaseService {
         .select('*')
         .eq('is_active', true)
         .order('start_date', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as Lease[];
-        }),
+        .then((result) => unwrapList<Lease>(result)),
     );
   }
 
@@ -72,27 +55,7 @@ export class LeaseService {
         .eq('property_id', propertyId)
         .eq('is_active', true)
         .order('start_date', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as Lease[];
-        }),
-    );
-  }
-
-  getActiveLease(propertyId: string): Observable<Lease | null> {
-    return from(
-      this.supabase
-        .from('leases')
-        .select('*')
-        .eq('property_id', propertyId)
-        .eq('is_active', true)
-        .eq('status', 'active')
-        .limit(1)
-        .maybeSingle()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? null) as Lease | null;
-        }),
+        .then((result) => unwrapList<Lease>(result)),
     );
   }
 
@@ -103,10 +66,7 @@ export class LeaseService {
         .insert(data)
         .select()
         .single()
-        .then(({ data: created, error }) => {
-          if (error) throw error;
-          return created as Lease;
-        }),
+        .then((result) => unwrap<Lease>(result)),
     );
   }
 
@@ -118,10 +78,7 @@ export class LeaseService {
         .eq('id', id)
         .select()
         .single()
-        .then(({ data: updated, error }) => {
-          if (error) throw error;
-          return updated as Lease;
-        }),
+        .then((result) => unwrap<Lease>(result)),
     );
   }
 
@@ -131,9 +88,7 @@ export class LeaseService {
         .from('leases')
         .update({ is_active: false, status: 'inactive' })
         .eq('id', id)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
+        .then(unwrapVoid),
     );
   }
 
@@ -143,10 +98,9 @@ export class LeaseService {
         .from('lease_tenants')
         .select('lease:lease_id(*)')
         .eq('tenant_id', tenantId)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []).map((row) => (row as unknown as { lease: Lease }).lease);
-        }),
+        .then((result) =>
+          unwrapList(result).map((row) => (row as unknown as { lease: Lease }).lease),
+        ),
     );
   }
 }

@@ -8,6 +8,7 @@ import { RoleService } from '../../core/role/role.service';
 import { NotesSectionComponent } from '../../shared/components/notes-section/notes-section.component';
 import { TenantFormComponent } from '../properties/tenant-form/tenant-form.component';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
+import { ModalComponent } from '../../shared/components/modal/modal.component';
 
 type TabId = 'info' | 'leases' | 'notes';
 
@@ -21,6 +22,7 @@ const TABS: { id: TabId; label: string }[] = [
   selector: 'app-tenant-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ModalComponent,
     LoadErrorComponent,
     RouterLink,
     NgIconComponent,
@@ -34,10 +36,10 @@ const TABS: { id: TabId; label: string }[] = [
       gap: 0.375rem;
       padding: 1rem 1.5rem 0;
       font-size: 0.875rem;
-      color: #718096;
+      color: var(--slate-500);
 
       a {
-        color: #2b6cb0;
+        color: var(--blue-700);
         text-decoration: none;
         &:hover {
           text-decoration: underline;
@@ -58,13 +60,13 @@ const TABS: { id: TabId; label: string }[] = [
       margin: 0;
       font-size: 1.375rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
     }
 
     .tab-bar {
       display: flex;
       gap: 0;
-      border-bottom: 1px solid #e2e8f0;
+      border-bottom: 1px solid var(--slate-200);
       padding: 0 1.5rem;
       margin-top: 1rem;
       overflow-x: auto;
@@ -77,7 +79,7 @@ const TABS: { id: TabId; label: string }[] = [
       border-bottom: 2px solid transparent;
       font-size: 0.9375rem;
       font-weight: 500;
-      color: #718096;
+      color: var(--slate-500);
       cursor: pointer;
       white-space: nowrap;
       transition:
@@ -86,11 +88,11 @@ const TABS: { id: TabId; label: string }[] = [
       margin-bottom: -1px;
 
       &:hover {
-        color: #2d3748;
+        color: var(--slate-800);
       }
       &.active {
-        color: #2b6cb0;
-        border-bottom-color: #2b6cb0;
+        color: var(--blue-700);
+        border-bottom-color: var(--blue-700);
       }
     }
 
@@ -114,19 +116,19 @@ const TABS: { id: TabId; label: string }[] = [
 
     .detail-label {
       font-size: 0.8125rem;
-      color: #5a6b7a;
+      color: var(--slate-600);
       margin: 0;
     }
     .detail-value {
       font-size: 1rem;
-      color: #2d3748;
+      color: var(--slate-800);
       margin: 0;
       font-weight: 500;
     }
 
     .lease-card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
+      background: var(--white);
+      border: 1px solid var(--slate-200);
       border-radius: 0.5rem;
       padding: 1rem;
       margin-bottom: 0.75rem;
@@ -136,11 +138,11 @@ const TABS: { id: TabId; label: string }[] = [
       margin: 0 0 0.5rem;
       font-size: 1rem;
       font-weight: 600;
-      color: #2d3748;
+      color: var(--slate-800);
     }
     .lease-meta {
       font-size: 0.875rem;
-      color: #718096;
+      color: var(--slate-500);
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem 1.5rem;
@@ -151,8 +153,8 @@ const TABS: { id: TabId; label: string }[] = [
       align-items: center;
       gap: 0.375rem;
       padding: 0.5rem 1rem;
-      background: #2b6cb0;
-      color: #fff;
+      background: var(--blue-700);
+      color: var(--white);
       border: none;
       border-radius: 0.375rem;
       font-size: 0.9375rem;
@@ -161,43 +163,22 @@ const TABS: { id: TabId; label: string }[] = [
       white-space: nowrap;
 
       &:hover {
-        background: #2c5282;
+        background: var(--blue-800);
       }
     }
 
     .empty {
-      color: #5a6b7a;
+      color: var(--slate-600);
     }
     .loading {
-      color: #718096;
+      color: var(--slate-500);
     }
 
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgb(0 0 0 / 0.4);
-      z-index: 100;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-
-    .modal {
-      background: #fff;
-      border-radius: 0.75rem;
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 480px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
-
-    .modal h2 {
+    h2 {
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
       font-weight: 700;
-      color: #2d3748;
+      color: var(--slate-800);
     }
   `,
   template: `
@@ -211,9 +192,9 @@ const TABS: { id: TabId; label: string }[] = [
     </nav>
 
     @if (loading()) {
-      <p style="padding: 2rem 1.5rem; color: #718096;">Loading…</p>
+      <p style="padding: 2rem 1.5rem; color: var(--slate-500);">Loading…</p>
     } @else if (!tenant()) {
-      <p style="padding: 2rem 1.5rem; color: #e53e3e;">Tenant not found.</p>
+      <p style="padding: 2rem 1.5rem; color: var(--danger);">Tenant not found.</p>
     } @else {
       <div class="header">
         <h1>{{ tenant()!.first_name }} {{ tenant()!.last_name }}</h1>
@@ -241,7 +222,7 @@ const TABS: { id: TabId; label: string }[] = [
         @switch (activeTab()) {
           @case ('info') {
             <div class="info-grid">
-              @if (canViewPII()) {
+              @if (canViewTenantContact()) {
                 @if (tenant()!.email) {
                   <div>
                     <p class="detail-label">Email</p>
@@ -255,7 +236,7 @@ const TABS: { id: TabId; label: string }[] = [
                   </div>
                 }
               } @else {
-                <p style="color:#5a6b7a;font-size:0.875rem;">
+                <p style="color:var(--slate-600);font-size:0.875rem;">
                   Contact details are visible to managers only.
                 </p>
               }
@@ -297,16 +278,14 @@ const TABS: { id: TabId; label: string }[] = [
     }
 
     @if (showForm() && tenant()) {
-      <div class="modal-backdrop" (click)="showForm.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Edit tenant</h2>
-          <app-tenant-form
-            [tenant]="tenant()"
-            (saved)="onTenantSaved($event)"
-            (cancelled)="showForm.set(false)"
-          />
-        </div>
-      </div>
+      <app-modal label="Form" maxWidth="480px" (closed)="showForm.set(false)">
+        <h2>Edit tenant</h2>
+        <app-tenant-form
+          [tenant]="tenant()"
+          (saved)="onTenantSaved($event)"
+          (cancelled)="showForm.set(false)"
+        />
+      </app-modal>
     }
   `,
 })
@@ -328,10 +307,8 @@ export class TenantDetailPage implements OnInit {
 
   readonly showForm = signal(false);
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
-  canViewPII(): boolean {
+  readonly canManage = this.roles.canManage;
+  canViewTenantContact(): boolean {
     return this.roles.isManagerOrAbove();
   }
 

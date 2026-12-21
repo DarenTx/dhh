@@ -1,11 +1,13 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { BUCKETS, removeObjects, signedUrl, signedUrls, uploadObject } from './storage-primitives';
 
+/** Inspection photo storage: client-side compression, then upload. */
 @Injectable({ providedIn: 'root' })
 export class InspectionStorageService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
+  private readonly bucket = BUCKETS.inspectionPhotos;
 
   /**
    * Compress an image file client-side (max 1920px, JPEG 85% quality),
@@ -20,66 +22,32 @@ export class InspectionStorageService {
     file: File,
   ): Observable<{ storagePath: string; fileName: string }> {
     return from(
-      this.compressImage(file).then((blob) => {
+      this.compressImage(file).then(async (blob) => {
         const fileName = `${crypto.randomUUID()}.jpg`;
         const storagePath = `${propertyId}/${inspectionId}/${roomType}/${fileName}`;
-        return this.supabase.storage
-          .from('inspection-photos')
-          .upload(storagePath, blob, { contentType: 'image/jpeg', upsert: false })
-          .then(({ data, error }) => {
-            if (error) throw error;
-            return { storagePath: data!.path, fileName };
-          });
+        const path = await uploadObject(this.supabase, this.bucket, storagePath, blob, {
+          contentType: 'image/jpeg',
+          upsert: false,
+        });
+        return { storagePath: path, fileName };
       }),
     );
   }
 
   deletePhoto(storagePath: string): Observable<void> {
-    return from(
-      this.supabase.storage
-        .from('inspection-photos')
-        .remove([storagePath])
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
-    );
+    return from(removeObjects(this.supabase, this.bucket, [storagePath]));
   }
 
   deletePhotos(storagePaths: string[]): Observable<void> {
-    if (storagePaths.length === 0) return from(Promise.resolve());
-    return from(
-      this.supabase.storage
-        .from('inspection-photos')
-        .remove(storagePaths)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
-    );
+    return from(removeObjects(this.supabase, this.bucket, storagePaths));
   }
 
   getSignedUrl(storagePath: string, expirySeconds = 3600): Observable<string> {
-    return from(
-      this.supabase.storage
-        .from('inspection-photos')
-        .createSignedUrl(storagePath, expirySeconds)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data!.signedUrl;
-        }),
-    );
+    return from(signedUrl(this.supabase, this.bucket, storagePath, expirySeconds));
   }
 
   getSignedUrls(storagePaths: string[], expirySeconds = 3600): Observable<string[]> {
-    if (storagePaths.length === 0) return from(Promise.resolve([]));
-    return from(
-      this.supabase.storage
-        .from('inspection-photos')
-        .createSignedUrls(storagePaths, expirySeconds)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []).map((item: any) => item.signedUrl as string);
-        }),
-    );
+    return from(signedUrls(this.supabase, this.bucket, storagePaths, expirySeconds));
   }
 
   /**

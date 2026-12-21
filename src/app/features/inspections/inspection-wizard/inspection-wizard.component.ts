@@ -147,7 +147,7 @@ import { PhotoCaptureComponent } from './photo-capture/photo-capture.component';
       min-height: 2.875rem;
       border: 1px solid var(--line);
       border-radius: 999px;
-      background: #fff;
+      background: var(--white);
       font-size: 0.9375rem;
       font-weight: 600;
       white-space: nowrap;
@@ -163,7 +163,7 @@ import { PhotoCaptureComponent } from './photo-capture/photo-capture.component';
     .room-chip.active {
       background: var(--brand-700);
       border-color: var(--brand-700);
-      color: #fff;
+      color: var(--white);
     }
     .chip-badge {
       display: inline-flex;
@@ -210,7 +210,7 @@ import { PhotoCaptureComponent } from './photo-capture/photo-capture.component';
       font-size: 1rem;
       outline: none;
       width: 11rem;
-      background: #fff;
+      background: var(--white);
     }
     .content {
       flex: 1;

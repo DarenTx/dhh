@@ -1,41 +1,32 @@
-import { inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { AuthenticationService } from '../auth/authentication.service';
+import { roleFromSession, UserRoleOrNull } from './user-role';
 
-export type UserRole = 'admin' | 'manager' | 'view_only' | null;
+export type { UserRole, UserRoleOrNull } from './user-role';
 
 @Injectable({ providedIn: 'root' })
 export class RoleService {
   private readonly auth = inject(AuthenticationService);
 
-  private readonly role = toSignal(
-    this.auth.getSession().pipe(
-      map((session) => {
-        if (!session?.access_token) return null as UserRole;
-        try {
-          const payload = JSON.parse(
-            atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')),
-          );
-          return (payload?.app_metadata?.['role'] as UserRole) ?? null;
-        } catch {
-          return null as UserRole;
-        }
-      }),
-    ),
-    { initialValue: null as UserRole },
-  );
+  readonly role = toSignal(this.auth.getSession().pipe(map(roleFromSession)), {
+    initialValue: null as UserRoleOrNull,
+  });
+
+  /** Reactive manager check for templates (was copy-pasted canManage() methods). */
+  readonly canManage = computed(() => this.role() === 'admin' || this.role() === 'manager');
+  readonly isAdminSignal = computed(() => this.role() === 'admin');
 
   isAdmin(): boolean {
-    return this.role() === 'admin';
+    return this.isAdminSignal();
   }
 
   isManagerOrAbove(): boolean {
-    const role = this.role();
-    return role === 'admin' || role === 'manager';
+    return this.canManage();
   }
 
   canViewFinancials(): boolean {
-    return this.isManagerOrAbove();
+    return this.canManage();
   }
 }

@@ -1,13 +1,14 @@
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
-import { Session, SupabaseClient } from '@supabase/supabase-js';
+import { Session } from '@supabase/supabase-js';
 import { Observable, ReplaySubject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SUPABASE_CLIENT } from './supabase.provider';
+import { unwrapVoid } from '../services/unwrap';
 
 @Injectable({ providedIn: 'root' })
 export class AuthenticationService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
   private readonly router = inject(Router);
 
   // Return to whichever origin served the app (production, staging, preview,
@@ -31,19 +32,21 @@ export class AuthenticationService {
   }
 
   async signInWithGoogle(): Promise<void> {
-    const { error } = await this.supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: this.callbackUrl },
-    });
-    if (error) throw error;
+    unwrapVoid(
+      await this.supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: this.callbackUrl },
+      }),
+    );
   }
 
   async sendMagicLink(email: string): Promise<void> {
-    const { error } = await this.supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: this.callbackUrl },
-    });
-    if (error) throw error;
+    unwrapVoid(
+      await this.supabase.auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: this.callbackUrl },
+      }),
+    );
   }
 
   async handleAuthCallback(): Promise<void> {
@@ -52,8 +55,7 @@ export class AuthenticationService {
     if (!code) {
       throw new Error('No authorization code found in URL.');
     }
-    const { error } = await this.supabase.auth.exchangeCodeForSession(code);
-    if (error) throw error;
+    unwrapVoid(await this.supabase.auth.exchangeCodeForSession(code));
   }
 
   async signOutSilent(): Promise<void> {

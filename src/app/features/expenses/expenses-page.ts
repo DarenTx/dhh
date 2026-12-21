@@ -15,6 +15,8 @@ import { RoleService } from '../../core/role/role.service';
 import { BankService, BankAccount, BankTransaction } from '../../core/services/bank.service';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { AdminService } from '../../core/services/admin.service';
+import { groupByMonth, money } from '../../shared/format';
+import { ModalComponent } from '../../shared/components/modal/modal.component';
 
 interface MonthGroup {
   year: number;
@@ -28,7 +30,7 @@ interface MonthGroup {
 @Component({
   selector: 'app-expenses-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadErrorComponent, NgIconComponent, ExpenseFormComponent, RouterLink],
+  imports: [ModalComponent, LoadErrorComponent, NgIconComponent, ExpenseFormComponent, RouterLink],
   styles: `
     .page-header {
       display: flex;
@@ -79,6 +81,9 @@ interface MonthGroup {
       gap: 0.75rem;
     }
     .month-header {
+      width: 100%;
+      font: inherit;
+      text-align: left;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -92,7 +97,7 @@ interface MonthGroup {
     .month-header.open {
       border-bottom-left-radius: 0;
       border-bottom-right-radius: 0;
-      border-bottom-color: #edf2f7;
+      border-bottom-color: var(--slate-100);
     }
     .month-info {
       display: flex;
@@ -121,6 +126,8 @@ interface MonthGroup {
       padding-top: 0.75rem;
     }
     .expense-row {
+      text-decoration: none;
+      color: inherit;
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 0.5rem;
@@ -175,18 +182,6 @@ interface MonthGroup {
       font-size: 0.75rem;
       font-weight: 600;
     }
-    .status-pending {
-      background: #fef3c7;
-      color: #92400e;
-    }
-    .status-approved {
-      background: #d1fae5;
-      color: #065f46;
-    }
-    .status-rejected {
-      background: #fee2e2;
-      color: #991b1b;
-    }
 
     .empty-state {
       padding: 3rem 1.5rem;
@@ -204,7 +199,7 @@ interface MonthGroup {
       gap: 0.375rem;
       padding: 0.5rem 1rem;
       background: var(--brand-700);
-      color: #fff;
+      color: var(--white);
       border: none;
       border-radius: 999px;
       font-size: 0.9375rem;
@@ -212,25 +207,6 @@ interface MonthGroup {
       cursor: pointer;
     }
 
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.4);
-      z-index: 100;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-    }
-    .modal {
-      background: var(--card);
-      border-radius: var(--radius);
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 600px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
     .section {
       padding: 1.25rem 1.5rem 0;
     }
@@ -289,7 +265,7 @@ interface MonthGroup {
       border-radius: 999px;
       padding: 0.5625rem 0.9375rem;
       font-size: 0.9375rem;
-      background: #fff;
+      background: var(--white);
       color: var(--ink);
     }
     .totals {
@@ -345,7 +321,7 @@ interface MonthGroup {
     .bank-amt.in {
       color: var(--brand-700);
     }
-    .modal h2 {
+    h2 {
       margin: 0 0 1.25rem;
       font-size: 1.25rem;
       font-weight: 700;
@@ -385,7 +361,7 @@ interface MonthGroup {
           @for (person of owedByPerson(); track person.name) {
             <div class="dhh-card owed-card">
               <p class="dhh-kicker">Reimbursement owed</p>
-              <p class="big">{{ person.name }} — \${{ person.total.toFixed(2) }}</p>
+              <p class="big">{{ person.name }} — {{ money(person.total) }}</p>
               <p style="color:var(--muted);margin:0">
                 {{ person.count }} purchase{{ person.count === 1 ? '' : 's' }}, oldest
                 {{ person.oldest }}. Pay by Relay ACH and it closes automatically, or mark paid
@@ -460,7 +436,7 @@ interface MonthGroup {
         <div class="dhh-card bank-total" style="margin-bottom:1rem">
           <p class="dhh-kicker">Total across all Relay accounts</p>
           <p class="big">
-            \${{ bankTotal().toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+            {{ money(bankTotal()) }}
           </p>
         </div>
         <div class="bank-grid">
@@ -468,7 +444,7 @@ interface MonthGroup {
             <div class="dhh-card">
               <p class="dhh-kicker">{{ shortAccount(acct.name) }} ··{{ acct.mask }}</p>
               <p class="big">
-                \${{ Number(acct.current).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+                {{ money(acct.current) }}
               </p>
             </div>
           }
@@ -503,7 +479,13 @@ interface MonthGroup {
         }
         @for (grp of months(); track grp.label) {
           <div>
-            <div class="month-header" [class.open]="grp.open" (click)="toggleMonth(grp)">
+            <button
+              type="button"
+              class="month-header"
+              [class.open]="grp.open"
+              [attr.aria-expanded]="grp.open"
+              (click)="toggleMonth(grp)"
+            >
               <div class="month-info">
                 <ng-icon
                   name="heroChevronRight"
@@ -516,12 +498,12 @@ interface MonthGroup {
                   >{{ grp.expenses.length }} expense{{ grp.expenses.length === 1 ? '' : 's' }}</span
                 >
               </div>
-              <span class="month-total">\${{ grp.total.toFixed(2) }}</span>
-            </div>
+              <span class="month-total">{{ money(grp.total) }}</span>
+            </button>
             @if (grp.open) {
               <div class="expense-list">
                 @for (expense of grp.expenses; track expense.id) {
-                  <div class="expense-row" (click)="openDetail(expense.id)">
+                  <a class="expense-row" [routerLink]="['/expenses', expense.id]">
                     <div class="expense-left">
                       <span class="expense-date">{{ expense.date }}</span>
                       <span class="expense-desc">{{ expense.description }}</span>
@@ -548,9 +530,9 @@ interface MonthGroup {
                       >
                         {{ expense.reimbursed_at ? 'reimbursed' : 'owed' }}
                       </span>
-                      <span class="expense-amount">\${{ expense.amount.toFixed(2) }}</span>
+                      <span class="expense-amount">{{ money(expense.amount) }}</span>
                     </div>
-                  </div>
+                  </a>
                 }
               </div>
             }
@@ -560,12 +542,16 @@ interface MonthGroup {
     }
 
     @if (showForm()) {
-      <div class="modal-backdrop" (click)="showForm.set(false)">
-        <div class="modal" (click)="$event.stopPropagation()">
-          <h2>Log Expense</h2>
-          <app-expense-form (saved)="onSaved()" (cancelled)="showForm.set(false)" />
-        </div>
-      </div>
+      <app-modal
+        label="Form"
+        maxWidth="600px"
+        surface="card"
+        radius="large"
+        (closed)="showForm.set(false)"
+      >
+        <h2>Log Expense</h2>
+        <app-expense-form (saved)="onSaved()" (cancelled)="showForm.set(false)" />
+      </app-modal>
     }
   `,
 })
@@ -577,10 +563,11 @@ export class ExpensesPage implements OnInit {
   private readonly title = inject(Title);
   private readonly bankService = inject(BankService);
 
+  readonly money = money;
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly showForm = signal(false);
-  private readonly raw = signal<ExpenseWithCategory[]>([]);
+  private readonly allExpenses = signal<ExpenseWithCategory[]>([]);
   private readonly openMonths = signal<Set<string>>(new Set<string>());
   readonly users = signal<Map<string, string>>(new Map());
   readonly currentYear = new Date().getFullYear();
@@ -598,7 +585,7 @@ export class ExpensesPage implements OnInit {
   }
 
   abs(amount: number): string {
-    return Math.abs(Number(amount)).toLocaleString('en-US', { minimumFractionDigits: 2 });
+    return money(Math.abs(Number(amount))).slice(1);
   }
 
   readonly owedByPerson = computed(() => {
@@ -613,7 +600,7 @@ export class ExpensesPage implements OnInit {
         items: ExpenseWithCategory[];
       }
     >();
-    for (const e of this.raw()) {
+    for (const e of this.allExpenses()) {
       if (e.status === 'rejected' || e.reimbursed_at) continue;
       const name = (e.created_by && this.users().get(e.created_by)) || 'Family';
       const entry = map.get(name) ?? {
@@ -650,7 +637,9 @@ export class ExpensesPage implements OnInit {
   }
 
   readonly yearExpenses = computed(() =>
-    this.raw().filter((e) => new Date(e.date + 'T00:00:00').getFullYear() === this.currentYear),
+    this.allExpenses().filter(
+      (e) => new Date(e.date + 'T00:00:00').getFullYear() === this.currentYear,
+    ),
   );
   readonly yearTotal = computed(() =>
     this.yearExpenses()
@@ -665,34 +654,18 @@ export class ExpensesPage implements OnInit {
   readonly yearCount = computed(() => this.yearExpenses().length);
 
   readonly months = computed<MonthGroup[]>(() => {
-    const expenses = this.raw();
     const open = this.openMonths();
-    const map = new Map<string, MonthGroup>();
-    for (const e of expenses) {
-      const d = new Date(e.date + 'T00:00:00');
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      if (!map.has(key)) {
-        map.set(key, {
-          year: d.getFullYear(),
-          month: d.getMonth() + 1,
-          label: d.toLocaleString('default', { month: 'long', year: 'numeric' }),
-          expenses: [],
-          total: 0,
-          open: open.has(key),
-        });
-      }
-      const grp = map.get(key)!;
-      grp.expenses.push(e);
-      grp.total += Number(e.amount);
-    }
-    return Array.from(map.values()).sort(
-      (a, b) => b.year * 100 + b.month - (a.year * 100 + a.month),
-    );
+    return groupByMonth(this.allExpenses(), (e) => e.date).map((g) => ({
+      year: Number(g.key.slice(0, 4)),
+      month: Number(g.key.slice(5, 7)),
+      label: g.label,
+      expenses: g.items,
+      total: g.items.reduce((sum, e) => sum + Number(e.amount), 0),
+      open: open.has(g.key),
+    }));
   });
 
-  canManage(): boolean {
-    return this.roles.isManagerOrAbove();
-  }
+  readonly canManage = this.roles.canManage;
 
   retryLoad(): void {
     this.loadError.set(null);
@@ -730,7 +703,7 @@ export class ExpensesPage implements OnInit {
   private loadAll(): void {
     this.expenseService.getAllExpenses().subscribe({
       next: (rows) => {
-        this.raw.set(rows);
+        this.allExpenses.set(rows);
         // Auto-open the most recent month on first load (openMonths is empty)
         if (rows.length > 0 && this.openMonths().size === 0) {
           const d = new Date(rows[0].date + 'T00:00:00');
@@ -766,7 +739,7 @@ export class ExpensesPage implements OnInit {
   onSaved(): void {
     this.showForm.set(false);
     this.loading.set(true);
-    this.raw.set([]);
+    this.allExpenses.set([]);
     this.openMonths.set(new Set());
     this.loadAll();
   }

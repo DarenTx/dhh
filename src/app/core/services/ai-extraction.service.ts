@@ -1,5 +1,4 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { extractFunctionErrorMessage } from './function-error';
@@ -103,7 +102,7 @@ export interface DocumentExtractionResult {
 
 @Injectable({ providedIn: 'root' })
 export class AiExtractionService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   extractLease(payload: LeaseExtractionRequest): Observable<LeaseExtractionResult> {
     return from(

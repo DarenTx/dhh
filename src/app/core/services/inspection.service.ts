@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, map, Observable, switchMap } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { unwrap, unwrapList, unwrapVoid } from './unwrap';
 import {
   Inspection,
   InspectionRoom,
@@ -12,7 +12,7 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class InspectionService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   getInspectionsForProperty(propertyId: string): Observable<InspectionWithRollup[]> {
     return from(
@@ -97,20 +97,6 @@ export class InspectionService {
     );
   }
 
-  getInspection(id: string): Observable<Inspection> {
-    return from(
-      this.supabase
-        .from('inspections')
-        .select('*')
-        .eq('id', id)
-        .single()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data as Inspection;
-        }),
-    );
-  }
-
   getInspectionWithRooms(
     id: string,
   ): Observable<{ inspection: Inspection; rooms: InspectionRoom[] }> {
@@ -145,10 +131,7 @@ export class InspectionService {
         .insert({ property_id: propertyId, lease_id: leaseId, title, inspection_type: type })
         .select()
         .single()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data as Inspection;
-        }),
+        .then((result) => unwrap<Inspection>(result)),
     ).pipe(
       switchMap((inspection) =>
         this.createRoomsForInspection(inspection.id, propertyId, bedrooms, bathrooms).pipe(
@@ -192,9 +175,7 @@ export class InspectionService {
           this.supabase
             .from('inspection_rooms')
             .upsert(rooms, { onConflict: 'inspection_id,room_type', ignoreDuplicates: true })
-            .then(({ error }) => {
-              if (error) throw error;
-            }),
+            .then(unwrapVoid),
         );
       }),
     );
@@ -218,10 +199,7 @@ export class InspectionService {
         })
         .select()
         .single()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data as InspectionRoom;
-        }),
+        .then((result) => unwrap<InspectionRoom>(result)),
     ).pipe(
       switchMap((room) =>
         from(
@@ -231,9 +209,7 @@ export class InspectionService {
               { property_id: propertyId, display_name: displayName, sort_order: afterSortOrder },
               { onConflict: 'property_id,display_name', ignoreDuplicates: true },
             )
-            .then(({ error }) => {
-              if (error) throw error;
-            }),
+            .then(unwrapVoid),
         ).pipe(map(() => room)),
       ),
     );
@@ -250,15 +226,8 @@ export class InspectionService {
         .eq('id', id)
         .select()
         .single()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data as Inspection;
-        }),
+        .then((result) => unwrap<Inspection>(result)),
     );
-  }
-
-  endInspection(_id: string): Observable<void> {
-    return from(Promise.resolve());
   }
 
   setCoverPhoto(inspectionId: string, photoId: string): Observable<void> {
@@ -267,21 +236,7 @@ export class InspectionService {
         .from('inspections')
         .update({ cover_photo_id: photoId })
         .eq('id', inspectionId)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
-    );
-  }
-
-  softDeleteInspection(id: string, deletedBy: string): Observable<void> {
-    return from(
-      this.supabase
-        .from('inspections')
-        .update({ is_active: false, deleted_at: new Date().toISOString(), deleted_by: deletedBy })
-        .eq('id', id)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
+        .then(unwrapVoid),
     );
   }
 
@@ -295,24 +250,13 @@ export class InspectionService {
         .from('inspection_photos')
         .select('storage_path')
         .eq('inspection_id', id)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []).map((r: any) => r.storage_path as string);
-        }),
+        .then((result) => unwrapList(result).map((r: any) => r.storage_path as string)),
     ).pipe(
       switchMap((paths) => {
         const storageDel = paths.length > 0 ? deleteStorageFn(paths) : from(Promise.resolve());
         return storageDel.pipe(
           switchMap(() =>
-            from(
-              this.supabase
-                .from('inspections')
-                .delete()
-                .eq('id', id)
-                .then(({ error }) => {
-                  if (error) throw error;
-                }),
-            ),
+            from(this.supabase.from('inspections').delete().eq('id', id).then(unwrapVoid)),
           ),
         );
       }),

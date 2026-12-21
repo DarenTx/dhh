@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { NgIconComponent } from '@ng-icons/core';
-import { PropertyWithOccupancy } from '../../../core/services/property.service';
+import { PropertySummary } from '../../../core/services/property.service';
 
 @Component({
   selector: 'app-property-card',
@@ -33,14 +33,14 @@ import { PropertyWithOccupancy } from '../../../core/services/property.service';
       width: 100%;
       aspect-ratio: 16 / 9;
       object-fit: cover;
-      background: linear-gradient(135deg, #9db8a4, #d9c9a3);
+      background: linear-gradient(135deg, var(--brand-300), var(--sand-300));
       display: block;
     }
 
     .photo-placeholder {
       width: 100%;
       aspect-ratio: 16 / 9;
-      background: linear-gradient(135deg, #9db8a4, #d9c9a3);
+      background: linear-gradient(135deg, var(--brand-300), var(--sand-300));
       display: flex;
       align-items: center;
       justify-content: center;
@@ -167,6 +167,6 @@ import { PropertyWithOccupancy } from '../../../core/services/property.service';
   `,
 })
 export class PropertyCardComponent {
-  readonly property = input.required<PropertyWithOccupancy>();
+  readonly property = input.required<PropertySummary>();
   readonly signedPhotoUrl = input<string | null>(null);
 }

@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { unwrapList } from './unwrap';
 
 export interface BankAccount {
   account_id: string;
@@ -26,7 +26,7 @@ export interface BankTransaction {
 
 @Injectable({ providedIn: 'root' })
 export class BankService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   getAccounts(): Observable<BankAccount[]> {
     return from(
@@ -34,10 +34,7 @@ export class BankService {
         .from('bank_accounts')
         .select('*')
         .order('name')
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as BankAccount[];
-        }),
+        .then((result) => unwrapList<BankAccount>(result)),
     );
   }
 
@@ -49,10 +46,7 @@ export class BankService {
         .eq('is_active', true)
         .order('date', { ascending: false })
         .limit(limit)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as BankTransaction[];
-        }),
+        .then((result) => unwrapList<BankTransaction>(result)),
     );
   }
 }

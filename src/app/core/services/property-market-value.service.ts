@@ -1,8 +1,8 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { fetchAllRows } from './fetch-all';
+import { unwrap, unwrapVoid } from './unwrap';
 
 export interface PropertyMarketValue {
   id: string;
@@ -30,7 +30,7 @@ export type UpdateMarketValueData = Partial<
 
 @Injectable({ providedIn: 'root' })
 export class PropertyMarketValueService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   getForProperty(propertyId: string): Observable<PropertyMarketValue[]> {
     return from(
@@ -45,42 +45,6 @@ export class PropertyMarketValueService {
     );
   }
 
-  getLatestForProperty(propertyId: string): Observable<PropertyMarketValue | null> {
-    return from(
-      this.supabase
-        .from('property_market_values')
-        .select('*')
-        .eq('property_id', propertyId)
-        .order('value_date', { ascending: false })
-        .limit(1)
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []).length > 0 ? (data![0] as PropertyMarketValue) : null;
-        }),
-    );
-  }
-
-  /** Returns a Map of property_id → latest PropertyMarketValue for efficient lookups. */
-  getLatestForAllProperties(): Observable<Map<string, PropertyMarketValue>> {
-    return from(
-      fetchAllRows<PropertyMarketValue>((fromRow, toRow) =>
-        this.supabase
-          .from('property_market_values')
-          .select('*')
-          .order('value_date', { ascending: false })
-          .range(fromRow, toRow),
-      ).then((rows) => {
-        const map = new Map<string, PropertyMarketValue>();
-        for (const row of rows) {
-          if (!map.has(row.property_id)) {
-            map.set(row.property_id, row);
-          }
-        }
-        return map;
-      }),
-    );
-  }
-
   create(data: CreateMarketValueData): Observable<PropertyMarketValue> {
     return from(
       this.supabase
@@ -88,10 +52,7 @@ export class PropertyMarketValueService {
         .insert(data)
         .select()
         .single()
-        .then(({ data: created, error }) => {
-          if (error) throw error;
-          return created as PropertyMarketValue;
-        }),
+        .then((result) => unwrap<PropertyMarketValue>(result)),
     );
   }
 
@@ -103,22 +64,13 @@ export class PropertyMarketValueService {
         .eq('id', id)
         .select()
         .single()
-        .then(({ data: updated, error }) => {
-          if (error) throw error;
-          return updated as PropertyMarketValue;
-        }),
+        .then((result) => unwrap<PropertyMarketValue>(result)),
     );
   }
 
   delete(id: string): Observable<void> {
     return from(
-      this.supabase
-        .from('property_market_values')
-        .delete()
-        .eq('id', id)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
+      this.supabase.from('property_market_values').delete().eq('id', id).then(unwrapVoid),
     );
   }
 }

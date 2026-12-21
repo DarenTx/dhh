@@ -1,5 +1,4 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { fetchAllRows } from './fetch-all';
@@ -25,7 +24,7 @@ export interface MonthlyStatement {
 
 @Injectable({ providedIn: 'root' })
 export class MonthlyStatementService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   getForProperty(propertyId: string): Observable<MonthlyStatement[]> {
     return from(

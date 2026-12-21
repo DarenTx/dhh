@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { from, Observable } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
+import { unwrap, unwrapList, unwrapVoid } from './unwrap';
 
 export type NoteEntityType = 'property' | 'tenant' | 'lease';
 
@@ -20,7 +20,7 @@ export interface Note {
 
 @Injectable({ providedIn: 'root' })
 export class NotesService {
-  private readonly supabase = inject<SupabaseClient>(SUPABASE_CLIENT);
+  private readonly supabase = inject(SUPABASE_CLIENT);
 
   getNotes(entityType: NoteEntityType, entityId: string): Observable<Note[]> {
     const column = `${entityType}_id` as 'property_id' | 'tenant_id' | 'lease_id';
@@ -31,10 +31,7 @@ export class NotesService {
         .eq(column, entityId)
         .eq('is_active', true)
         .order('created_at', { ascending: false })
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return (data ?? []) as Note[];
-        }),
+        .then((result) => unwrapList<Note>(result)),
     );
   }
 
@@ -44,34 +41,26 @@ export class NotesService {
     content: string,
     authorEmail: string,
   ): Observable<Note> {
-    const column = `${entityType}_id` as 'property_id' | 'tenant_id' | 'lease_id';
     return from(
       this.supabase
         .from('notes')
         .insert({
-          [column]: entityId,
+          property_id: entityType === 'property' ? entityId : null,
+          tenant_id: entityType === 'tenant' ? entityId : null,
+          lease_id: entityType === 'lease' ? entityId : null,
           content,
           created_by_email: authorEmail,
         })
         .select()
         .single()
-        .then(({ data, error }) => {
-          if (error) throw error;
-          return data as Note;
-        }),
+        .then((result) => unwrap<Note>(result)),
     );
   }
 
   /** Notes are never hard-deleted — only deactivated. */
   deactivateNote(id: string): Observable<void> {
     return from(
-      this.supabase
-        .from('notes')
-        .update({ is_active: false })
-        .eq('id', id)
-        .then(({ error }) => {
-          if (error) throw error;
-        }),
+      this.supabase.from('notes').update({ is_active: false }).eq('id', id).then(unwrapVoid),
     );
   }
 }
