@@ -58,4 +58,90 @@ describe('DocumentsPage', () => {
     expect(fakeTab.opener).toBeNull();
     expect(fakeTab.location.href).toBe('https://example.com/view');
   });
+
+  describe('search', () => {
+    const docs = [
+      { id: '1', title: 'Operating Agreement', description: null, property: null },
+      {
+        id: '2',
+        title: 'Residential Lease',
+        description: 'Signed lease with addendums',
+        property: { id: 'p1', address_line1: '512 S 3rd St' },
+      },
+      {
+        id: '3',
+        title: 'Insurance Claim Letter',
+        description: 'Hail damage roof estimate',
+        property: { id: 'p2', address_line1: '907 S 2nd St' },
+      },
+    ] as any[];
+
+    beforeEach(() => component.documents.set(docs));
+
+    it('returns all documents with an empty query', () => {
+      expect(component.filtered().length).toBe(3);
+    });
+
+    it('matches title case-insensitively', () => {
+      component.searchQuery.set('OPERATING');
+      expect(component.filtered().map((d) => d.id)).toEqual(['1']);
+    });
+
+    it('matches description', () => {
+      component.searchQuery.set('hail');
+      expect(component.filtered().map((d) => d.id)).toEqual(['3']);
+    });
+
+    it('matches house address', () => {
+      component.searchQuery.set('512');
+      expect(component.filtered().map((d) => d.id)).toEqual(['2']);
+    });
+
+    it('matches LLC-wide documents with "llc"', () => {
+      component.searchQuery.set('llc');
+      expect(component.filtered().map((d) => d.id)).toEqual(['1']);
+    });
+
+    it('requires every term to match', () => {
+      component.searchQuery.set('lease 512');
+      expect(component.filtered().map((d) => d.id)).toEqual(['2']);
+      component.searchQuery.set('lease 907');
+      expect(component.filtered().length).toBe(0);
+    });
+
+    it('returns nothing when no document matches', () => {
+      component.searchQuery.set('nonexistent');
+      expect(component.filtered().length).toBe(0);
+    });
+
+    it('filters to LLC-wide documents', () => {
+      component.scope.set('llc');
+      expect(component.filtered().map((d) => d.id)).toEqual(['1']);
+      expect(component.llcCount()).toBe(1);
+    });
+
+    it('filters by property and lists property options with counts', () => {
+      component.scope.set('p2');
+      expect(component.filtered().map((d) => d.id)).toEqual(['3']);
+      expect(component.propertyOptions()).toEqual([
+        { id: 'p1', address: '512 S 3rd St', count: 1 },
+        { id: 'p2', address: '907 S 2nd St', count: 1 },
+      ]);
+    });
+
+    it('composes scope filter with search text', () => {
+      component.scope.set('p1');
+      component.searchQuery.set('hail');
+      expect(component.filtered().length).toBe(0);
+      component.searchQuery.set('lease');
+      expect(component.filtered().map((d) => d.id)).toEqual(['2']);
+    });
+
+    it('clearFilters resets search and scope', () => {
+      component.scope.set('llc');
+      component.searchQuery.set('operating');
+      component.clearFilters();
+      expect(component.filtered().length).toBe(3);
+    });
+  });
 });

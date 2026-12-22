@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
@@ -31,10 +39,40 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
     BadgeComponent,
     EmptyStateComponent,
     PageHeaderComponent,
+    FormsModule,
   ],
   styles: `
     app-page-header {
       padding: 1.5rem 1.5rem 0;
+    }
+    .toolbar {
+      display: flex;
+      gap: 0.75rem;
+      padding: 1rem 1.5rem 0;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    /* Input look comes from the global .dhh-input class. */
+    .search-input {
+      flex: 1;
+      min-width: 200px;
+      font-size: 0.9375rem;
+    }
+    .filter-row {
+      display: flex;
+      gap: 0.5rem;
+      padding: 0.75rem 1.5rem 0;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .property-select {
+      font-size: 0.9375rem;
+      max-width: 100%;
+    }
+    .result-count {
+      color: var(--slate-500);
+      font-size: 0.875rem;
+      white-space: nowrap;
     }
     .loading {
       color: var(--slate-500);
@@ -98,6 +136,12 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
     @media (max-width: 639px) {
       app-page-header {
         padding: 1rem 1rem 0;
+      }
+      .toolbar {
+        padding: 0.75rem 1rem 0;
+      }
+      .filter-row {
+        padding: 0.75rem 1rem 0;
       }
       .content {
         padding: 0.75rem 1rem 4rem;
@@ -178,10 +222,56 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
       }
     </app-page-header>
 
+    <div class="toolbar">
+      <input
+        class="search-input dhh-input"
+        type="search"
+        placeholder="Search by title, description, or house…"
+        [(ngModel)]="searchQuery"
+        aria-label="Search documents"
+      />
+      @if (searchQuery() || scope() !== 'all') {
+        <button app-button variant="ghost" size="sm" (click)="clearFilters()">
+          <ng-icon name="heroXMark" size="16" />
+          Clear
+        </button>
+        <span class="result-count"> {{ filtered().length }} of {{ documents().length }} </span>
+      }
+    </div>
+
+    <div class="filter-row">
+      <button app-button variant="chip" [active]="scope() === 'all'" (click)="scope.set('all')">
+        All {{ documents().length }}
+      </button>
+      <button app-button variant="chip" [active]="scope() === 'llc'" (click)="scope.set('llc')">
+        LLC-wide {{ llcCount() }}
+      </button>
+      <select
+        class="property-select dhh-input"
+        aria-label="Filter by house"
+        [ngModel]="scope()"
+        (ngModelChange)="scope.set($event)"
+      >
+        <option value="all">All houses</option>
+        <option value="llc">LLC-wide</option>
+        @for (option of propertyOptions(); track option.id) {
+          <option [value]="option.id">{{ option.address }} ({{ option.count }})</option>
+        }
+      </select>
+    </div>
+
     @if (loading()) {
       <p class="loading">Loading…</p>
     } @else if (documents().length === 0) {
       <app-empty-state message="No documents uploaded yet." />
+    } @else if (filtered().length === 0) {
+      <app-empty-state
+        [message]="
+          searchQuery()
+            ? 'No documents match “' + searchQuery() + '”.'
+            : 'No documents match that filter.'
+        "
+      />
     } @else {
       <div class="content">
         <div class="table-wrap">
@@ -195,7 +285,7 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
               </tr>
             </thead>
             <tbody>
-              @for (doc of documents(); track doc.id) {
+              @for (doc of filtered(); track doc.id) {
                 <tr>
                   <td>
                     <div class="doc-title">{{ doc.title }}</div>
@@ -305,6 +395,46 @@ export class DocumentsPage implements OnInit {
   readonly editingDocument = signal<HouseDocumentWithProperty | null>(null);
 
   readonly canManage = this.roles.canManage;
+  readonly searchQuery = signal('');
+  /** 'all', 'llc', or a property id. */
+  readonly scope = signal<string>('all');
+
+  readonly llcCount = computed(() => this.documents().filter((d) => !d.property).length);
+
+  readonly propertyOptions = computed(() => {
+    const byId = new Map<string, { id: string; address: string; count: number }>();
+    for (const doc of this.documents()) {
+      if (!doc.property) continue;
+      const existing = byId.get(doc.property.id);
+      if (existing) existing.count++;
+      else
+        byId.set(doc.property.id, {
+          id: doc.property.id,
+          address: doc.property.address_line1,
+          count: 1,
+        });
+    }
+    return [...byId.values()].sort((a, b) => a.address.localeCompare(b.address));
+  });
+
+  readonly filtered = computed(() => {
+    const scope = this.scope();
+    const terms = this.searchQuery().toLowerCase().trim().split(/\s+/).filter(Boolean);
+    return this.documents().filter((doc) => {
+      if (scope === 'llc' && doc.property) return false;
+      if (scope !== 'all' && scope !== 'llc' && doc.property?.id !== scope) return false;
+      if (terms.length === 0) return true;
+      const haystack = [doc.title, doc.description ?? '', doc.property?.address_line1 ?? 'LLC']
+        .join(' ')
+        .toLowerCase();
+      return terms.every((term) => haystack.includes(term));
+    });
+  });
+
+  clearFilters(): void {
+    this.searchQuery.set('');
+    this.scope.set('all');
+  }
 
   retryLoad(): void {
     this.loadError.set(null);
