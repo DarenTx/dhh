@@ -27,6 +27,7 @@
 // the webhook secret is the authentication. See docs/telegram-bot.md.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { matchTenant, resolveTenantNoteTarget, TenantRosterEntry } from './tenant-match.ts';
+import { CATCHUP_MESSAGE_CAP, parseCatchupWindow } from './catchup.ts';
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -622,19 +623,38 @@ Deno.serve(async (req: Request) => {
   try {
     if (calledOn) {
       if (command === 'help') {
-        await reply('I read along silently and only speak when called on. @mention me, reply to me, or use /ask <question>. /catchup summarizes recent chat. Mention a house with a note or a purchase and I file it quietly.');
+        await reply('I read along silently and only speak when called on. @mention me, reply to me, or use /ask <question>. /catchup summarizes the last 7 days of chat — add a window like /catchup 24h, /catchup 3d, or /catchup 2w for a different span. Mention a house with a note or a purchase and I file it quietly.');
         return json({ ok: true, replied: 'help' });
       }
-      const { data: recent } = await supabase
+      const isCatchup = command === 'catchup' || command === 'summary';
+      const window = isCatchup ? parseCatchupWindow(text) : null;
+      let query = supabase
         .from('telegram_messages')
         .select('sender_name, text, created_at')
         .eq('chat_id', chatId)
-        .order('created_at', { ascending: false })
-        .limit(40);
-      const history = (recent ?? []).reverse()
-        .map((m: any) => `${m.sender_name}: ${m.text}`).join('\n');
-      const question = command === 'catchup' || command === 'summary'
-        ? 'Summarize what has been discussed in this chat recently: decisions, open items, anything about specific houses. Be brief.'
+        .order('created_at', { ascending: false });
+      // /catchup covers a time window (default 7 days, /catchup 3d etc.),
+      // keeping the newest CATCHUP_MESSAGE_CAP messages; fetch one extra
+      // row so truncation can be noted in the prompt. Other call-ons keep
+      // the old last-40 context.
+      query = window
+        ? query.gte('created_at', new Date(Date.now() - window.ms).toISOString())
+            .limit(CATCHUP_MESSAGE_CAP + 1)
+        : query.limit(40);
+      const { data: recent } = await query;
+      const truncated = window !== null && (recent ?? []).length > CATCHUP_MESSAGE_CAP;
+      const kept = (recent ?? []).slice(0, window ? CATCHUP_MESSAGE_CAP : 40).reverse();
+      const history = kept
+        .map((m: any) => `[${String(m.created_at).slice(0, 10)}] ${m.sender_name}: ${m.text}`)
+        .join('\n');
+      const question = window
+        ? `Summarize what has been discussed in this chat over ${window.label}. ` +
+          'Group by house or topic; cover decisions, open items, and anything about specific houses; ' +
+          'say who said what where it matters, and use the message dates to say when. Be brief.' +
+          (truncated
+            ? ` Note: there were more than ${CATCHUP_MESSAGE_CAP} messages in that window; ` +
+              'only the most recent ones are shown, so say the summary covers the latest part of the window.'
+            : '')
         : text.replace(/^\/ask(?:@\w+)?\s*/i, '').replace(new RegExp(`@${botUsername}`, 'ig'), '').trim()
           || 'Answer based on the recent chat.';
       const answer = await answerWithTools(supabase, geminiKey, model, question, history, senderName);

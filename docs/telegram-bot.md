@@ -9,6 +9,9 @@ the `telegram-bot` Supabase Edge Function, same pattern as email capture.
 
 - Stores every message it can see in `telegram_messages` (raw kept), so
   `/catchup` and answers have context and nothing is lost on errors.
+  `/catchup` (alias `/summary`) summarizes a time window: last 7 days by
+  default, or `/catchup 24h` / `3d` / `2w` / plain number of days,
+  clamped to 1 hour–30 days, newest 300 messages kept.
 - Answers questions with house/lease/latest-statement context from the
   database (read-only; it never moves money or edits leases).
 - Files clear house notes to that house's notes, silently. Clear facts
