@@ -49,15 +49,16 @@ export type UpdatePropertyData = Partial<CreatePropertyData>;
 export class PropertyService {
   private readonly supabase = inject(SUPABASE_CLIENT);
 
-  getProperties(): Observable<PropertySummary[]> {
-    const properties$ = from(
-      this.supabase
-        .from('properties')
-        .select('*')
-        .eq('is_active', true)
-        .order('address_line1')
-        .then((result) => unwrapList<Property>(result)),
-    );
+  /**
+   * Current houses by default. Past houses (sold/inactive, is_active
+   * false) stay out of the main UI and every picker; only the Houses
+   * page's "Past houses" filter asks for them, so their history stays
+   * reachable without cluttering day-to-day lists.
+   */
+  getProperties(includePast = false): Observable<PropertySummary[]> {
+    let query = this.supabase.from('properties').select('*').order('address_line1');
+    if (!includePast) query = query.eq('is_active', true);
+    const properties$ = from(query.then((result) => unwrapList<Property>(result)));
 
     const occupiedIds$ = from(
       this.supabase

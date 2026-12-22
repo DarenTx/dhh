@@ -451,7 +451,9 @@ const TABS: { id: TabId; label: string; managerOnly?: boolean }[] = [
             <div
               style="margin-top:0.5rem;display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;"
             >
-              @if (property()!.isOccupied) {
+              @if (!property()!.is_active) {
+                <app-badge variant="neutral">Past house · sold/inactive</app-badge>
+              } @else if (property()!.isOccupied) {
                 <app-badge variant="rented">Rented</app-badge>
               } @else {
                 <app-badge variant="vacant">Vacant</app-badge>
@@ -820,7 +822,8 @@ export class PropertyDetailPage implements OnInit {
   /** Vacancy cost when no lease covers today; null when rented. */
   readonly vacancy = computed(() => {
     const property = this.property();
-    if (!property || !this.leaseHistoryLoaded()) return null;
+    // A past house is not "vacant" — no vacancy cost accrues after a sale.
+    if (!property || !property.is_active || !this.leaseHistoryLoaded()) return null;
     return computeVacancy(
       property.id,
       this.leaseHistory(),
