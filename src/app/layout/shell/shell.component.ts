@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
+import { StagingBadgeComponent } from '../staging-badge/staging-badge.component';
 
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, SidebarComponent, BottomNavComponent],
+  imports: [RouterOutlet, SidebarComponent, BottomNavComponent, StagingBadgeComponent],
   styles: `
     :host {
       display: flex;
@@ -118,6 +119,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
       </main>
     </div>
     <app-bottom-nav class="bottom-nav" />
+    <app-staging-badge />
   `,
 })
 export class ShellComponent {}
