@@ -244,7 +244,6 @@ Deno.serve(async (req: Request) => {
         let q = db
           .from('properties')
           .select('id, address_line1, city, state, zip, bedrooms, bathrooms, square_footage, year_built, is_active')
-          .eq('is_active', true)
           .order('address_line1');
         if (addr) q = q.ilike('address_line1', `%${addr}%`);
         const { data, error } = await q;

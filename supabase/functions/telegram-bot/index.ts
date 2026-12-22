@@ -27,6 +27,8 @@
 // the webhook secret is the authentication. See docs/telegram-bot.md.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { matchTenant, resolveTenantNoteTarget, TenantRosterEntry } from './tenant-match.ts';
+import { CATCHUP_MESSAGE_CAP, parseCatchupWindow } from './catchup.ts';
+import { parseClassifiedFacts, stripPastHouseLabel } from './facts.ts';
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -159,8 +161,8 @@ async function runAnswerTool(supabase: any, name: string, args: Record<string, u
   switch (name) {
     case 'query_properties': {
       let q = supabase.from('properties')
-        .select('address_line1, city, state, zip, bedrooms, bathrooms, square_footage, year_built')
-        .eq('is_active', true).order('address_line1');
+        .select('address_line1, city, state, zip, bedrooms, bathrooms, square_footage, year_built, is_active')
+        .order('address_line1');
       if (addr) q = q.ilike('address_line1', `%${addr}%`);
       const { data, error } = await q;
       return error ? { error: error.message } : { properties: data, count: data?.length ?? 0 };
@@ -528,8 +530,9 @@ Deno.serve(async (req: Request) => {
       }
       b64 = btoa(b64);
       const { data: properties } = await supabase
-        .from('properties').select('id, address_line1').eq('is_active', true);
-      const addresses = (properties ?? []).map((p: any) => p.address_line1);
+        .from('properties').select('id, address_line1, is_active').order('address_line1');
+      const addresses = (properties ?? []).map((p: any) =>
+        p.is_active ? p.address_line1 : `${p.address_line1} (past house, sold/inactive)`);
       const gemRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -546,7 +549,8 @@ Deno.serve(async (req: Request) => {
         return json({ ok: true, stored: true, receipt: 'not-confident' });
       }
       const propertyId = receipt.property_address
-        ? (properties ?? []).find((p: any) => p.address_line1.toLowerCase() === String(receipt.property_address).toLowerCase())?.id ?? null
+        ? (properties ?? []).find((p: any) => p.address_line1.toLowerCase() ===
+            stripPastHouseLabel(String(receipt.property_address)).toLowerCase())?.id ?? null
         : null;
       const { data: person } = msg.from?.id
         ? await supabase.from('telegram_people').select('user_id, display_name').eq('sender_id', msg.from.id).maybeSingle()
@@ -622,19 +626,38 @@ Deno.serve(async (req: Request) => {
   try {
     if (calledOn) {
       if (command === 'help') {
-        await reply('I read along silently and only speak when called on. @mention me, reply to me, or use /ask <question>. /catchup summarizes recent chat. Mention a house with a note or a purchase and I file it quietly.');
+        await reply('I read along silently and only speak when called on. @mention me, reply to me, or use /ask <question>. /catchup summarizes the last 7 days of chat — add a window like /catchup 24h, /catchup 3d, or /catchup 2w for a different span. Mention a house with a note or a purchase and I file it quietly.');
         return json({ ok: true, replied: 'help' });
       }
-      const { data: recent } = await supabase
+      const isCatchup = command === 'catchup' || command === 'summary';
+      const window = isCatchup ? parseCatchupWindow(text) : null;
+      let query = supabase
         .from('telegram_messages')
         .select('sender_name, text, created_at')
         .eq('chat_id', chatId)
-        .order('created_at', { ascending: false })
-        .limit(40);
-      const history = (recent ?? []).reverse()
-        .map((m: any) => `${m.sender_name}: ${m.text}`).join('\n');
-      const question = command === 'catchup' || command === 'summary'
-        ? 'Summarize what has been discussed in this chat recently: decisions, open items, anything about specific houses. Be brief.'
+        .order('created_at', { ascending: false });
+      // /catchup covers a time window (default 7 days, /catchup 3d etc.),
+      // keeping the newest CATCHUP_MESSAGE_CAP messages; fetch one extra
+      // row so truncation can be noted in the prompt. Other call-ons keep
+      // the old last-40 context.
+      query = window
+        ? query.gte('created_at', new Date(Date.now() - window.ms).toISOString())
+            .limit(CATCHUP_MESSAGE_CAP + 1)
+        : query.limit(40);
+      const { data: recent } = await query;
+      const truncated = window !== null && (recent ?? []).length > CATCHUP_MESSAGE_CAP;
+      const kept = (recent ?? []).slice(0, window ? CATCHUP_MESSAGE_CAP : 40).reverse();
+      const history = kept
+        .map((m: any) => `[${String(m.created_at).slice(0, 10)}] ${m.sender_name}: ${m.text}`)
+        .join('\n');
+      const question = window
+        ? `Summarize what has been discussed in this chat over ${window.label}. ` +
+          'Group by house or topic; cover decisions, open items, and anything about specific houses; ' +
+          'say who said what where it matters, and use the message dates to say when. Be brief.' +
+          (truncated
+            ? ` Note: there were more than ${CATCHUP_MESSAGE_CAP} messages in that window; ` +
+              'only the most recent ones are shown, so say the summary covers the latest part of the window.'
+            : '')
         : text.replace(/^\/ask(?:@\w+)?\s*/i, '').replace(new RegExp(`@${botUsername}`, 'ig'), '').trim()
           || 'Answer based on the recent chat.';
       const answer = await answerWithTools(supabase, geminiKey, model, question, history, senderName);
@@ -643,9 +666,13 @@ Deno.serve(async (req: Request) => {
     }
 
     // Not called on: stay silent, but file clear house/tenant facts quietly.
+    // Past houses (sold/inactive) are included, labelled as such, so a
+    // mention of e.g. 1002 Elm still accrues history there; the classifier
+    // only picks one when the message explicitly names it.
     const { data: properties } = await supabase
-      .from('properties').select('id, address_line1').eq('is_active', true);
-    const addresses = (properties ?? []).map((p: any) => p.address_line1);
+      .from('properties').select('id, address_line1, is_active').order('address_line1');
+    const addresses = (properties ?? []).map((p: any) =>
+      p.is_active ? p.address_line1 : `${p.address_line1} (past house, sold/inactive)`);
     // Current tenants, so tenant facts can be matched to exactly one person.
     const { data: activeLeases } = await supabase.from('leases')
       .select('id, property_id, lease_tenants(tenant:tenants(id, first_name, last_name, is_active))')
@@ -666,19 +693,17 @@ Deno.serve(async (req: Request) => {
       (properties ?? []).find((p: any) => p.id === propertyId)?.address_line1 ?? 'unknown house';
     const tenantList = roster
       .map((t) => `${t.firstName} ${t.lastName} (${addressOf(t.propertyId)})`).join('; ');
+    // One message often carries several facts about several houses
+    // ("524 transfer… 1002 Elm insurance cancelled…"), so the classifier
+    // returns a facts array and each fact files on its own. The old
+    // single-fact shape silently dropped every fact but one.
     const classified = JSON.parse(await geminiText(geminiKey, model,
       `Today is ${new Date().toISOString().slice(0, 10)}. A sibling in a rental-home business group chat wrote: "${text}" (from ${senderName}).
-The houses are: ${addresses.join('; ')}.
+The houses are: ${addresses.join('; ')}. Houses marked "(past house, sold/inactive)" are no longer owned; only use one when the message explicitly names it, and return its exact address without the parenthetical label.
 The current tenants are: ${tenantList || 'none'}.
-Return ONLY JSON: {"kind":"note|tenant_note|expense|mileage|none","property_address":"<exact address from list or null>","tenant_name":"<exact tenant name from list, or first name only if that is all the message gives, or null>","amount":0,"miles":0,"one_way":false,"trip_date":"YYYY-MM-DD or null","confidence":0.0,"title":"<short plain professional title; no profanity, slang, or editorializing>","irs_category":"<one of: Advertising; Auto and travel; Cleaning and maintenance; Commissions; Insurance; Legal and other professional fees; Management fees; Mortgage interest paid to banks; Other interest; Repairs; Supplies; Taxes; Utilities; Depreciation expense or depletion; Other; only for expenses>","note":"<the fact rewritten as a professional, neutral note suitable for a business record; no profanity, slang, or editorializing; keep specifics like dates, amounts, names of parts>"}
-kind "expense" only if they clearly say they bought/paid for something for a house, with an amount. kind "mileage" if they clearly say they drove/went to a house or on a rental-business trip ("drove to 512 and back", "went by 913 today", "drove 400 miles to Yukon for 512"). Set miles to the stated number, or 0 if none stated (their saved default round-trip miles will be used — never estimate miles yourself). Set one_way true only if they explicitly say one way / only drove there / did not drive back. Set trip_date if they state a date ("yesterday", "on Saturday", "Dec 18"), else null. property_address if a house is named, else null. kind "note" only if it is a concrete fact about a specific house worth keeping (damage, repair, appliance); set tenant_name too if the fact also concerns a named tenant. kind "tenant_note" if it is a concrete fact about a tenant/occupant worth keeping (job or household change, death or illness in the family, payment behavior, a complaint they made, move-out or renewal plans, contact change) — never opinions, gossip, or speculation about a tenant. The occupant is usually referenced by house, not by name ("the lady in 512 South 3rd had a death in the family", "512's tenant lost his job"): that is still tenant_note, with property_address set to that house (normalize address variants like "512 South 3rd" to the exact address from the list). Set tenant_name only if the name or description clearly identifies one specific tenant from the list; otherwise leave tenant_name null and let the house identify them. A fact about the building itself (damage, repair, appliance) is "note", not tenant_note, even if a tenant is mentioned. Ordinary chat, questions, and opinions are "none".`, true));
-    const propertyId = classified.property_address
-      ? (properties ?? []).find((p: any) =>
-          p.address_line1.toLowerCase() === String(classified.property_address).toLowerCase())?.id ?? null
-      : null;
-    // Professional records only: never fall back to the raw chat text,
-    // which can be salty. If the classifier gave no clean rewrite, file
-    // nothing (the raw message is still in the private message log).
+Split the message into separate concrete facts — one fact per house or topic, at most 6. A message mentioning three houses has three facts. Return ONLY JSON: {"facts":[{"kind":"note|tenant_note|llc_note|expense|mileage|none","property_address":"<exact address from list or null>","tenant_name":"<exact tenant name from list, or first name only if that is all the message gives, or null>","amount":0,"miles":0,"one_way":false,"trip_date":"YYYY-MM-DD or null","confidence":0.0,"title":"<short plain professional title; no profanity, slang, or editorializing>","irs_category":"<one of: Advertising; Auto and travel; Cleaning and maintenance; Commissions; Insurance; Legal and other professional fees; Management fees; Mortgage interest paid to banks; Other interest; Repairs; Supplies; Taxes; Utilities; Depreciation expense or depletion; Other; only for expenses>","note":"<the fact rewritten as a professional, neutral note suitable for a business record; no profanity, slang, or editorializing; keep specifics like dates, amounts, names of parts>"}]}
+kind "expense" only if they clearly say they bought/paid for something for a house, with an amount. kind "mileage" if they clearly say they drove/went to a house or on a rental-business trip ("drove to 512 and back", "went by 913 today", "drove 400 miles to Yukon for 512"). Set miles to the stated number, or 0 if none stated (their saved default round-trip miles will be used — never estimate miles yourself). Set one_way true only if they explicitly say one way / only drove there / did not drive back. Set trip_date if they state a date ("yesterday", "on Saturday", "Dec 18"), else null. property_address if a house is named, else null. kind "note" only if it is a concrete fact about a specific house worth keeping (damage, repair, appliance, work done or scheduled, insurance or title status for that house); set tenant_name too if the fact also concerns a named tenant. kind "llc_note" if it is a concrete fact about the business as a whole with no specific house (property taxes paid, LLC insurance, bank or accountant matters) worth keeping. kind "tenant_note" if it is a concrete fact about a tenant/occupant worth keeping (job or household change, death or illness in the family, payment behavior, a complaint they made, move-out or renewal plans, contact change) — never opinions, gossip, or speculation about a tenant. The occupant is usually referenced by house, not by name ("the lady in 512 South 3rd had a death in the family", "512's tenant lost his job"): that is still tenant_note, with property_address set to that house (normalize address variants like "512 South 3rd" to the exact address from the list). Set tenant_name only if the name or description clearly identifies one specific tenant from the list; otherwise leave tenant_name null and let the house identify them. A fact about the building itself (damage, repair, appliance) is "note", not tenant_note, even if a tenant is mentioned. Ordinary chat, questions, and opinions are "none" — return an empty facts array if there is nothing concrete.`, true));
+    const facts = parseClassifiedFacts(classified);
     // Who sent it (mapped Telegram id) — stamped as created_by on filed
     // rows so the audit log attributes them to the person, not "Automatic".
     const { data: person } = msg.from?.id
@@ -686,92 +711,139 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
           .select('user_id, display_name, default_round_trip_miles')
           .eq('sender_id', msg.from.id).maybeSingle()
       : { data: null };
-    const cleanNote = String(classified.note ?? '').trim();
-    const cleanTitle = String(classified.title ?? '').trim();
-    if ((classified.confidence ?? 0) >= 0.85 && classified.kind === 'tenant_note') {
-      const content = cleanNote || cleanTitle;
-      if (!content) return json({ ok: true, stored: true, filed: 'none' });
-      // Occupants are usually referenced by house, not name: resolve via
-      // the house's active lease. Several tenants + none identified ->
-      // lease-level note (tenant_id null) rather than guessing a person;
-      // vacant house -> plain house note. See tenant-match.ts.
-      const target = resolveTenantNoteTarget(classified.tenant_name, roster, propertyId);
-      if (!target) return json({ ok: true, stored: true, filed: 'none' });
-      const row = target.kind === 'tenant'
-        ? { tenant_id: target.entry.tenantId, property_id: target.entry.propertyId, lease_id: target.entry.leaseId }
-        : target.kind === 'lease'
-          ? { tenant_id: null, property_id: target.propertyId, lease_id: target.leaseId }
-          : { tenant_id: null, property_id: target.propertyId, lease_id: null };
-      const prefix = target.kind === 'lease' ? 'Tenant note (occupant not identified): ' : '';
-      const { error: noteError } = await supabase.from('notes').insert({
-        ...row,
-        content: `${prefix}${content} (via Telegram, ${senderName})`,
-        created_by: person?.user_id ?? null,
-        created_by_email: null,
-      });
-      if (noteError) {
-        console.error('telegram tenant note insert failed', String(noteError.message).slice(0, 200));
-        return json({ ok: true, stored: true, filed: 'none' });
-      }
-      return json({ ok: true, filed: `tenant-note-${target.kind}` });
-    }
-    if ((classified.confidence ?? 0) >= 0.85 && propertyId && classified.kind === 'note') {
-      const content = cleanNote || cleanTitle;
-      if (!content) return json({ ok: true, stored: true, filed: 'none' });
-      // A house fact that also names a tenant gets linked to both.
-      const tenant = matchTenant(classified.tenant_name, roster, propertyId);
-      await supabase.from('notes').insert({
-        property_id: propertyId,
-        tenant_id: tenant?.tenantId ?? null,
-        lease_id: tenant?.leaseId ?? null,
-        content: `${content} (via Telegram, ${senderName})`,
-        created_by: person?.user_id ?? null,
-        created_by_email: null,
-      });
-      return json({ ok: true, filed: 'note' });
-    }
-    if ((classified.confidence ?? 0) >= 0.85 && propertyId && classified.kind === 'expense' && classified.amount > 0) {
-      // Known person -> log straight to Owed to family.
-      if (person?.user_id) {
-        const { error: expenseError } = await supabase.from('expenses').insert({
-          date: new Date().toISOString().slice(0, 10),
-          amount: classified.amount,
-          description: `${cleanTitle || cleanNote || `Purchase for ${classified.property_address}`} (via Telegram)`,
-          property_id: propertyId,
-          status: 'approved',
-          created_by: person.user_id,
-          ...(await categoryIds(supabase, classified.irs_category)),
+    const filed: string[] = [];
+    const seen = new Set<string>();
+    for (const fact of facts) {
+      if ((fact?.confidence ?? 0) < 0.85 || !fact?.kind || fact.kind === 'none') continue;
+      const propertyId = fact.property_address
+        ? (properties ?? []).find((p: any) =>
+            p.address_line1.toLowerCase() ===
+              stripPastHouseLabel(String(fact.property_address)).toLowerCase())?.id ?? null
+        : null;
+      // Professional records only: never fall back to the raw chat text,
+      // which can be salty. If the classifier gave no clean rewrite, file
+      // nothing (the raw message is still in the private message log).
+      const cleanNote = String(fact.note ?? '').trim();
+      const cleanTitle = String(fact.title ?? '').trim();
+      const dedupeKey = `${fact.kind}|${propertyId ?? ''}|${cleanNote || cleanTitle}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+
+      if (fact.kind === 'tenant_note') {
+        const content = cleanNote || cleanTitle;
+        if (!content) continue;
+        // Occupants are usually referenced by house, not name: resolve via
+        // the house's active lease. Several tenants + none identified ->
+        // lease-level note (tenant_id null) rather than guessing a person;
+        // vacant house -> plain house note. See tenant-match.ts.
+        const target = resolveTenantNoteTarget(fact.tenant_name, roster, propertyId);
+        if (!target) continue;
+        const row = target.kind === 'tenant'
+          ? { tenant_id: target.entry.tenantId, property_id: target.entry.propertyId, lease_id: target.entry.leaseId }
+          : target.kind === 'lease'
+            ? { tenant_id: null, property_id: target.propertyId, lease_id: target.leaseId }
+            : { tenant_id: null, property_id: target.propertyId, lease_id: null };
+        const prefix = target.kind === 'lease' ? 'Tenant note (occupant not identified): ' : '';
+        const { error: noteError } = await supabase.from('notes').insert({
+          ...row,
+          content: `${prefix}${content} (via Telegram, ${senderName})`,
+          created_by: person?.user_id ?? null,
+          created_by_email: null,
         });
-        if (!expenseError) {
-          return json({ ok: true, filed: 'expense-direct', person: person.display_name });
+        if (noteError) {
+          console.error('telegram tenant note insert failed', String(noteError.message).slice(0, 200));
+          continue;
         }
-        // Fall through to the Inbox card below rather than losing it.
-        console.error('telegram expense insert failed', String(expenseError.message).slice(0, 200));
+        filed.push(`tenant-note-${target.kind}`);
+        continue;
       }
-      await supabase.from('inbox_items').insert({
-        kind: 'telegram_expense',
-        title: cleanTitle || `Possible expense — ${classified.property_address}`,
-        detail: `${senderName} reported a purchase in Telegram: ${cleanNote || cleanTitle || 'house purchase'} ($${classified.amount}, ${classified.property_address}). Confirm who paid and log it under Owed to family.`,
-        property_id: propertyId,
-        payload: { amount: classified.amount, sender: senderName, chat_id: chatId, message_id: msg.message_id },
-      });
-      return json({ ok: true, filed: 'expense-inbox' });
-    }
-    if ((classified.confidence ?? 0) >= 0.85 && classified.kind === 'mileage') {
-      // Explicit miles win; otherwise the sender's saved default round-trip
-      // miles (half if explicitly one-way). No default -> don't file.
-      let miles = Number(classified.miles) || 0;
-      let usedDefault = false;
-      if (miles <= 0 && person?.default_round_trip_miles != null) {
-        miles = Number(person.default_round_trip_miles) / (classified.one_way ? 2 : 1);
-        usedDefault = true;
+      if (propertyId && fact.kind === 'note') {
+        const content = cleanNote || cleanTitle;
+        if (!content) continue;
+        // A house fact that also names a tenant gets linked to both.
+        const tenant = matchTenant(fact.tenant_name, roster, propertyId);
+        const { error: noteError } = await supabase.from('notes').insert({
+          property_id: propertyId,
+          tenant_id: tenant?.tenantId ?? null,
+          lease_id: tenant?.leaseId ?? null,
+          content: `${content} (via Telegram, ${senderName})`,
+          created_by: person?.user_id ?? null,
+          created_by_email: null,
+        });
+        if (noteError) {
+          console.error('telegram note insert failed', String(noteError.message).slice(0, 200));
+          continue;
+        }
+        filed.push(`note:${addressOf(propertyId)}`);
+        continue;
       }
-      if (miles > 0) {
-        const tripDate = /^\d{4}-\d{2}-\d{2}$/.test(String(classified.trip_date ?? ''))
-          ? String(classified.trip_date)
+      if (fact.kind === 'llc_note' || (fact.kind === 'note' && !propertyId)) {
+        // LLC-wide fact ("Property taxes are paid"): notes require a
+        // house/tenant/lease parent in the schema, so queue it in the
+        // Inbox as a note card instead of dropping it silently.
+        const content = cleanNote || cleanTitle;
+        if (!content) continue;
+        const { error: inboxError } = await supabase.from('inbox_items').insert({
+          kind: 'telegram_note',
+          title: cleanTitle || 'LLC-wide note from Telegram',
+          detail: `${content} (via Telegram, ${senderName})`,
+          property_id: null,
+          payload: { scope: 'llc', sender: senderName, chat_id: chatId, message_id: msg.message_id },
+        });
+        if (inboxError) {
+          console.error('telegram llc note inbox insert failed', String(inboxError.message).slice(0, 200));
+          continue;
+        }
+        filed.push('llc-note-inbox');
+        continue;
+      }
+      if (propertyId && fact.kind === 'expense' && fact.amount > 0) {
+        // Known person -> log straight to Owed to family.
+        let logged = false;
+        if (person?.user_id) {
+          const { error: expenseError } = await supabase.from('expenses').insert({
+            date: new Date().toISOString().slice(0, 10),
+            amount: fact.amount,
+            description: `${cleanTitle || cleanNote || `Purchase for ${fact.property_address}`} (via Telegram)`,
+            property_id: propertyId,
+            status: 'approved',
+            created_by: person.user_id,
+            ...(await categoryIds(supabase, fact.irs_category)),
+          });
+          if (!expenseError) logged = true;
+          // Fall through to the Inbox card below rather than losing it.
+          else console.error('telegram expense insert failed', String(expenseError.message).slice(0, 200));
+        }
+        if (logged) {
+          filed.push('expense-direct');
+          continue;
+        }
+        await supabase.from('inbox_items').insert({
+          kind: 'telegram_expense',
+          title: cleanTitle || `Possible expense — ${fact.property_address}`,
+          detail: `${senderName} reported a purchase in Telegram: ${cleanNote || cleanTitle || 'house purchase'} ($${fact.amount}, ${fact.property_address}). Confirm who paid and log it under Owed to family.`,
+          property_id: propertyId,
+          payload: { amount: fact.amount, sender: senderName, chat_id: chatId, message_id: msg.message_id },
+        });
+        filed.push('expense-inbox');
+        continue;
+      }
+      if (fact.kind === 'mileage') {
+        // Explicit miles win; otherwise the sender's saved default round-trip
+        // miles (half if explicitly one-way). No default -> don't file.
+        let miles = Number(fact.miles) || 0;
+        let usedDefault = false;
+        if (miles <= 0 && person?.default_round_trip_miles != null) {
+          miles = Number(person.default_round_trip_miles) / (fact.one_way ? 2 : 1);
+          usedDefault = true;
+        }
+        if (miles <= 0) continue;
+        const tripDate = /^\d{4}-\d{2}-\d{2}$/.test(String(fact.trip_date ?? ''))
+          ? String(fact.trip_date)
           : new Date().toISOString().slice(0, 10);
         const rate = mileageRateForDate(tripDate);
         const amount = Math.round(miles * rate * 100) / 100;
+        let logged = false;
         if (person?.user_id) {
           const { data: sub } = await supabase.from('expense_subcategories')
             .select('id').eq('irs_category_id', 2).ilike('name', 'Mileage reimbursement').maybeSingle();
@@ -788,11 +860,13 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
               irs_category_id: 2,
               subcategory_id: sub.id,
             });
-            if (!mileageError) {
-              return json({ ok: true, filed: 'mileage-direct', person: person.display_name, miles, amount, used_default: usedDefault });
-            }
-            console.error('telegram mileage insert failed', String(mileageError.message).slice(0, 200));
+            if (!mileageError) logged = true;
+            else console.error('telegram mileage insert failed', String(mileageError.message).slice(0, 200));
           }
+        }
+        if (logged) {
+          filed.push('mileage-direct');
+          continue;
         }
         await supabase.from('inbox_items').insert({
           kind: 'telegram_mileage',
@@ -801,11 +875,11 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
           property_id: propertyId,
           payload: { miles, amount, sender: senderName, chat_id: chatId, message_id: msg.message_id },
         });
-        return json({ ok: true, filed: 'mileage-inbox' });
+        filed.push('mileage-inbox');
+        continue;
       }
-      return json({ ok: true, stored: true, filed: 'none', reason: 'mileage without miles or default' });
     }
-    return json({ ok: true, stored: true, filed: 'none' });
+    return json({ ok: true, stored: true, filed: filed.length ? filed : 'none' });
   } catch (err) {
     // Never make Telegram retry-storm us; the message is already stored.
     console.error('telegram-bot error', String(err).slice(0, 300));

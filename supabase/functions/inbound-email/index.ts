@@ -263,10 +263,11 @@ Deno.serve(async (req: Request) => {
     .single();
   if (emailErr) return json({ error: emailErr.message }, 500);
 
+  // Past houses included: a closing/insurance document for a sold house
+  // should still file to that house's history, not queue as unknown.
   const { data: properties } = await supabase
     .from('properties')
-    .select('id, address_line1')
-    .eq('is_active', true);
+    .select('id, address_line1');
   const addresses = (properties ?? []).map((p: any) => p.address_line1);
   const byAddress = new Map(
     (properties ?? []).map((p: any) => [p.address_line1.toLowerCase(), p.id]),

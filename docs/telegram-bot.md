@@ -9,9 +9,18 @@ the `telegram-bot` Supabase Edge Function, same pattern as email capture.
 
 - Stores every message it can see in `telegram_messages` (raw kept), so
   `/catchup` and answers have context and nothing is lost on errors.
+  `/catchup` (alias `/summary`) summarizes a time window: last 7 days by
+  default, or `/catchup 24h` / `3d` / `2w` / plain number of days,
+  clamped to 1 hour–30 days, newest 300 messages kept.
 - Answers questions with house/lease/latest-statement context from the
   database (read-only; it never moves money or edits leases).
-- Files clear house notes to that house's notes, silently. Clear facts
+- Files clear house notes to that house's notes, silently. A message
+  with several facts about several houses is split and files a note to
+  each house. Past houses (sold/inactive, e.g. 1002 Elm) are included
+  labelled as such, so mentions still accrue history there; they stay
+  hidden in the app behind the Houses page "Past houses" filter.
+  LLC-wide facts with no house ("Property taxes are paid") queue in the
+  app Inbox as a note card, since notes require a house/tenant parent. Clear facts
   about a tenant/occupant file as tenant notes (`notes.tenant_id`, plus
   property/lease for context) even though the app UI does not display
   tenant notes yet; `/ask` can surface them. Occupants are usually

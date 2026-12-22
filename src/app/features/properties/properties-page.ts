@@ -24,6 +24,24 @@ import { Lease, LeaseService } from '../../core/services/lease.service';
 import { computeVacancy } from '../../shared/vacancy';
 import { todayIso } from '../../shared/format';
 
+export type HouseFilter = 'all' | 'occupied' | 'vacant' | 'past';
+
+/**
+ * Past houses (sold/inactive) only appear under their own filter; every
+ * other filter is current houses only, so a sold house never counts as
+ * vacant or inflates the house count.
+ */
+export function filterHouses<T extends { is_active: boolean; isOccupied: boolean }>(
+  houses: T[],
+  filter: HouseFilter,
+): T[] {
+  if (filter === 'past') return houses.filter((h) => !h.is_active);
+  const current = houses.filter((h) => h.is_active);
+  if (filter === 'occupied') return current.filter((h) => h.isOccupied);
+  if (filter === 'vacant') return current.filter((h) => !h.isOccupied);
+  return current;
+}
+
 @Component({
   selector: 'app-properties-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -93,7 +111,7 @@ import { todayIso } from '../../shared/format';
 
     <div class="filter-row">
       <button app-button variant="chip" [active]="filter() === 'all'" (click)="filter.set('all')">
-        All {{ allProperties().length }}
+        All {{ currentProperties().length }}
       </button>
       <button
         app-button
@@ -111,6 +129,16 @@ import { todayIso } from '../../shared/format';
       >
         Vacant
       </button>
+      @if (pastProperties().length > 0) {
+        <button
+          app-button
+          variant="chip"
+          [active]="filter() === 'past'"
+          (click)="filter.set('past')"
+        >
+          Past houses {{ pastProperties().length }}
+        </button>
+      }
     </div>
 
     <div class="grid">
@@ -151,15 +179,19 @@ export class PropertiesPage implements OnInit {
 
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
-  readonly filter = signal<'all' | 'occupied' | 'vacant'>('all');
+  readonly filter = signal<HouseFilter>('all');
   readonly allProperties = signal<PropertySummary[]>([]);
   readonly leases = signal<Lease[]>([]);
+
+  /** Houses we still own; past (sold/inactive) houses hide behind their filter. */
+  readonly currentProperties = computed(() => this.allProperties().filter((p) => p.is_active));
+  readonly pastProperties = computed(() => this.allProperties().filter((p) => !p.is_active));
 
   /** Days vacant per house id, for the card badge. */
   readonly vacancyDays = computed(() => {
     const today = todayIso();
     const map: Record<string, number> = {};
-    for (const property of this.allProperties()) {
+    for (const property of this.currentProperties()) {
       if (property.isOccupied) continue;
       const info = computeVacancy(property.id, this.leases(), [], [], today);
       if (info?.days !== null && info?.days !== undefined) map[property.id] = info.days;
@@ -173,11 +205,7 @@ export class PropertiesPage implements OnInit {
   readonly canManage = this.roles.canManage;
 
   visible(): PropertySummary[] {
-    const f = this.filter();
-    const all = this.allProperties();
-    if (f === 'occupied') return all.filter((p) => p.isOccupied);
-    if (f === 'vacant') return all.filter((p) => !p.isOccupied);
-    return all;
+    return filterHouses(this.allProperties(), this.filter());
   }
 
   retryLoad(): void {
@@ -188,7 +216,7 @@ export class PropertiesPage implements OnInit {
   ngOnInit(): void {
     this.title.setTitle('Our houses – DHH');
     const filterParam = this.route.snapshot.queryParamMap.get('filter');
-    if (filterParam === 'occupied' || filterParam === 'vacant') {
+    if (filterParam === 'occupied' || filterParam === 'vacant' || filterParam === 'past') {
       this.filter.set(filterParam);
     }
     this.load();
@@ -200,7 +228,7 @@ export class PropertiesPage implements OnInit {
       next: (leases) => this.leases.set(leases),
       error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
     });
-    this.propertyService.getProperties().subscribe({
+    this.propertyService.getProperties(true).subscribe({
       next: (props) => {
         this.allProperties.set(props);
         this.loading.set(false);

@@ -111,7 +111,9 @@ import { BadgeComponent } from '../../../shared/ui/badge.component';
         <p class="city-state">{{ property().city }}, {{ property().state }} {{ property().zip }}</p>
 
         <div class="badge-row">
-          @if (property().isOccupied) {
+          @if (!property().is_active) {
+            <app-badge variant="neutral">Past house · sold/inactive</app-badge>
+          } @else if (property().isOccupied) {
             <app-badge variant="rented">Rented</app-badge>
           } @else if (vacancyDays() !== null) {
             <app-badge variant="vacant">
@@ -143,7 +145,9 @@ import { BadgeComponent } from '../../../shared/ui/badge.component';
           </p>
         }
 
-        @if (!property().isOccupied) {
+        @if (!property().is_active) {
+          <p class="monthly-rent">No longer owned — history kept</p>
+        } @else if (!property().isOccupied) {
           <p class="monthly-rent">No rent coming in</p>
         } @else if (property().monthlyRent) {
           <p class="monthly-rent">
