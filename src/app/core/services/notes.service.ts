@@ -57,6 +57,49 @@ export class NotesService {
     );
   }
 
+  /** LLC-wide notes: no house/tenant/lease parent. Admin/manager only (RLS). */
+  getLlcNotes(limit?: number): Observable<Note[]> {
+    let query = this.supabase
+      .from('notes')
+      .select('*')
+      .is('property_id', null)
+      .is('tenant_id', null)
+      .is('lease_id', null)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false });
+    if (limit) query = query.limit(limit);
+    return from(query.then((result) => unwrapList<Note>(result)));
+  }
+
+  createLlcNote(content: string, authorEmail: string): Observable<Note> {
+    return from(
+      this.supabase
+        .from('notes')
+        .insert({
+          property_id: null,
+          tenant_id: null,
+          lease_id: null,
+          content,
+          created_by_email: authorEmail,
+        })
+        .select()
+        .single()
+        .then((result) => unwrap<Note>(result)),
+    );
+  }
+
+  updateNoteContent(id: string, content: string): Observable<Note> {
+    return from(
+      this.supabase
+        .from('notes')
+        .update({ content })
+        .eq('id', id)
+        .select()
+        .single()
+        .then((result) => unwrap<Note>(result)),
+    );
+  }
+
   /** Notes are never hard-deleted — only deactivated. */
   deactivateNote(id: string): Observable<void> {
     return from(

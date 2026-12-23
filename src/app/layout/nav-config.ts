@@ -58,6 +58,13 @@ export const NAV_ITEMS: NavItem[] = [
     section: 'more',
   },
   {
+    label: 'LLC Notes',
+    path: '/llc-notes',
+    icon: 'heroPencilSquare',
+    minRole: 'manager',
+    section: 'more',
+  },
+  {
     label: 'Documents',
     path: '/documents',
     icon: 'heroDocumentText',

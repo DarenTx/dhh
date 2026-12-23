@@ -19,8 +19,9 @@ the `telegram-bot` Supabase Edge Function, same pattern as email capture.
   each house. Past houses (sold/inactive, e.g. 1002 Elm) are included
   labelled as such, so mentions still accrue history there; they stay
   hidden in the app behind the Houses page "Past houses" filter.
-  LLC-wide facts with no house ("Property taxes are paid") queue in the
-  app Inbox as a note card, since notes require a house/tenant parent. Clear facts
+  LLC-wide facts with no house ("Property taxes are paid") file as LLC
+  notes (a note with no house/tenant/lease parent), shown on Home and
+  the LLC Notes page, admin/manager only. Clear facts
   about a tenant/occupant file as tenant notes (`notes.tenant_id`, plus
   property/lease for context) even though the app UI does not display
   tenant notes yet; `/ask` can surface them. Occupants are usually

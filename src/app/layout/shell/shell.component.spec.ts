@@ -150,13 +150,13 @@ describe('SidebarComponent nav items by role', () => {
     expect(sidebar.visibleItems().length).toBe(4);
   });
 
-  it('shows 10 items for owner (manager role) (all except Admin)', async () => {
+  it('shows 11 items for owner (manager role) (all except Admin)', async () => {
     const sidebar = await createSidebarFixture('manager');
-    expect(sidebar.visibleItems().length).toBe(10);
+    expect(sidebar.visibleItems().length).toBe(11);
   });
 
-  it('shows all 11 items for admin', async () => {
+  it('shows all 12 items for admin', async () => {
     const sidebar = await createSidebarFixture('admin');
-    expect(sidebar.visibleItems().length).toBe(11);
+    expect(sidebar.visibleItems().length).toBe(12);
   });
 });

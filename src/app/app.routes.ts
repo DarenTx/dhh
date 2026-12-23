@@ -96,6 +96,12 @@ export const routes: Routes = [
         canActivate: [managerGuard],
       },
       {
+        path: 'llc-notes',
+        loadComponent: () =>
+          import('./features/llc-notes/llc-notes-page').then((m) => m.LlcNotesPage),
+        canActivate: [managerGuard],
+      },
+      {
         path: 'documents',
         loadComponent: () =>
           import('./features/documents/documents-page').then((m) => m.DocumentsPage),
