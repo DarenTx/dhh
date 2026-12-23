@@ -7,7 +7,7 @@ import { PROPERTY_TAB_STYLES } from './tab-styles';
 import { ButtonComponent } from '../../../shared/ui/button.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
 
-/** Expenses tab: YTD total + top categories for one house. */
+/** Expenses summary: all-time total + top categories for one house. */
 @Component({
   selector: 'app-property-expenses-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -19,10 +19,10 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
     } @else {
       <div style="margin-bottom:1rem">
         <p style="margin:0 0 0.25rem;font-size:0.8125rem;color:var(--slate-600)">
-          YTD total ({{ currentYear }})
+          Total spent on this house (all years)
         </p>
         <p style="margin:0;font-size:1.5rem;font-weight:700;color:var(--slate-800)">
-          {{ ytdTotal() | currency }}
+          {{ total() | currency }}
         </p>
       </div>
 
@@ -39,7 +39,7 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
           }
         </div>
       } @else {
-        <app-empty-state message="No expenses recorded for this property this year." />
+        <app-empty-state message="No expenses recorded for this house." />
       }
 
       <a
@@ -59,9 +59,8 @@ export class PropertyExpensesTabComponent {
   readonly propertyId = input.required<string>();
   readonly expenses = input<ExpenseWithCategory[]>([]);
   readonly loading = input(false);
-  readonly currentYear = new Date().getFullYear();
 
-  readonly ytdTotal = computed(() =>
+  readonly total = computed(() =>
     this.expenses()
       .filter((e) => e.status !== 'rejected')
       .reduce((sum, e) => sum + e.amount, 0),
