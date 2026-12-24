@@ -778,23 +778,25 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
         continue;
       }
       if (fact.kind === 'llc_note' || (fact.kind === 'note' && !propertyId)) {
-        // LLC-wide fact ("Property taxes are paid"): notes require a
-        // house/tenant/lease parent in the schema, so queue it in the
-        // Inbox as a note card instead of dropping it silently.
+        // LLC-wide fact ("Property taxes are paid"): a note with no
+        // house/tenant/lease parent is an LLC note, shown on Home and
+        // the LLC Notes page (admin/manager only). Below the 0.85
+        // confidence bar facts never reach here.
         const content = cleanNote || cleanTitle;
         if (!content) continue;
-        const { error: inboxError } = await supabase.from('inbox_items').insert({
-          kind: 'telegram_note',
-          title: cleanTitle || 'LLC-wide note from Telegram',
-          detail: `${content} (via Telegram, ${senderName})`,
+        const { error: noteError } = await supabase.from('notes').insert({
           property_id: null,
-          payload: { scope: 'llc', sender: senderName, chat_id: chatId, message_id: msg.message_id },
+          tenant_id: null,
+          lease_id: null,
+          content: `${content} (via Telegram, ${senderName})`,
+          created_by: person?.user_id ?? null,
+          created_by_email: null,
         });
-        if (inboxError) {
-          console.error('telegram llc note inbox insert failed', String(inboxError.message).slice(0, 200));
+        if (noteError) {
+          console.error('telegram llc note insert failed', String(noteError.message).slice(0, 200));
           continue;
         }
-        filed.push('llc-note-inbox');
+        filed.push('llc-note');
         continue;
       }
       if (propertyId && fact.kind === 'expense' && fact.amount > 0) {

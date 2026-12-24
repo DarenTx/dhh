@@ -103,7 +103,7 @@ const TOOLS = [
   },
   {
     name: 'query_notes',
-    description: 'Family notes attached to properties, newest first.',
+    description: 'Family notes, newest first: house/tenant notes, plus LLC-wide notes about the business as a whole (scope "llc", no property; admin/manager only).',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -366,7 +366,14 @@ Deno.serve(async (req: Request) => {
         if (ids) q = q.in('property_id', ids);
         if (args.search) q = q.ilike('content', `%${args.search}%`);
         const { data, error } = await q;
-        return error ? { error: error.message } : { notes: data };
+        if (error) return { error: error.message };
+        return {
+          notes: (data ?? []).map((n: Record<string, unknown>) => ({
+            ...n,
+            scope:
+              (n.property as { address_line1?: string } | null)?.address_line1 ?? 'llc',
+          })),
+        };
       }
       case 'present_chart': {
         charts.push(args as unknown as Chart);
@@ -391,6 +398,7 @@ Guidance:
 - Occupancy: a house is rented if it has an active lease; vacant otherwise. Note 1002 Elm is no longer owned even if listed; exclude it from counts unless asked about it specifically.
 - Monthly statements: total_income is what was collected that month (rent + pet/prorated/other); disbursement is what the owners received after expenses. A house "didn't pay" in a month if total_income is 0 or far below its usual rent.
 - When a trend or comparison would help, call present_chart with the queried numbers (bar for comparisons, line for time series).
+- LLC-wide notes (query_notes with scope "llc") are business-wide facts like taxes paid or insurance changes; use them for business-level questions.
 - When the user asks to see/find a document, query_documents then present_documents with the matches.
 - Keep answers plain-language and concise, like explaining to family. Use short lists or a small table when it helps. Mention the source briefly (e.g. "from Momentum's December statement").
 - You are read-only: you cannot change records, approve expenses, or send messages. If asked, explain that and offer the information needed to do it in the app.`;

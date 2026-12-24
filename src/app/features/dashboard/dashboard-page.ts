@@ -26,7 +26,8 @@ import {
   MonthlyStatement,
   MonthlyStatementService,
 } from '../../core/services/monthly-statement.service';
-import { friendlyDate, money, moneyWhole, todayIso } from '../../shared/format';
+import { dateTime, friendlyDate, money, moneyWhole, todayIso } from '../../shared/format';
+import { Note, NotesService } from '../../core/services/notes.service';
 import { computeVacancy, leaseCoversDate, VacancyInfo } from '../../shared/vacancy';
 
 interface AttentionItem {
@@ -267,6 +268,34 @@ const DAY_MS = 24 * 60 * 60 * 1000;
           </app-card>
         </div>
 
+        @if (canManage()) {
+          <h2 class="section">LLC notes</h2>
+          <p class="section-sub">Notes about the business as a whole, not one house.</p>
+          <app-card>
+            @if (llcNotes().length > 0) {
+              <div class="timeline">
+                @for (note of llcNotes(); track note.id) {
+                  <a class="event" routerLink="/llc-notes">
+                    <span class="dot"><ng-icon name="heroPencilSquare" size="17" /></span>
+                    <span>
+                      <p>{{ note.content }}</p>
+                      <p class="source">{{ dateTime(note.created_at) }}</p>
+                    </span>
+                  </a>
+                }
+              </div>
+            } @else {
+              <p class="muted">No LLC notes yet.</p>
+            }
+            <div class="actions">
+              <a app-button variant="secondary" routerLink="/llc-notes">
+                <ng-icon name="heroPencilSquare" size="16" />
+                View all LLC notes
+              </a>
+            </div>
+          </app-card>
+        }
+
         @if (activity().length > 0) {
           <h2 class="section">Lately</h2>
           <p class="section-sub">The most recent expenses and hours logged.</p>
@@ -297,6 +326,7 @@ export class DashboardPage implements OnInit {
   private readonly expenseService = inject(ExpenseService);
   private readonly statementService = inject(MonthlyStatementService);
   private readonly gpService = inject(GuaranteedPaymentService);
+  private readonly notesService = inject(NotesService);
   private readonly roles = inject(RoleService);
   private readonly title = inject(Title);
   private readonly router = inject(Router);
@@ -310,6 +340,8 @@ export class DashboardPage implements OnInit {
   /** Manager-only inputs for vacancy costs; empty for view-only. */
   readonly allExpenses = signal<ExpenseWithCategory[]>([]);
   readonly statements = signal<MonthlyStatement[]>([]);
+  readonly llcNotes = signal<Note[]>([]);
+  readonly dateTime = dateTime;
   question = '';
 
   readonly rentedCount = computed(() => this.properties().filter((p) => p.isOccupied).length);
@@ -483,6 +515,10 @@ export class DashboardPage implements OnInit {
       });
       this.expenseService.getAllExpenses().subscribe({
         next: (expenses) => this.allExpenses.set(expenses),
+        error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
+      });
+      this.notesService.getLlcNotes(3).subscribe({
+        next: (notes) => this.llcNotes.set(notes),
         error: (err) => this.loadError.set(err?.message ?? 'Load failed.'),
       });
       this.statementService.getAll().subscribe({
