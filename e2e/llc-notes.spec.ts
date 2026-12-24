@@ -61,6 +61,17 @@ test.describe('LLC notes page', () => {
       }),
     );
 
+    // Playwright runs route handlers in reverse registration order, so the
+    // catch-all must be registered before the specific notes stub.
+    await page.route('**/rest/v1/**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Content-Range': '0-0/0' },
+        body: JSON.stringify([]),
+      }),
+    );
+
     // Stub data: one LLC note, everything else empty.
     await page.route('**/rest/v1/notes**', (route) =>
       route.fulfill({
@@ -83,15 +94,6 @@ test.describe('LLC notes page', () => {
         ]),
       }),
     );
-    await page.route('**/rest/v1/**', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        headers: { 'Content-Range': '0-0/0' },
-        body: JSON.stringify([]),
-      }),
-    );
-
     await page.goto('/llc-notes');
   });
 
