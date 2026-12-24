@@ -63,7 +63,7 @@ getAll(): Observable<Expense[]> {
 ## Supabase
 
 - Migrations: `supabase/migrations/` (5 phases, chronological)
-- Edge Functions: `supabase/functions/` (`extract-lease`, `extract-expense`, `extract-document`, `invite-user`, `ask-ai`, `inbound-email`, `telegram-bot`)
+- Edge Functions: `supabase/functions/` (`extract-lease`, `extract-expense`, `extract-document`, `invite-user`, `ask-ai`, `inbound-email`, `telegram-bot`, `complete-document-upload` — see [docs/document-upload.md](docs/document-upload.md))
 - Environment config: `src/environments/environment.ts` (dev) / `environment.prod.ts` (prod)
 - Auth: PKCE flow with Google OAuth and email magic links
 

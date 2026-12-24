@@ -3,6 +3,7 @@ import { from, Observable, switchMap } from 'rxjs';
 import { SUPABASE_CLIENT } from '../auth/supabase.provider';
 import { DocumentStorageService } from './document-storage.service';
 import { fetchAllRows } from './fetch-all';
+import { extractFunctionErrorMessage } from './function-error';
 import { unwrap, unwrapVoid } from './unwrap';
 
 export interface HouseDocument {
@@ -11,6 +12,7 @@ export interface HouseDocument {
   description: string | null;
   property_id: string | null;
   storage_path: string;
+  sha256?: string | null;
   uploaded_by: string;
   created_at: string;
   updated_at: string;
@@ -29,6 +31,15 @@ export type CreateDocumentPayload = Pick<
 export type UpdateDocumentPayload = Partial<
   Pick<HouseDocument, 'title' | 'description' | 'property_id'>
 >;
+
+/**
+ * True when the record exists but its file never reached storage (the
+ * description carries the pending-upload note the complete-document-upload
+ * function strips once the file is attached).
+ */
+export function isDocumentFilePending(doc: Pick<HouseDocument, 'description'>): boolean {
+  return (doc.description ?? '').includes('file upload to storage is pending');
+}
 
 export interface HouseDocumentFile {
   id: string;
@@ -97,6 +108,25 @@ export class DocumentService {
         .update({ storage_path: storagePath })
         .eq('id', id)
         .then(unwrapVoid),
+    );
+  }
+
+  /**
+   * Attach the missing file to an existing document record through the
+   * complete-document-upload Edge Function, which validates the bytes
+   * (type, size, sha256 against the record) and writes under the
+   * caller's JWT so RLS re-enforces manager/admin access.
+   */
+  completeUpload(documentId: string, file: File): Observable<void> {
+    const body = new FormData();
+    body.append('document_id', documentId);
+    body.append('file', file);
+    return from(
+      this.supabase.functions
+        .invoke('complete-document-upload', { body })
+        .then(async ({ error }) => {
+          if (error) throw new Error(await extractFunctionErrorMessage(error));
+        }),
     );
   }
 

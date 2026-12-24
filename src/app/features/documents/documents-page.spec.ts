@@ -4,14 +4,18 @@ import { Title } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DocumentsPage } from './documents-page';
-import { DocumentService } from '../../core/services/document.service';
+import { DocumentService, HouseDocumentWithProperty } from '../../core/services/document.service';
 import { DocumentStorageService } from '../../core/services/document-storage.service';
 import { RoleService } from '../../core/role/role.service';
 
 describe('DocumentsPage', () => {
   let component: DocumentsPage;
   let storageService: { getSignedUrl: ReturnType<typeof vi.fn> };
-  let documentService: { getAll: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
+  let documentService: {
+    getAll: ReturnType<typeof vi.fn>;
+    delete: ReturnType<typeof vi.fn>;
+    completeUpload: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     storageService = {
@@ -20,6 +24,7 @@ describe('DocumentsPage', () => {
     documentService = {
       getAll: vi.fn().mockReturnValue(of([])),
       delete: vi.fn().mockReturnValue(of(void 0)),
+      completeUpload: vi.fn().mockReturnValue(of(void 0)),
     };
 
     await TestBed.configureTestingModule({
@@ -142,6 +147,35 @@ describe('DocumentsPage', () => {
       component.searchQuery.set('operating');
       component.clearFilters();
       expect(component.filtered().length).toBe(3);
+    });
+  });
+
+  describe('pending file attach', () => {
+    const pendingDoc = {
+      id: 'doc-pending',
+      title: 'Momentum Invoice #52226',
+      description:
+        'Make-ready. NOTE: PDF file upload to storage is pending — upload it to complete filing.',
+      storage_path: 'documents/doc-pending/invoice.pdf',
+    } as HouseDocumentWithProperty;
+
+    it('flags only records carrying the pending-upload note', () => {
+      expect(component.isFilePending(pendingDoc)).toBe(true);
+      expect(component.isFilePending({ ...pendingDoc, description: 'Make-ready invoice.' })).toBe(
+        false,
+      );
+      expect(component.isFilePending({ ...pendingDoc, description: null })).toBe(false);
+    });
+
+    it('uploads the chosen file against the pending record and reloads', () => {
+      const file = new File(['%PDF-1.7'], 'invoice.pdf', { type: 'application/pdf' });
+      component.onAttachFile(pendingDoc);
+      component.onAttachFileSelected({
+        target: { files: [file], value: 'x' },
+      } as unknown as Event);
+      expect(documentService.completeUpload).toHaveBeenCalledWith('doc-pending', file);
+      expect(component.attachingId()).toBeNull();
+      expect(documentService.getAll).toHaveBeenCalled();
     });
   });
 });
