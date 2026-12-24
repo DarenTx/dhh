@@ -2,15 +2,21 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import { NgIconComponent } from '@ng-icons/core';
-import { DocumentService, HouseDocumentWithProperty } from '../../core/services/document.service';
+import {
+  DocumentService,
+  HouseDocumentWithProperty,
+  isDocumentFilePending,
+} from '../../core/services/document.service';
 import { DocumentStorageService } from '../../core/services/document-storage.service';
 import { RoleService } from '../../core/role/role.service';
 import { DocumentUploadWizardComponent } from './document-upload-wizard/document-upload-wizard.component';
@@ -288,7 +294,12 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
               @for (doc of filtered(); track doc.id) {
                 <tr>
                   <td>
-                    <div class="doc-title">{{ doc.title }}</div>
+                    <div class="doc-title">
+                      {{ doc.title }}
+                      @if (isFilePending(doc)) {
+                        <app-badge variant="warn">File pending</app-badge>
+                      }
+                    </div>
                     @if (doc.description) {
                       <div class="doc-desc">{{ doc.description }}</div>
                     }
@@ -323,6 +334,19 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
                         <ng-icon name="heroArrowDownTray" size="16" />
                         Download
                       </button>
+                      @if (canManage() && isFilePending(doc)) {
+                        <button
+                          app-button
+                          variant="primary"
+                          size="sm"
+                          title="Attach the missing file to this record"
+                          [disabled]="attachingId() !== null"
+                          (click)="onAttachFile(doc)"
+                        >
+                          <ng-icon name="heroPaperClip" size="16" />
+                          {{ attachingId() === doc.id ? 'Attaching…' : 'Attach file' }}
+                        </button>
+                      }
                       @if (canManage()) {
                         <button
                           app-button
@@ -354,6 +378,14 @@ import { PageHeaderComponent } from '../../shared/ui/page-header.component';
         </div>
       </div>
     }
+
+    <input
+      #attachInput
+      type="file"
+      hidden
+      accept="application/pdf,image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif"
+      (change)="onAttachFileSelected($event)"
+    />
 
     @if (showWizard()) {
       <app-modal label="Upload document" maxWidth="600px" (closed)="showWizard.set(false)">
@@ -468,6 +500,39 @@ export class DocumentsPage implements OnInit {
   onEditSaved(): void {
     this.editingDocument.set(null);
     this.loadDocuments();
+  }
+
+  readonly attachingId = signal<string | null>(null);
+  private attachTarget: HouseDocumentWithProperty | null = null;
+  private readonly attachInput = viewChild<ElementRef<HTMLInputElement>>('attachInput');
+
+  isFilePending(doc: HouseDocumentWithProperty): boolean {
+    return isDocumentFilePending(doc);
+  }
+
+  onAttachFile(doc: HouseDocumentWithProperty): void {
+    this.attachTarget = doc;
+    this.attachInput()?.nativeElement.click();
+  }
+
+  onAttachFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    const doc = this.attachTarget;
+    input.value = '';
+    this.attachTarget = null;
+    if (!file || !doc) return;
+    this.attachingId.set(doc.id);
+    this.documentService.completeUpload(doc.id, file).subscribe({
+      next: () => {
+        this.attachingId.set(null);
+        this.loadDocuments();
+      },
+      error: (err: Error) => {
+        this.attachingId.set(null);
+        alert(err.message ?? 'Failed to attach the file.');
+      },
+    });
   }
 
   readonly pendingDelete = signal<HouseDocumentWithProperty | null>(null);
