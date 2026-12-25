@@ -52,6 +52,17 @@ the `telegram-bot` Supabase Edge Function, same pattern as email capture.
   ids in `TELEGRAM_ALLOWED_CHAT_IDS` get answers or filing. In any other
   chat it only answers `/chatid` (which reveals that chat's own id), so
   someone else adding the bot cannot query the database.
+- Shadow/staging mode (2026-12-24): chat ids in
+  `TELEGRAM_STAGING_CHAT_IDS` (the "DHH Staging" group, -1006051051288)
+  run classification, `/ask`, and `/catchup` for real, but filing is
+  dry-run — would-be notes/expenses/mileage/receipt evidence/Inbox cards
+  are recorded in `telegram_staging_events` and summarized back in the
+  staging chat as "[STAGING] Would file: ...". Nothing is written to the
+  real tables or storage. Never add a staging chat to
+  `TELEGRAM_ALLOWED_CHAT_IDS` instead; that grants full production
+  filing. If Telegram migrates a group to a supergroup its chat id
+  changes — update the secret to the new id (the bot logs the migration
+  and, in the new chat, says so when the new id is already listed).
 
 ## Setup status (2026-12-19)
 
