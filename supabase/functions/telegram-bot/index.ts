@@ -43,6 +43,7 @@ import {
   resolveChatMode,
   stagingSummaryReply,
   StagingSink,
+  miniAppButton,
 } from './staging.ts';
 
 function json(body: unknown, status = 200): Response {
@@ -567,14 +568,15 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, chatid: true, mode });
   }
 
-  // Mini App entry point. Private chat: native web_app button (opens in
-  // Telegram). Group: URL button to the direct link (web_app buttons do
-  // not work in groups) — this message can be pinned at the top.
+  // Mini App entry point, environment-aware: staging group opens the
+  // staging Mini App, family group/private open production. Private
+  // chat: native web_app button. Group: URL button to the direct link
+  // (web_app buttons are private-only); staging adds startapp=staging
+  // and the production page redirects to staging, hash preserved.
+  // This message can be pinned at the top of the group.
   if (command === 'app' && mode !== 'store-only') {
     const isPrivate = (msg.chat as { type?: string } | undefined)?.type === 'private';
-    const button = isPrivate
-      ? { text: '🏠 Open Dahl Heritage Homes', web_app: { url: 'https://dahlheritagehomes.com/tg/' } }
-      : { text: '🏠 Open Dahl Heritage Homes', url: 'https://t.me/Dahl_Heritage_Homes_Bot/app' };
+    const button = miniAppButton(mode, isPrivate);
     await reply(
       `${stagingPrefix}Tap to open the pocket app — houses, money, and owed to family, signed in as you.`,
       { inline_keyboard: [[button]] },

@@ -4,6 +4,7 @@ import {
   createStagingSink,
   parseChatIds,
   resolveChatMode,
+  miniAppButton,
   stagingSummaryReply,
 } from './staging';
 
@@ -148,5 +149,32 @@ describe('stagingSummaryReply', () => {
 
   it('says nothing to file when empty', () => {
     expect(stagingSummaryReply([])).toContain('Nothing to file');
+  });
+});
+
+describe('miniAppButton', () => {
+  it('staging group opens staging via startapp deep link (web_app buttons are private-only)', () => {
+    expect(miniAppButton('staging', false)).toEqual({
+      text: '🏠 Open Dahl Heritage Homes',
+      url: 'https://t.me/Dahl_Heritage_Homes_Bot/app?startapp=staging',
+    });
+  });
+  it('family group opens production via direct link', () => {
+    expect(miniAppButton('production', false)).toEqual({
+      text: '🏠 Open Dahl Heritage Homes',
+      url: 'https://t.me/Dahl_Heritage_Homes_Bot/app',
+    });
+  });
+  it('private chat gets a native web_app button to production', () => {
+    expect(miniAppButton('production', true)).toEqual({
+      text: '🏠 Open Dahl Heritage Homes',
+      web_app: { url: 'https://dahlheritagehomes.com/tg/' },
+    });
+  });
+  it('private staging context gets a native web_app button to staging', () => {
+    expect(miniAppButton('staging', true)).toEqual({
+      text: '🏠 Open Dahl Heritage Homes',
+      web_app: { url: 'https://staging.dahlheritagehomes.com/tg/' },
+    });
   });
 });

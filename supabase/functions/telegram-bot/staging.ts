@@ -168,3 +168,41 @@ export function stagingSummaryReply(summaries: string[]): string {
   const lines = summaries.map((s) => `• Would file ${s}`);
   return `[STAGING]\n${lines.join('\n')}\nNothing was written to real records.`;
 }
+
+/**
+ * Environment-aware Mini App button for /app.
+ *
+ * Telegram constraint: inline web_app buttons are available only in
+ * private chats with the bot, so group entry must be a URL button to
+ * the BotFather direct link, which always resolves to the registered
+ * (production) URL. For the staging group the direct link carries
+ * startapp=staging; the production page sees that start_param and
+ * immediately redirects to the staging host, preserving the
+ * tgWebAppData hash so signed initData survives and the open logs
+ * host=staging.dahlheritagehomes.com. Private chat gets a native
+ * web_app button straight to the right host.
+ */
+export type MiniAppButton =
+  { text: string; web_app: { url: string } } | { text: string; url: string };
+
+export function miniAppButton(mode: ChatMode, isPrivate: boolean): MiniAppButton {
+  const text = '🏠 Open Dahl Heritage Homes';
+  if (isPrivate) {
+    return {
+      text,
+      web_app: {
+        url:
+          mode === 'staging'
+            ? 'https://staging.dahlheritagehomes.com/tg/'
+            : 'https://dahlheritagehomes.com/tg/',
+      },
+    };
+  }
+  return {
+    text,
+    url:
+      mode === 'staging'
+        ? 'https://t.me/Dahl_Heritage_Homes_Bot/app?startapp=staging'
+        : 'https://t.me/Dahl_Heritage_Homes_Bot/app',
+  };
+}
