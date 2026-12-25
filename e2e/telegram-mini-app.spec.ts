@@ -7,3 +7,114 @@ test('mini app without Telegram launch data shows no data', async ({ page }) => 
   await expect(page.getByText('Open this in Telegram')).toBeVisible();
   await expect(page.getByText('Owed to family')).toHaveCount(0);
 });
+
+// With stubbed Telegram launch data and stubbed Supabase responses:
+// Home shows a latest-activity feed (not just LLC notes), and the Owed tab
+// shows per-person totals that expand to the breakdown on tap.
+test('home feed and collapsible owed breakdown', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.Telegram={WebApp:{ready(){},expand(){},initData:'stub',initDataUnsafe:{}}};`,
+    }),
+  );
+  const rows: Record<string, unknown> = {
+    properties: [
+      { id: 'p1', address_line1: '512 S 3rd St', city: 'Yukon', is_active: true },
+      { id: 'p2', address_line1: '907 S 2nd St', city: 'Yukon', is_active: true },
+    ],
+    leases: [
+      { id: 'l1', property_id: 'p2', monthly_rent: 1050, end_date: '2027-06-30', status: 'active' },
+    ],
+    lease_tenants: [{ lease_id: 'l1', tenants: { first_name: 'Test', last_name: 'Tenant' } }],
+    monthly_statements: [
+      {
+        property_id: 'p2',
+        period_start: '2026-12-01',
+        total_income: 1050,
+        management_fee: 63,
+        total_expenses: 0,
+        disbursement: 987,
+        created_at: '2026-12-20T12:00:00Z',
+      },
+    ],
+    expenses: [
+      {
+        id: 'e1',
+        date: '2026-12-22',
+        amount: 908,
+        description: 'Property taxes 524',
+        property_id: 'p1',
+        created_by: 'u-daren',
+        reimbursed_at: null,
+        created_at: '2026-12-22T12:00:00Z',
+      },
+      {
+        id: 'e2',
+        date: '2026-12-21',
+        amount: 45,
+        description: 'Filters',
+        property_id: 'p2',
+        created_by: 'u-kindra',
+        reimbursed_at: null,
+        created_at: '2026-12-21T12:00:00Z',
+      },
+    ],
+    notes: [
+      {
+        property_id: null,
+        content: 'Property taxes are paid.',
+        created_at: '2026-12-22T16:51:00Z',
+      },
+      {
+        property_id: 'p1',
+        content: 'Kitchen faucet is leaking.',
+        created_at: '2026-12-23T12:00:00Z',
+      },
+    ],
+    user_roles: [
+      { user_id: 'u-daren', first_name: 'Daren', email: 'd@example.com' },
+      { user_id: 'u-kindra', first_name: 'Kindra', email: 'k@example.com' },
+    ],
+    inbox_items: [
+      {
+        id: 'i1',
+        title: 'Unfiled invoice',
+        detail: 'Needs a house',
+        kind: 'document',
+        property_id: null,
+        created_at: '2026-12-24T12:00:00Z',
+      },
+    ],
+  };
+  await page.route('**/functions/v1/telegram-auth', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ access_token: 'stub', display_name: 'Daren', role: 'admin' }),
+    }),
+  );
+  await page.route('**/rest/v1/**', (route) => {
+    const table = new URL(route.request().url()).pathname.split('/').pop() ?? '';
+    return route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify(rows[table] ?? []),
+    });
+  });
+
+  await page.goto('/tg/');
+  // Home: glance cards plus a mixed latest-activity feed.
+  await expect(page.getByText('Latest activity')).toBeVisible();
+  await expect(page.getByText('Kitchen faucet is leaking.')).toBeVisible();
+  await expect(page.getByText('Property taxes are paid.')).toBeVisible();
+  await expect(page.getByText('Unfiled invoice')).toBeVisible();
+  await expect(page.getByText(/statements in/)).toBeVisible();
+
+  // Owed: totals only until a person is tapped.
+  await page.getByRole('button', { name: /Owed/ }).click();
+  await expect(page.getByText('$908')).toBeVisible();
+  await expect(page.getByText('Property taxes 524')).toHaveCount(0);
+  await page.getByRole('button', { name: /Daren/ }).click();
+  await expect(page.getByText('Property taxes 524')).toBeVisible();
+  await page.getByRole('button', { name: /Daren/ }).click();
+  await expect(page.getByText('Property taxes 524')).toHaveCount(0);
+});
