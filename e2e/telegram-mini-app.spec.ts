@@ -37,6 +37,15 @@ test('home feed and collapsible owed breakdown', async ({ page }) => {
         disbursement: 987,
         created_at: '2026-12-20T12:00:00Z',
       },
+      {
+        property_id: 'p1',
+        period_start: '2026-12-01',
+        total_income: 0,
+        management_fee: 0,
+        total_expenses: 177,
+        disbursement: -177,
+        created_at: '2026-12-20T12:00:00Z',
+      },
     ],
     expenses: [
       {
@@ -107,7 +116,7 @@ test('home feed and collapsible owed breakdown', async ({ page }) => {
   await page.goto('/tg/');
   // Home: glance cards explain themselves (who/why) and are tappable.
   await expect(page.getByText('December disbursement')).toBeVisible();
-  await expect(page.getByText('from Momentum · 1 house', { exact: true })).toBeVisible();
+  await expect(page.getByText('from Momentum · 2 houses', { exact: true })).toBeVisible();
   await expect(page.getByText('Vacant: 512 S 3rd St')).toBeVisible();
   await expect(page.getByText('to Daren · 1 item')).toBeVisible();
   await expect(page.getByText('inbox items waiting for a decision')).toBeVisible();
@@ -115,6 +124,20 @@ test('home feed and collapsible owed breakdown', async ({ page }) => {
   await page.getByRole('button', { name: /December disbursement/ }).click();
   await expect(page.getByText('Monthly numbers')).toBeVisible();
   await expect(page.locator('select')).toHaveValue('2026-12');
+  // Money: disbursed is the hero stat, income/fees/expenses are stat
+  // blocks, and the per-house grid ends in a bold total row.
+  await expect(page.locator('.hero')).toContainText('Disbursed');
+  await expect(page.locator('.hero')).toContainText('$810');
+  await expect(page.locator('.hero')).toContainText('from Momentum to the LLC · 2 houses');
+  await expect(page.locator('.stats')).toContainText('Income');
+  await expect(page.locator('.stats')).toContainText('$1,050');
+  await expect(page.locator('.stats')).toContainText('Fees');
+  await expect(page.locator('.stats')).toContainText('$63');
+  await expect(page.locator('.stats')).toContainText('Expenses');
+  await expect(page.locator('.stats')).toContainText('$177');
+  await expect(page.locator('tfoot')).toContainText('Total · 2 houses');
+  await expect(page.locator('tfoot')).toContainText('$1,050');
+  await expect(page.locator('tfoot')).toContainText('$810');
   await page.getByRole('button', { name: /Home/ }).click();
   // Occupied card taps through to Houses.
   await page.getByRole('button', { name: /Occupied/ }).click();
