@@ -70,3 +70,15 @@ usage to Daren and stays silent when there is nothing new. Opens before
 2026-12-24 20:30 CST were not logged (Daren's own end-to-end test that
 evening is the only pre-logging open, visible as a Deno-user-agent row
 in `auth.sessions`).
+
+Website usage is tracked the same way: the web app inserts one
+`app_visits` row per signed-in owner per day per host (best-effort,
+silent on failure; admin-read, insert-own RLS). Host separates
+production from staging so Daren's testing is not mistaken for sisters'
+real use. Before 2026-12-24 the only website evidence was
+`auth.users.last_sign_in_at` (Dedra 2026-06-14, Kindra 2026-11-09) —
+and Mini App magic-link sign-ins move that timestamp too, so it is not
+a clean website signal. The weekly cron reports Mini App opens and
+website visits together, per person, silent when nothing is new.
+Website logging reaches production only when the frontend merges;
+until then it logs staging visits only.
