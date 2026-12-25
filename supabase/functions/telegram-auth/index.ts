@@ -38,8 +38,11 @@ Deno.serve(async (req: Request) => {
   if (!botToken || !supabaseUrl || !serviceKey) return json(500, { error: 'not_configured' });
 
   let initData = '';
+  let host: unknown = null;
   try {
-    initData = String((await req.json())?.initData ?? '');
+    const body = await req.json();
+    initData = String(body?.initData ?? '');
+    host = body?.host ?? null;
   } catch {
     /* fall through */
   }
@@ -104,6 +107,7 @@ Deno.serve(async (req: Request) => {
         identity.user_id,
         identity.display_name,
         verified.startParam,
+        host,
       ),
     );
   if (usageError) console.error('mini app usage log failed', usageError.message);
