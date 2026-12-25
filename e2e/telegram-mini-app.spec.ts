@@ -184,3 +184,49 @@ test('home feed and collapsible owed breakdown', async ({ page }) => {
   await page.getByRole('button', { name: /Daren/ }).click();
   await expect(page.getByText('Property taxes 2026 — 524 S 3rd')).toHaveCount(0);
 });
+
+// Staging redirect: Telegram may deliver startapp only as the unsigned
+// tgWebAppStartParam launch parameter in the URL hash (initData had no
+// start_param in the 2026-12-24 live test). The page must still bounce
+// to the staging host, hash preserved, before any auth call.
+test('tgWebAppStartParam=staging in hash redirects to staging', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.Telegram={WebApp:{ready(){},expand(){},initData:'stub',initDataUnsafe:{}}};`,
+    }),
+  );
+  await page.route('https://staging.dahlheritagehomes.com/tg/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<h1>staging</h1>' }),
+  );
+  await page.goto('/tg/#tgWebAppData=stub&tgWebAppStartParam=staging');
+  await expect(page.getByText('staging')).toBeVisible();
+  // Hash is preserved across the redirect (fragments never hit the
+  // network, so assert on the page URL, not the request URL).
+  expect(page.url()).toContain('staging.dahlheritagehomes.com/tg/#');
+  expect(page.url()).toContain('tgWebAppStartParam=staging');
+});
+
+// Server-side intent fallback: when the client drops the parameter
+// entirely, telegram-auth answers {redirect} and the page follows it,
+// hash preserved.
+test('auth redirect response bounces to staging', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.Telegram={WebApp:{ready(){},expand(){},initData:'stub',initDataUnsafe:{}}};`,
+    }),
+  );
+  await page.route('**/functions/v1/telegram-auth', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ redirect: 'https://staging.dahlheritagehomes.com/tg/' }),
+    }),
+  );
+  await page.route('https://staging.dahlheritagehomes.com/tg/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<h1>staging</h1>' }),
+  );
+  await page.goto('/tg/#tgWebAppData=stub');
+  await expect(page.getByText('staging')).toBeVisible();
+  expect(page.url()).toContain('staging.dahlheritagehomes.com/tg/#tgWebAppData=stub');
+});

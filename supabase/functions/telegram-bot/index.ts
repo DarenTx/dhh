@@ -44,6 +44,7 @@ import {
   stagingSummaryReply,
   StagingSink,
   miniAppButton,
+  miniAppIntent,
 } from './staging.ts';
 
 function json(body: unknown, status = 200): Response {
@@ -577,6 +578,23 @@ Deno.serve(async (req: Request) => {
   if (command === 'app' && mode !== 'store-only') {
     const isPrivate = (msg.chat as { type?: string } | undefined)?.type === 'private';
     const button = miniAppButton(mode, isPrivate);
+    // Server-side staging intent: the client dropped startapp=staging
+    // in the 2026-12-24 live test, so telegram-auth needs this record
+    // to redirect production -> staging. Best-effort; the button is
+    // sent either way.
+    const intent = miniAppIntent(mode, msg.from?.id);
+    if (intent?.kind === 'set-staging') {
+      const { error } = await supabase
+        .from('telegram_mini_app_intents')
+        .upsert(intent.row, { onConflict: 'telegram_user_id' });
+      if (error) console.error('mini app intent set failed', error.message);
+    } else if (intent?.kind === 'clear') {
+      const { error } = await supabase
+        .from('telegram_mini_app_intents')
+        .delete()
+        .eq('telegram_user_id', msg.from.id);
+      if (error) console.error('mini app intent clear failed', error.message);
+    }
     await reply(
       `${stagingPrefix}Tap to open the pocket app — houses, money, and owed to family, signed in as you.`,
       { inline_keyboard: [[button]] },

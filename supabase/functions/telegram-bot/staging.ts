@@ -181,6 +181,12 @@ export function stagingSummaryReply(summaries: string[]): string {
  * tgWebAppData hash so signed initData survives and the open logs
  * host=staging.dahlheritagehomes.com. Private chat gets a native
  * web_app button straight to the right host.
+ *
+ * Live test 2026-12-24: the client dropped startapp on this path, so
+ * /app in the staging group also records a short-lived server-side
+ * intent (miniAppIntent below) and telegram-auth redirects from
+ * production when it sees one. The startapp link stays as the fast
+ * path when the client does pass it.
  */
 export type MiniAppButton =
   { text: string; web_app: { url: string } } | { text: string; url: string };
@@ -204,5 +210,39 @@ export function miniAppButton(mode: ChatMode, isPrivate: boolean): MiniAppButton
       mode === 'staging'
         ? 'https://t.me/Dahl_Heritage_Homes_Bot/app?startapp=staging'
         : 'https://t.me/Dahl_Heritage_Homes_Bot/app',
+  };
+}
+
+/** How long a staging /app intent stays live. Long enough to tap the
+ *  button, short enough that a later intentional production open is
+ *  not bounced to staging. */
+export const MINI_APP_INTENT_TTL_MS = 5 * 60_000;
+
+export type MiniAppIntentAction =
+  | {
+      kind: 'set-staging';
+      row: { telegram_user_id: number; target: 'staging'; expires_at: string };
+    }
+  | { kind: 'clear' };
+
+/**
+ * Intent bookkeeping for /app: staging group sets a staging intent for
+ * the sender; anywhere else clears it (latest /app wins). Returns null
+ * when there is no sender id to key on.
+ */
+export function miniAppIntent(
+  mode: ChatMode,
+  senderId: number | null | undefined,
+  now: Date = new Date(),
+): MiniAppIntentAction | null {
+  if (!senderId) return null;
+  if (mode !== 'staging') return { kind: 'clear' };
+  return {
+    kind: 'set-staging',
+    row: {
+      telegram_user_id: senderId,
+      target: 'staging',
+      expires_at: new Date(now.getTime() + MINI_APP_INTENT_TTL_MS).toISOString(),
+    },
   };
 }

@@ -53,16 +53,26 @@ async function boot(){
   // Staging deep link: t.me direct link always lands on the registered
   // (production) URL; startapp=staging means "open staging instead".
   // Redirect preserving the tgWebAppData hash so signed initData and
-  // host logging (staging) are correct. Guarded to production host so
-  // it can never loop.
-  const sp=tg?.initDataUnsafe?.start_param||'';
-  if((sp==='staging'||sp.startsWith('staging-'))&&location.hostname==='dahlheritagehomes.com'){
+  // host logging (staging) are correct. Guarded off the staging host
+  // so it can never loop.
+  // Read the start param from every place Telegram may put it: signed
+  // initData (initDataUnsafe.start_param) and the unsigned
+  // tgWebAppStartParam launch parameter in the URL hash/query. Live
+  // test 2026-12-24: start_param was absent from initData on the
+  // inline-button path. If the client drops both, telegram-auth's
+  // server-side staging intent (recorded by /app in the staging group)
+  // answers with a redirect instead — handled below.
+  const hashParams=new URLSearchParams(location.hash.replace(/^#/,''));
+  const queryParams=new URLSearchParams(location.search);
+  const sp=tg?.initDataUnsafe?.start_param||hashParams.get('tgWebAppStartParam')||queryParams.get('tgWebAppStartParam')||queryParams.get('startapp')||'';
+  if((sp==='staging'||sp.startsWith('staging-'))&&location.hostname!=='staging.dahlheritagehomes.com'){
     location.replace('https://staging.dahlheritagehomes.com/tg/'+location.hash);return;
   }
   const initData=tg?.initData||'';
   if(!initData){$('#app').innerHTML='<div class="center"><h2>Open this in Telegram</h2><p class="muted">This pocket app signs you in with your Telegram account, so it only works when opened from the Dahl Heritage Homes bot or a link in your family group.</p></div>';$('#who').textContent='';return;}
   const r=await fetch(`${SUPABASE_URL}/functions/v1/telegram-auth`,{method:'POST',headers:{'Content-Type':'application/json',apikey:ANON},body:JSON.stringify({initData,host:location.hostname})});
   const auth=await r.json().catch(()=>({}));
+  if(r.ok&&auth.redirect){location.replace(auth.redirect+location.hash);return;}
   if(!r.ok){$('#app').innerHTML=`<div class="center"><h2>👋 Owners only</h2><p class="muted">${esc(auth.message||'This app is for the Dahl Heritage Homes owners.')}</p></div>`;$('#who').textContent='';return;}
   token=auth.access_token; $('#who').textContent=`Signed in as ${auth.display_name} (${auth.role})`;
   const [properties,leases,leaseTenants,statements,expenses,notes,roles,inbox]=await Promise.all([
@@ -76,7 +86,7 @@ async function boot(){
     q('inbox_items?select=id,title,detail,kind,property_id,created_at&status=eq.pending&order=created_at.desc').catch(()=>[]),
   ]);
   data={properties,leases,leaseTenants,statements,expenses,notes,roles,inbox};
-  route(auth.start_param||tg.initDataUnsafe?.start_param);
+  route(auth.start_param||sp);
   $('#tabs').classList.remove('hidden');
   document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;houseId=null;render();});
   render();
