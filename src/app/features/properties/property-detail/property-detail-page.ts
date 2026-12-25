@@ -47,7 +47,7 @@ import {
   MonthlyStatementService,
 } from '../../../core/services/monthly-statement.service';
 import { LoadErrorComponent } from '../../../shared/components/load-error/load-error.component';
-import { money, moneyWhole, todayIso } from '../../../shared/format';
+import { expenseTitle, money, moneyWhole, todayIso } from '../../../shared/format';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { PropertyExpensesTabComponent } from './property-expenses-tab.component';
@@ -677,7 +677,7 @@ const TAB_TO_SECTION: Record<string, SectionId> = {
                   <a class="expense-row" [routerLink]="['/expenses', exp.id]">
                     <span>{{ exp.date | date: 'MMM d, yyyy' }}</span>
                     <span>
-                      {{ exp.description }}
+                      {{ expenseTitle(exp) }}
                       <span class="muted">
                         · {{ exp.irs_expense_categories?.name ?? 'Other' }} · {{ exp.status }}
                       </span>
@@ -913,6 +913,7 @@ export class PropertyDetailPage implements OnInit {
   private readonly title = inject(Title);
 
   readonly sections = SECTIONS;
+  readonly expenseTitle = expenseTitle;
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly property = signal<PropertySummary | null>(null);
@@ -1069,7 +1070,7 @@ export class PropertyDetailPage implements OnInit {
       events.push(
         ...this.propertyExpenses().map((exp) => ({
           icon: 'heroBanknotes',
-          title: `Expense: ${exp.description}`,
+          title: `Expense: ${expenseTitle(exp)}`,
           body: `${money(exp.amount)} · ${exp.status}`,
           date: exp.date,
           source: 'From expenses',

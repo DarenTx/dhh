@@ -26,7 +26,14 @@ import {
   MonthlyStatement,
   MonthlyStatementService,
 } from '../../core/services/monthly-statement.service';
-import { dateTime, friendlyDate, money, moneyWhole, todayIso } from '../../shared/format';
+import {
+  dateTime,
+  expenseTitle,
+  friendlyDate,
+  money,
+  moneyWhole,
+  todayIso,
+} from '../../shared/format';
 import { Note, NotesService } from '../../core/services/notes.service';
 import { computeVacancy, leaseCoversDate, VacancyInfo } from '../../shared/vacancy';
 
@@ -438,7 +445,7 @@ export class DashboardPage implements OnInit {
     const events: ActivityItem[] = [
       ...this.recentExpenses().map((exp) => ({
         icon: 'heroBanknotes',
-        title: `Expense: ${exp.description}`,
+        title: `Expense: ${expenseTitle(exp)}`,
         body: `${money(exp.amount)}${exp.properties?.address_line1 ? ` · ${exp.properties.address_line1}` : ' · LLC-wide'} · ${exp.status}`,
         date: exp.date,
         link: ['/expenses', exp.id],

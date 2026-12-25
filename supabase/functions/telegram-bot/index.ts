@@ -114,11 +114,11 @@ const ANSWER_TOOLS = [
   },
   {
     name: 'query_expenses',
-    description: 'Recorded family expenses: date, amount, description, IRS category, property, who paid, reimbursed or still owed. Returns precomputed totals including unreimbursed (owed to family) total.',
+    description: 'Recorded family expenses: date, amount, title (short label), description (full details), IRS category, property, who paid, reimbursed or still owed. Returns precomputed totals including unreimbursed (owed to family) total.',
     parameters: { type: 'OBJECT', properties: {
       address_contains: { type: 'STRING' },
       year: { type: 'INTEGER' },
-      search: { type: 'STRING', description: 'Search in description' },
+      search: { type: 'STRING', description: 'Search in title/description' },
       unreimbursed_only: { type: 'BOOLEAN', description: 'Only expenses still owed to family' },
     } },
   },
@@ -227,14 +227,14 @@ async function runAnswerTool(supabase: any, name: string, args: Record<string, u
     case 'query_expenses': {
       const ids = await propertyIds();
       let q = supabase.from('expenses')
-        .select('date, amount, description, status, reimbursed_at, created_by, property:properties(address_line1), category:irs_expense_categories(name)')
+        .select('date, amount, title, description, status, reimbursed_at, created_by, property:properties(address_line1), category:irs_expense_categories(name)')
         .eq('is_active', true).order('date', { ascending: false }).limit(200);
       if (ids) q = q.in('property_id', ids);
       if (args.year) {
         const y = Number(args.year);
         q = q.gte('date', `${y}-01-01`).lte('date', `${y}-12-31`);
       }
-      if (args.search) q = q.ilike('description', `%${args.search}%`);
+      if (args.search) q = q.or(`title.ilike.%${args.search}%,description.ilike.%${args.search}%`);
       if (args.unreimbursed_only) q = q.is('reimbursed_at', null);
       const { data, error } = await q;
       if (error) return { error: error.message };
@@ -627,7 +627,8 @@ Deno.serve(async (req: Request) => {
       const { data: person } = msg.from?.id
         ? await supabase.from('telegram_people').select('user_id, display_name').eq('sender_id', msg.from.id).maybeSingle()
         : { data: null };
-      const description = `${receipt.store ? receipt.store + ' — ' : ''}${receipt.items ?? 'Receipt'} (via Telegram)`;
+      const receiptTitle = `${receipt.store ? receipt.store + ' — ' : ''}${receipt.items ?? 'Receipt'}`.slice(0, 120);
+      const description = `${receipt.items ?? 'Receipt'}${receipt.store ? ' at ' + receipt.store : ''} (via Telegram)`;
       // Sanity checks before direct logging: a stray old, future-dated,
       // or duplicate receipt (a 2023 restaurant receipt logged fine in
       // testing) should queue for a human instead of landing straight
@@ -650,7 +651,7 @@ Deno.serve(async (req: Request) => {
         const filedExpense = await sink.expense(
           {
             date: receipt.date ?? new Date().toISOString().slice(0, 10),
-            amount: receipt.total, description, property_id: propertyId,
+            amount: receipt.total, title: receiptTitle, description, property_id: propertyId,
             status: 'approved', created_by: person.user_id,
             ...(await categoryIds(supabase, receipt.irs_category)),
           },
@@ -885,7 +886,8 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
             {
               date: new Date().toISOString().slice(0, 10),
               amount: fact.amount,
-              description: `${cleanTitle || cleanNote || `Purchase for ${fact.property_address}`} (via Telegram)`,
+              title: (cleanTitle || cleanNote || `Purchase for ${fact.property_address}`).slice(0, 120),
+              description: `${cleanNote || cleanTitle || `Purchase for ${fact.property_address}`} (via Telegram)`,
               property_id: propertyId,
               status: 'approved',
               created_by: person.user_id,
@@ -938,7 +940,8 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
               {
                 date: tripDate,
                 amount,
-                description: `${cleanTitle || cleanNote || 'Mileage'} (via Telegram${usedDefault ? `, default ${miles} mi` : ''})`,
+                title: (cleanTitle || `Mileage${fact.property_address ? ' — ' + fact.property_address : ''}`).slice(0, 120),
+                description: `${cleanNote || cleanTitle || 'Mileage'} (via Telegram${usedDefault ? `, default ${miles} mi` : ''})`,
                 property_id: propertyId,
                 miles,
                 mileage_rate: rate,

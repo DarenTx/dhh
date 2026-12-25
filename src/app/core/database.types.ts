@@ -439,6 +439,7 @@ export type Database = {
           reimbursed_via: string | null;
           status: string;
           subcategory_id: string;
+          title: string | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -459,6 +460,7 @@ export type Database = {
           reimbursed_via?: string | null;
           status?: string;
           subcategory_id: string;
+          title?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -478,6 +480,7 @@ export type Database = {
           reimbursed_via?: string | null;
           status?: string;
           subcategory_id?: string;
+          title?: string | null;
           updated_at?: string;
         };
         Relationships: [

@@ -85,7 +85,7 @@ const TOOLS = [
       properties: {
         address_contains: { type: 'STRING' },
         year: { type: 'INTEGER' },
-        search: { type: 'STRING', description: 'Search in description' },
+        search: { type: 'STRING', description: 'Search in title/description' },
       },
     },
   },
@@ -319,7 +319,7 @@ Deno.serve(async (req: Request) => {
         let q = db
           .from('expenses')
           .select(
-            'date, amount, description, status, property:properties(address_line1), category:irs_expense_categories(name)',
+            'date, amount, title, description, status, property:properties(address_line1), category:irs_expense_categories(name)',
           )
           .eq('is_active', true)
           .order('date', { ascending: false })
@@ -329,7 +329,7 @@ Deno.serve(async (req: Request) => {
           const y = Number(args.year);
           q = q.gte('date', `${y}-01-01`).lte('date', `${y}-12-31`);
         }
-        if (args.search) q = q.ilike('description', `%${args.search}%`);
+        if (args.search) q = q.or(`title.ilike.%${args.search}%,description.ilike.%${args.search}%`);
         const { data, error } = await q;
         return error ? { error: error.message } : { expenses: data };
       }

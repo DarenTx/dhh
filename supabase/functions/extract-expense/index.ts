@@ -20,6 +20,7 @@ interface ExtractExpenseRequest {
 interface ExpenseExtractedFields {
   date: string | null;
   amount: number | null;
+  title: string | null;
   description: string | null;
   vendor: string | null;
   category_name: string | null;
@@ -183,7 +184,9 @@ Deno.serve(async (req: Request) => {
     const prompt = [
       'Extract expense data from this receipt and return JSON only.',
       'Return this exact shape:',
-      '{"date":"YYYY-MM-DD|null","amount":number|null,"description":string|null,"vendor":string|null,"category_name":string|null,"subcategory_name":string|null,"confidence_by_field":{"date":0-1,"amount":0-1,"description":0-1,"vendor":0-1,"category_name":0-1,"subcategory_name":0-1},"warnings":string[]}',
+      '{"date":"YYYY-MM-DD|null","amount":number|null,"title":string|null,"description":string|null,"vendor":string|null,"category_name":string|null,"subcategory_name":string|null,"confidence_by_field":{"date":0-1,"amount":0-1,"title":0-1,"description":0-1,"vendor":0-1,"category_name":0-1,"subcategory_name":0-1},"warnings":string[]}',
+      '',
+      'title vs description: title is the short label shown in lists — vendor plus what was bought, under 80 characters, e.g. "Home Depot — cabinet hinges". description carries the details: line items, invoice/order numbers, service dates, and anything else worth keeping. Do not repeat the title as the whole description.',
       '',
       'IMPORTANT — category and subcategory rules:',
       'You MUST use ONLY the exact category and subcategory names from the list below.',
@@ -272,6 +275,7 @@ Deno.serve(async (req: Request) => {
     let parsed: {
       date?: string | null;
       amount?: number | null;
+      title?: string | null;
       description?: string | null;
       vendor?: string | null;
       category_name?: string | null;
@@ -295,13 +299,14 @@ Deno.serve(async (req: Request) => {
     const extractedFields: ExpenseExtractedFields = {
       date: normalizeDate(parsed.date),
       amount: normalizeNumber(parsed.amount),
+      title: normalizeString(parsed.title)?.slice(0, 120) ?? null,
       description: normalizeString(parsed.description),
       vendor: normalizeString(parsed.vendor),
       category_name: normalizeString(parsed.category_name),
       subcategory_name: normalizeString(parsed.subcategory_name),
     };
 
-    const confidenceByField = normalizeConfidence(parsed.confidence_by_field ?? {});
+    const confidenceByField = normalizeExpenseConfidence(parsed.confidence_by_field ?? {});
     const warnings = Array.isArray(parsed.warnings)
       ? parsed.warnings.filter((w) => typeof w === 'string')
       : [];
@@ -448,9 +453,9 @@ function validatePayload(payload: Partial<ExtractExpenseRequest>): string | null
   return null;
 }
 
-function normalizeConfidence(input: Record<string, number>): Record<string, number> {
+function normalizeExpenseConfidence(input: Record<string, number>): Record<string, number> {
   return normalizeConfidenceFields(
-    ['date', 'amount', 'description', 'vendor', 'category_name', 'subcategory_name'],
+    ['date', 'amount', 'title', 'description', 'vendor', 'category_name', 'subcategory_name'],
     input,
   );
 }

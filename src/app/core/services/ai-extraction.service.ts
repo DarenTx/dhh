@@ -51,6 +51,7 @@ export interface ExpenseExtractionResult {
   extracted_fields: {
     date: string | null;
     amount: number | null;
+    title: string | null;
     description: string | null;
     vendor: string | null;
     category_name: string | null;

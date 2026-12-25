@@ -43,7 +43,9 @@ test('home feed and collapsible owed breakdown', async ({ page }) => {
         id: 'e1',
         date: '2026-12-22',
         amount: 908,
-        description: 'Property taxes 524',
+        title: 'Property taxes 2026 — 524 S 3rd',
+        description:
+          'Canadian County Treasurer — paid separately because 524 had not been deeded to the LLC (still in Pete Dahl name; lawyer correcting).',
         property_id: 'p1',
         created_by: 'u-daren',
         reimbursed_at: null,
@@ -53,10 +55,11 @@ test('home feed and collapsible owed breakdown', async ({ page }) => {
         id: 'e2',
         date: '2026-12-21',
         amount: 45,
-        description: 'Filters',
+        title: 'HVAC filters — 907 S 2nd',
+        description: 'Filters (via Telegram)',
         property_id: 'p2',
         created_by: 'u-kindra',
-        reimbursed_at: null,
+        reimbursed_at: '2026-12-22',
         created_at: '2026-12-21T12:00:00Z',
       },
     ],
@@ -108,13 +111,20 @@ test('home feed and collapsible owed breakdown', async ({ page }) => {
   await expect(page.getByText('Property taxes are paid.')).toBeVisible();
   await expect(page.getByText('Unfiled invoice')).toBeVisible();
   await expect(page.getByText(/statements in/)).toBeVisible();
+  // Feed shows the short title and 'settled', not the audit trail.
+  await expect(page.getByText(/HVAC filters — 907 S 2nd/)).toBeVisible();
+  await expect(page.getByText(/settled/)).toBeVisible();
+  await expect(page.getByText(/Canadian County Treasurer/)).toHaveCount(0);
+  // Tapping the feed expense expands the full description.
+  await page.getByRole('button', { name: /Property taxes 2026/ }).click();
+  await expect(page.getByText(/Canadian County Treasurer/)).toBeVisible();
 
   // Owed: totals only until a person is tapped.
   await page.getByRole('button', { name: /Owed/ }).click();
   await expect(page.getByText('$908')).toBeVisible();
-  await expect(page.getByText('Property taxes 524')).toHaveCount(0);
+  await expect(page.getByText('Property taxes 2026 — 524 S 3rd')).toHaveCount(0);
   await page.getByRole('button', { name: /Daren/ }).click();
-  await expect(page.getByText('Property taxes 524')).toBeVisible();
+  await expect(page.getByText('Property taxes 2026 — 524 S 3rd')).toBeVisible();
   await page.getByRole('button', { name: /Daren/ }).click();
-  await expect(page.getByText('Property taxes 524')).toHaveCount(0);
+  await expect(page.getByText('Property taxes 2026 — 524 S 3rd')).toHaveCount(0);
 });

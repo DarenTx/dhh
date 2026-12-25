@@ -377,18 +377,40 @@ type WizardStep = 1 | 2 | 3;
         </div>
 
         <app-field
-          label="Description *"
+          label="Title *"
+          forId="title"
+          [error]="
+            form.get('title')?.touched && form.get('title')?.hasError('required')
+              ? 'Title is required — it is what shows in lists.'
+              : form.get('title')?.touched && form.get('title')?.hasError('maxlength')
+                ? 'Keep the title under 120 characters; put the rest in Details.'
+                : null
+          "
+        >
+          <input
+            id="title"
+            type="text"
+            formControlName="title"
+            maxlength="120"
+            placeholder="e.g. OGE electric — 1818 Ronald"
+            [class.invalid]="form.get('title')?.touched && form.get('title')?.invalid"
+          />
+        </app-field>
+
+        <app-field
+          label="Details *"
           forId="description"
           [error]="
             form.get('description')?.touched && form.get('description')?.hasError('required')
-              ? 'Description is required.'
+              ? 'Details are required.'
               : null
           "
         >
           <textarea
             id="description"
             formControlName="description"
-            rows="2"
+            rows="3"
+            placeholder="Vendor, invoice number, what was done, how it was settled…"
             [class.invalid]="form.get('description')?.touched && form.get('description')?.invalid"
           ></textarea>
         </app-field>
@@ -487,7 +509,8 @@ type WizardStep = 1 | 2 | 3;
           <h4>Expense Details</h4>
           <p>Date: {{ form.getRawValue().date }}</p>
           <p>Amount: {{ form.getRawValue().amount | currency }}</p>
-          <p>Description: {{ form.getRawValue().description }}</p>
+          <p>Title: {{ form.getRawValue().title }}</p>
+          <p>Details: {{ form.getRawValue().description }}</p>
           <p>Category: {{ selectedCategoryName() }}</p>
           @if (selectedSubcategoryName()) {
             <p>Sub-category: {{ selectedSubcategoryName() }}</p>
@@ -569,6 +592,7 @@ export class ExpenseFormComponent implements OnInit {
   readonly form = new FormGroup({
     date: new FormControl(todayIso(), Validators.required),
     amount: new FormControl<number | null>(null, [Validators.required, Validators.min(0.01)]),
+    title: new FormControl('', [Validators.required, Validators.maxLength(120)]),
     description: new FormControl('', Validators.required),
     irs_category_id: new FormControl('', Validators.required),
     subcategory_id: new FormControl('', Validators.required),
@@ -584,6 +608,7 @@ export class ExpenseFormComponent implements OnInit {
       this.form.setValue({
         date: existing.date,
         amount: existing.amount,
+        title: existing.title ?? '',
         description: existing.description,
         irs_category_id: String(existing.irs_category_id),
         subcategory_id: existing.subcategory_id,
@@ -675,6 +700,7 @@ export class ExpenseFormComponent implements OnInit {
     const payload: CreateExpensePayload = {
       date: value.date!,
       amount: Number(value.amount),
+      title: value.title!.trim(),
       description: value.description!,
       irs_category_id: Number(value.irs_category_id),
       subcategory_id: value.subcategory_id!,
@@ -807,6 +833,10 @@ export class ExpenseFormComponent implements OnInit {
 
     if (fields.amount !== null && (confidence['amount'] ?? 0) >= requiredThreshold) {
       this.form.patchValue({ amount: fields.amount });
+    }
+
+    if (fields.title && (confidence['title'] ?? 0) >= suggestionThreshold) {
+      this.form.patchValue({ title: fields.title.slice(0, 120) });
     }
 
     if (fields.description && (confidence['description'] ?? 0) >= suggestionThreshold) {

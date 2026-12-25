@@ -1,4 +1,6 @@
 import {
+  deriveExpenseTitle,
+  expenseTitle,
   friendlyDate,
   groupByMonth,
   money,
@@ -38,5 +40,27 @@ describe('format', () => {
     expect(groups.map((g) => g.key)).toEqual(['2026-12', '2026-11']);
     expect(groups[1].items).toHaveLength(2);
     expect(groups[0].label).toBe('December 2026');
+  });
+
+  it('expenseTitle prefers the title, falls back to a description clause', () => {
+    expect(expenseTitle({ title: 'OGE electric — 1818 Ronald', description: 'long audit…' })).toBe(
+      'OGE electric — 1818 Ronald',
+    );
+    expect(
+      expenseTitle({
+        title: null,
+        description:
+          'Momentum — OGE electric service at 1818 Ronald St for 2026-09-24 to 2026-10-23, $67.72. Settled off-statement in the November withholding.',
+      }),
+    ).toBe('Momentum — OGE electric service at 1818 Ronald St for 2026-09-24 to 2026-10-23,…');
+    expect(expenseTitle({ title: '  ', description: '' })).toBe('Expense');
+  });
+
+  it('deriveExpenseTitle caps long single-clause descriptions', () => {
+    const long =
+      'Goldenwarm 10 Pack 3 inch Brushed Nickel Cabinet Pulls Cabinet Handles | Stainless Steel Drawer Pulls Silver Cabinet Handles for Kitchen';
+    const derived = deriveExpenseTitle(long);
+    expect(derived.length).toBeLessThanOrEqual(81);
+    expect(derived.endsWith('…')).toBe(true);
   });
 });

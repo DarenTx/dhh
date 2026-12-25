@@ -19,7 +19,7 @@ import {
 import { RoleService } from '../../../core/role/role.service';
 import { AuthenticationService } from '../../../core/auth/authentication.service';
 import { LoadErrorComponent } from '../../../shared/components/load-error/load-error.component';
-import { money } from '../../../shared/format';
+import { expenseTitle, money } from '../../../shared/format';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ExpenseFormComponent } from '../expense-form/expense-form.component';
@@ -160,7 +160,7 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
       } @else {
         <app-card>
           <div class="expense-header">
-            <p class="expense-title">{{ expense()!.description }}</p>
+            <p class="expense-title">{{ expenseTitle(expense()!) }}</p>
             <p class="expense-amount">{{ money(expense()!.amount) }}</p>
           </div>
           <div class="detail-grid">
@@ -172,6 +172,8 @@ import { EmptyStateComponent } from '../../../shared/ui/empty-state.component';
             <span class="dv">{{ expense()!.expense_subcategories?.name ?? '—' }}</span>
             <span class="dl">Property</span>
             <span class="dv">{{ expense()!.properties?.address_line1 ?? 'LLC-wide' }}</span>
+            <span class="dl">Details</span>
+            <span class="dv" style="white-space:pre-wrap">{{ expense()!.description }}</span>
             @if (expense()!.miles !== null) {
               <span class="dl">Miles</span>
               <span class="dv">{{ expense()!.miles }} mi</span>
@@ -294,6 +296,7 @@ export class ExpenseDetailPage implements OnInit {
   );
 
   readonly money = money;
+  readonly expenseTitle = expenseTitle;
   readonly mileageRateLabel = mileageRateLabel;
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
