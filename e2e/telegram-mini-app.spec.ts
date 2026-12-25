@@ -105,6 +105,31 @@ test('home feed and collapsible owed breakdown', async ({ page }) => {
   });
 
   await page.goto('/tg/');
+  // Home: glance cards explain themselves (who/why) and are tappable.
+  await expect(page.getByText('December disbursement')).toBeVisible();
+  await expect(page.getByText('from Momentum · 1 house', { exact: true })).toBeVisible();
+  await expect(page.getByText('Vacant: 512 S 3rd St')).toBeVisible();
+  await expect(page.getByText('to Daren · 1 item')).toBeVisible();
+  await expect(page.getByText('inbox items waiting for a decision')).toBeVisible();
+  // Disbursement card taps through to Money at that month.
+  await page.getByRole('button', { name: /December disbursement/ }).click();
+  await expect(page.getByText('Monthly numbers')).toBeVisible();
+  await expect(page.locator('select')).toHaveValue('2026-12');
+  await page.getByRole('button', { name: /Home/ }).click();
+  // Occupied card taps through to Houses.
+  await page.getByRole('button', { name: /Occupied/ }).click();
+  await expect(page.getByText('Test Tenant')).toBeVisible();
+  await page.getByRole('button', { name: /Home/ }).click();
+  // Needs-attention card taps through to the inbox list.
+  await page.getByRole('button', { name: /Needs attention/ }).click();
+  await expect(page.getByText('Unfiled invoice')).toBeVisible();
+  await expect(page.getByText(/open the Inbox on the website/)).toBeVisible();
+  await page.getByRole('button', { name: /Home/ }).last().click();
+  // Owed card taps through to the Owed tab.
+  await page.getByRole('button', { name: /Owed to family/ }).click();
+  await expect(page.getByText(/tap a name for the breakdown/)).toBeVisible();
+  await page.getByRole('button', { name: /Home/ }).click();
+
   // Home: glance cards plus a mixed latest-activity feed.
   await expect(page.getByText('Latest activity')).toBeVisible();
   await expect(page.getByText('Kitchen faucet is leaking.')).toBeVisible();
@@ -120,7 +145,7 @@ test('home feed and collapsible owed breakdown', async ({ page }) => {
   await expect(page.getByText(/Canadian County Treasurer/)).toBeVisible();
 
   // Owed: totals only until a person is tapped.
-  await page.getByRole('button', { name: /Owed/ }).click();
+  await page.getByRole('button', { name: '🤝 Owed', exact: true }).click();
   await expect(page.getByText('$908')).toBeVisible();
   await expect(page.getByText('Property taxes 2026 — 524 S 3rd')).toHaveCount(0);
   await page.getByRole('button', { name: /Daren/ }).click();
