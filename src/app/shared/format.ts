@@ -84,3 +84,30 @@ export function groupByMonth<T>(items: T[], dateOf: (item: T) => string): MonthG
     .sort((a, b) => b[0].localeCompare(a[0]))
     .map(([key, groupItems]) => ({ key, label: monthLabel(key), items: groupItems }));
 }
+
+/**
+ * Short label for an expense in lists and feeds. `title` is the label;
+ * `description` is the audit trail behind a tap. Rows written before
+ * the title split (or by older clients) may have no title — fall back
+ * to the first clause of the description so lists stay one line.
+ */
+export function expenseTitle(expense: {
+  title?: string | null;
+  description?: string | null;
+}): string {
+  const title = (expense.title ?? '').trim();
+  if (title) return title;
+  return deriveExpenseTitle(expense.description ?? '') || 'Expense';
+}
+
+/** First clause of a description, capped at list length. */
+export function deriveExpenseTitle(description: string, maxLength = 80): string {
+  const clean = description.replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  const clause = clean.split(/(?<=[.!?])\s|;\s/)[0].trim();
+  const base = clause.length >= 12 ? clause : clean;
+  if (base.length <= maxLength) return base;
+  const cut = base.slice(0, maxLength);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trim()}…`;
+}

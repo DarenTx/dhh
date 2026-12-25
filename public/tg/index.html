@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dahl Heritage Homes</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#f7f5f0);--card:var(--tg-theme-secondary-bg-color,#fff);--text:var(--tg-theme-text-color,#1c1a17);--hint:var(--tg-theme-hint-color,#6f6a61);--accent:var(--tg-theme-button-color,#7a4b21);--accent-text:var(--tg-theme-button-text-color,#fff);--line:rgba(128,128,128,.25)}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);padding-bottom:76px}
+header{padding:16px 16px 4px}h1{font-size:20px;margin:0}.sub{color:var(--hint);font-size:13px;margin-top:2px}
+main{padding:12px 16px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.big{font-size:24px;font-weight:700}.label{color:var(--hint);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.muted{color:var(--hint);font-size:13px}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .06s ease,opacity .06s ease,background .06s ease}
+button:active{transform:scale(.985);opacity:.88}.feed:active{background:rgba(128,128,128,.14)}
+.chev{color:var(--hint);font-size:18px;line-height:1;flex:none}.btn{background:var(--accent);color:var(--accent-text);border:0;border-radius:10px;padding:10px 14px;font-weight:600}
+.badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:#e3efe0;color:#2e5b27}.badge.vac{background:#f6e3e0;color:#8a3226}
+.house{width:100%;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--hint);padding:10px 2px;font-size:12px;font-weight:600}nav button.on{color:var(--accent)}
+nav .ic{display:block;font-size:18px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 2px;text-align:right}td:first-child,th:first-child{text-align:left}
+select{font:inherit;padding:8px;border-radius:8px;background:var(--card);color:var(--text);border:1px solid var(--line)}
+.center{text-align:center;padding:48px 24px}.hidden{display:none}
+.glance{width:100%;text-align:left;color:var(--text);font:inherit;margin-bottom:0}
+.person{width:100%;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.items{margin:-4px 4px 12px;padding:4px 10px;border-left:3px solid var(--line)}
+.items .row{padding:7px 0;border-bottom:1px solid var(--line)}.items .row:last-child{border-bottom:0}
+.feed{width:100%;text-align:left;background:none;color:var(--text);border:0;border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+.feed:last-child{border-bottom:0}.feed:disabled{color:var(--text);opacity:1;cursor:default}.feed .ic{font-size:18px;line-height:1.3}.feed .when{margin-left:auto;color:var(--hint);font-size:12px;white-space:nowrap;padding-top:2px}
+.hero{background:var(--accent);color:var(--accent-text);border-radius:12px;padding:12px 14px;margin-top:12px}
+.hero .label{color:inherit;opacity:.85}.hero .big{font-size:30px;line-height:1.15}.hero .sub2{font-size:13px;opacity:.85}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 4px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+.stat .label{font-size:11px;letter-spacing:.02em;white-space:nowrap}.stat .val{font-size:18px;font-weight:700;margin-top:2px;white-space:nowrap}
+tfoot td{border-top:2px solid var(--line);font-weight:700;padding-top:10px}
+</style></head><body>
+<header><h1>🏠 Dahl Heritage Homes</h1><div class="sub" id="who">Loading…</div></header>
+<main id="app"><div class="center">Opening your houses…</div></main>
+<nav id="tabs" class="hidden">
+<button data-tab="home"><span class="ic">🏠</span>Home</button>
+<button data-tab="houses"><span class="ic">🏘️</span>Houses</button>
+<button data-tab="money"><span class="ic">💵</span>Money</button>
+<button data-tab="owed"><span class="ic">🤝</span>Owed</button>
+</nav>
+<script>
+const SUPABASE_URL='https://vmzmwdqnnnojzrjpdlnj.supabase.co';
+const ANON='sb_publishable_Vhs5WnLFUnG3OSj_gNFu5Q_BAyejxct';
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const $=s=>document.querySelector(s); const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=n=>'$'+Number(n||0).toLocaleString(undefined,{maximumFractionDigits:0});
+let token=null, data={}, tab='home', moneyMonth=null, houseId=null; const owedOpen=new Set(), detailOpen=new Set();
+async function q(path){const r=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{headers:{apikey:ANON,Authorization:`Bearer ${token}`}});if(!r.ok)throw new Error(path);return r.json();}
+async function boot(){
+  const initData=tg?.initData||'';
+  if(!initData){$('#app').innerHTML='<div class="center"><h2>Open this in Telegram</h2><p class="muted">This pocket app signs you in with your Telegram account, so it only works when opened from the Dahl Heritage Homes bot or a link in your family group.</p></div>';$('#who').textContent='';return;}
+  const r=await fetch(`${SUPABASE_URL}/functions/v1/telegram-auth`,{method:'POST',headers:{'Content-Type':'application/json',apikey:ANON},body:JSON.stringify({initData})});
+  const auth=await r.json().catch(()=>({}));
+  if(!r.ok){$('#app').innerHTML=`<div class="center"><h2>👋 Owners only</h2><p class="muted">${esc(auth.message||'This app is for the Dahl Heritage Homes owners.')}</p></div>`;$('#who').textContent='';return;}
+  token=auth.access_token; $('#who').textContent=`Signed in as ${auth.display_name} (${auth.role})`;
+  const [properties,leases,leaseTenants,statements,expenses,notes,roles,inbox]=await Promise.all([
+    q('properties?select=id,address_line1,city,is_active&order=address_line1'),
+    q('leases?select=id,property_id,monthly_rent,end_date,status&status=eq.active'),
+    q('lease_tenants?select=lease_id,tenants(first_name,last_name)'),
+    q('monthly_statements?select=property_id,period_start,total_income,management_fee,total_expenses,disbursement,created_at&is_active=eq.true&order=period_start.desc'),
+    q('expenses?select=id,date,amount,title,description,property_id,created_by,reimbursed_at,created_at&is_active=eq.true&order=date.desc'),
+    q('notes?select=property_id,content,created_at&is_active=eq.true&order=created_at.desc&limit=100'),
+    q('user_roles?select=user_id,first_name,email').catch(()=>[]),
+    q('inbox_items?select=id,title,detail,kind,property_id,created_at&status=eq.pending&order=created_at.desc').catch(()=>[]),
+  ]);
+  data={properties,leases,leaseTenants,statements,expenses,notes,roles,inbox};
+  route(auth.start_param||tg.initDataUnsafe?.start_param);
+  $('#tabs').classList.remove('hidden');
+  document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;houseId=null;render();});
+  render();
+}
+function route(p){ if(!p)return; if(p==='owed')tab='owed'; else if(p.startsWith('money')){tab='money';const m=p.match(/(\d{4}-\d{2})/);if(m)moneyMonth=m[1];}
+  else if(p.startsWith('house-')){tab='houses';const slug=p.slice(6);const h=data.properties.find(x=>slugify(x.address_line1)===slug);if(h)houseId=h.id;} }
+const slugify=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const leaseFor=id=>data.leases.find(l=>l.property_id===id);
+const tenantFor=id=>{const l=leaseFor(id);if(!l)return'';return data.leaseTenants.filter(x=>x.lease_id===l.id).map(x=>`${x.tenants?.first_name??''} ${x.tenants?.last_name??''}`.trim()).join(', ');};
+const nameFor=uid=>data.roles.find(r=>r.user_id===uid)?.first_name||'Family';
+const addrFor=id=>data.properties.find(p=>p.id===id)?.address_line1||'';
+const fmtWhen=iso=>{if(!iso)return'';const d=new Date(iso),now=new Date();const opts={month:'short',day:'numeric'};if(d.getFullYear()!==now.getFullYear())opts.year='numeric';return d.toLocaleDateString(undefined,opts);};
+const expTitle=e=>(e.title||'').trim()||((e.description||'Expense').replace(/\s+/g,' ').split(/(?<=[.!?])\s|;\s/)[0].slice(0,80));
+const chev=k=>`<span class="chev">${detailOpen.has(k)?'▾':'▸'}</span>`;
+window.toggleDetail=k=>{detailOpen.has(k)?detailOpen.delete(k):detailOpen.add(k);render();};
+const detailHtml=(k,text)=>detailOpen.has(k)&&text?`<div class="muted" style="white-space:pre-wrap;padding:2px 0 8px">${esc(text)}</div>`:'';
+window.goTab=t=>{tab=t;houseId=null;render();};
+window.goMoney=m=>{tab='money';moneyMonth=m||moneyMonth;houseId=null;render();};
+window.goInbox=()=>{tab='inbox';houseId=null;render();};
+const monthName=ym=>{if(!ym)return'';const[y,m]=ym.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString(undefined,{month:'long'});};
+window.openHouseFeed=id=>{tab='houses';houseId=id;render();};
+function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  ({home:viewHome,houses:viewHouses,money:viewMoney,owed:viewOwed,inbox:viewInbox})[tab]();}
+function viewHome(){
+  const active=data.properties.filter(p=>p.is_active), occ=active.filter(p=>leaseFor(p.id));
+  const months=[...new Set(data.statements.map(s=>s.period_start.slice(0,7)))].sort().reverse();
+  const latest=months[0], disb=data.statements.filter(s=>s.period_start.startsWith(latest)).reduce((a,s)=>a+ +s.disbursement,0);
+  const owedItems=data.expenses.filter(e=>!e.reimbursed_at);
+  const owed=owedItems.reduce((a,e)=>a+ +e.amount,0);
+  const owedWho=[...new Set(owedItems.map(e=>nameFor(e.created_by)))];
+  const vacant=active.filter(p=>!leaseFor(p.id));
+  const disbHouses=latest?data.statements.filter(s=>s.period_start.startsWith(latest)).length:0;
+  // Latest activity across the business, newest first.
+  const feed=[];
+  data.notes.slice(0,10).forEach(n=>feed.push({when:n.created_at,ic:n.property_id?'📝':'📌',
+    title:n.property_id?addrFor(n.property_id):'LLC note',detail:n.content,
+    act:n.property_id?`openHouseFeed('${n.property_id}')`:''}));
+  [...data.expenses].sort((a,b)=>(b.created_at||b.date).localeCompare(a.created_at||a.date)).slice(0,10)
+    .forEach(e=>feed.push({when:e.created_at||e.date,ic:'🧾',
+      title:`${money(e.amount)} · ${expTitle(e)}`,
+      detail:[nameFor(e.created_by),addrFor(e.property_id),e.reimbursed_at?'settled':'owed'].filter(Boolean).join(' · '),
+      act:`toggleDetail('feed-${e.id}')`,expandKey:`feed-${e.id}`,expandText:e.description}));
+  data.inbox.slice(0,5).forEach(i=>feed.push({when:i.created_at,ic:'📥',
+    title:i.title||'Needs attention',detail:[i.detail,addrFor(i.property_id)].filter(Boolean).join(' · '),
+    act:`goInbox()`}));
+  if(latest){const rows=data.statements.filter(s=>s.period_start.startsWith(latest));
+    feed.push({when:rows.map(s=>s.created_at||s.period_start).sort().reverse()[0],ic:'💵',
+      title:`${monthName(latest)} statements in — ${money(disb)} disbursed`,
+      detail:`from Momentum · ${rows.length} house${rows.length===1?'':'s'} · tap for the numbers`,act:`goMoney('${latest}')`});}
+  feed.sort((a,b)=>String(b.when).localeCompare(String(a.when)));
+  const shown=feed.slice(0,12);
+  const glance=(act,label,big,sub)=>`<button class="card glance" onclick="${act}"><span class="row"><span class="label">${label}</span><span class="chev">›</span></span><span class="big" style="display:block">${big}</span><span class="muted" style="display:block">${sub}</span></button>`;
+  $('#app').innerHTML=`<div class="grid">
+    ${glance("goTab('houses')",'🏘️ Occupied',`${occ.length} of ${active.length}`,vacant.length?`Vacant: ${vacant.map(p=>esc(p.address_line1)).join(', ')}`:'All rented 🎉')}
+    ${glance(latest?`goMoney('${latest}')`:"goTab('money')",latest?`💵 ${monthName(latest)} disbursement`:'💵 Disbursement',money(disb),latest?`from Momentum · ${disbHouses} house${disbHouses===1?'':'s'}`:'No statements yet')}
+    ${glance("goTab('owed')",'🤝 Owed to family',money(owed),owedItems.length?`to ${owedWho.map(esc).join(', ')} · ${owedItems.length} item${owedItems.length===1?'':'s'}`:'All settled 🎉')}
+    ${glance('goInbox()','📥 Needs attention',data.inbox.length,data.inbox.length?'inbox items waiting for a decision':'Inbox is clear 🎉')}</div>
+    <div class="card"><div class="label">🕐 Latest activity</div>
+    ${shown.map(f=>`<button class="feed" ${f.expandKey?`aria-expanded="${detailOpen.has(f.expandKey)}" `:''}${f.act?`onclick="${f.act}"`:'disabled'}><span class="ic">${f.ic}</span><span><strong>${esc(f.title)}</strong>${f.detail?`<br><span class="muted">${esc(f.detail)}</span>`:''}</span><span class="when">${esc(fmtWhen(f.when))}</span>${f.expandKey?chev(f.expandKey):f.act?'<span class="chev">›</span>':''}</button>${f.expandKey?detailHtml(f.expandKey,f.expandText):''}`).join('')||'<p class="muted">Nothing new yet — notes, expenses, and statements will show up here as they happen.</p>'}</div>`;
+}
+function viewInbox(){
+  $('#app').innerHTML=`<button class="btn" onclick="goTab('home')">⬅️ Home</button>
+   <div class="card" style="margin-top:10px"><div class="label">📥 Needs attention</div>
+   ${data.inbox.map(i=>`<button class="feed" ${i.property_id?`onclick="openHouseFeed('${i.property_id}')"`:'disabled'}><span class="ic">📥</span><span><strong>${esc(i.title||'Needs attention')}</strong>${[i.detail,addrFor(i.property_id)].filter(Boolean).length?`<br><span class="muted">${esc([i.detail,addrFor(i.property_id)].filter(Boolean).join(' · '))}</span>`:''}</span><span class="when">${esc(fmtWhen(i.created_at))}</span>${i.property_id?'<span class="chev">›</span>':''}</button>`).join('')||'<p class="muted">Inbox is clear 🎉 — nothing waiting for a decision.</p>'}
+   ${data.inbox.length?'<p class="muted">To act on these, open the Inbox on the website.</p>':''}</div>`;
+}
+function viewHouses(){
+  if(houseId)return viewHouse(houseId);
+  const list=data.properties.filter(p=>p.is_active);
+  $('#app').innerHTML=list.map(p=>{const l=leaseFor(p.id);return `<button class="house" onclick="openHouse('${p.id}')">
+    <span class="row"><strong>${esc(p.address_line1)}</strong><span><span class="badge ${l?'':'vac'}">${l?'Occupied':'Vacant'}</span> <span class="chev">›</span></span></span>
+    <span class="muted">${l?`${esc(tenantFor(p.id))} · ${money(l.monthly_rent)}/mo · lease to ${esc(l.end_date)}`:'No active lease'}</span></button>`;}).join('');
+}
+window.openHouse=id=>{houseId=id;render();};
+function viewHouse(id){
+  const p=data.properties.find(x=>x.id===id),l=leaseFor(id);
+  const notes=data.notes.filter(n=>n.property_id===id).slice(0,10);
+  const exps=data.expenses.filter(e=>e.property_id===id).slice(0,10);
+  const stmts=data.statements.filter(s=>s.property_id===id).slice(0,6);
+  $('#app').innerHTML=`<button class="btn" onclick="houseId=null;render()">⬅️ All houses</button>
+   <div class="card" style="margin-top:10px"><div class="row"><strong>${esc(p.address_line1)}</strong><span class="badge ${l?'':'vac'}">${l?'Occupied':'Vacant'}</span></div>
+   <p class="muted">${l?`${esc(tenantFor(id))} · ${money(l.monthly_rent)}/mo · lease to ${esc(l.end_date)}`:'No active lease'}</p></div>
+   <div class="card"><div class="label">🧾 Recent expenses</div>${exps.map(e=>`<button class="feed" aria-expanded="${detailOpen.has('house-'+e.id)}" onclick="toggleDetail('house-${e.id}')"><span>${esc(expTitle(e))}<br><span class="muted">${esc(e.date)} · ${e.reimbursed_at?'settled':'owed'}</span></span><strong style="margin-left:auto">${money(e.amount)}</strong>${chev('house-'+e.id)}</button>${detailHtml('house-'+e.id,e.description)}`).join('')||'<p class="muted">None.</p>'}</div>
+   <div class="card"><div class="label">💵 Statement history</div><table><tr><th>Month</th><th>Income</th><th>Disbursed</th></tr>
+   ${stmts.map(s=>`<tr><td>${esc(s.period_start.slice(0,7))}</td><td>${money(s.total_income)}</td><td>${money(s.disbursement)}</td></tr>`).join('')}</table></div>
+   <div class="card"><div class="label">📝 Notes</div>${notes.map(n=>`<p>${esc(n.content)}<br><span class="muted">${esc(n.created_at.slice(0,10))}</span></p>`).join('')||'<p class="muted">No notes.</p>'}</div>`;
+}
+function viewMoney(){
+  const months=[...new Set(data.statements.map(s=>s.period_start.slice(0,7)))].sort().reverse();
+  moneyMonth=moneyMonth&&months.includes(moneyMonth)?moneyMonth:months[0];
+  const rows=data.statements.filter(s=>s.period_start.startsWith(moneyMonth));
+  const tot=k=>rows.reduce((a,s)=>a+ +s[k],0);
+  const stat=(label,val)=>`<div class="stat"><div class="label">${label}</div><div class="val">${val}</div></div>`;
+  $('#app').innerHTML=`<div class="card"><div class="row"><strong>💵 Monthly numbers</strong>
+   <select onchange="moneyMonth=this.value;render()">${months.map(m=>`<option ${m===moneyMonth?'selected':''}>${m}</option>`).join('')}</select></div>
+   <div class="hero"><div class="label">🏦 Disbursed</div><div class="big">${money(tot('disbursement'))}</div>
+   <div class="sub2">from Momentum to the LLC · ${rows.length} house${rows.length===1?'':'s'}</div></div>
+   <div class="stats">${stat('💰 Income',money(tot('total_income')))}${stat('🧾 Fees',money(tot('management_fee')))}${stat('🔧 Expenses',money(tot('total_expenses')))}</div>
+   <table><thead><tr><th>House</th><th>Income</th><th>Fees</th><th>Disbursed</th></tr></thead>
+   <tbody>${rows.map(s=>`<tr><td>${esc(data.properties.find(p=>p.id===s.property_id)?.address_line1||'')}</td><td>${money(s.total_income)}</td><td>${money(s.management_fee)}</td><td>${money(s.disbursement)}</td></tr>`).join('')}</tbody>
+   <tfoot><tr><td>Total · ${rows.length} house${rows.length===1?'':'s'}</td><td>${money(tot('total_income'))}</td><td>${money(tot('management_fee'))}</td><td>${money(tot('disbursement'))}</td></tr></tfoot></table></div>`;
+}
+window.toggleOwed=u=>{owedOpen.has(u)?owedOpen.delete(u):owedOpen.add(u);render();};
+function viewOwed(){
+  const owed=data.expenses.filter(e=>!e.reimbursed_at);
+  const by={}; owed.forEach(e=>{(by[e.created_by]=by[e.created_by]||[]).push(e);});
+  const people=Object.entries(by).map(([u,items])=>({u,items,total:items.reduce((a,e)=>a+ +e.amount,0)}))
+    .sort((a,b)=>b.total-a.total);
+  if(!people.length){$('#app').innerHTML='<div class="card"><div class="label">🤝 Owed to family</div><p class="muted">All settled 🎉</p></div>';return;}
+  $('#app').innerHTML=`<div class="label" style="margin:2px 2px 10px">🤝 Owed to family — tap a name for the breakdown</div>`+
+   people.map(({u,items,total})=>{const open=owedOpen.has(u);return `
+    <button class="person" aria-expanded="${open}" onclick="toggleOwed('${u}')">
+     <span class="row"><strong>👤 ${esc(nameFor(u))}</strong><span><strong>${money(total)}</strong> <span class="chev">${open?'▾':'▸'}</span></span></span>
+     <span class="muted">${items.length} item${items.length===1?'':'s'} waiting</span></button>
+    ${open?`<div class="items">${items.map(e=>`<button class="feed" aria-expanded="${detailOpen.has('owed-'+e.id)}" onclick="toggleDetail('owed-'+e.id}')"><span>${esc(expTitle(e))}<br><span class="muted">${esc(e.date)}${e.property_id?' · '+esc(addrFor(e.property_id)):''}</span></span><strong style="margin-left:auto">${money(e.amount)}</strong>${chev('owed-'+e.id)}</button>${detailHtml('owed-'+e.id,e.description)}`).join('')}</div>`:''}`;}).join('');
+}
+boot().catch(e=>{$('#app').innerHTML='<div class="center"><h2>Something hiccuped</h2><p class="muted">Close and reopen the app; if it keeps happening, tell Daren.</p></div>';});
+</script></body></html>

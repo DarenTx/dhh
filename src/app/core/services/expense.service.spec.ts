@@ -49,13 +49,18 @@ describe('ExpenseService (honor system)', () => {
       service.createExpense({
         date: '2026-12-20',
         amount: 45,
-        description: 'Amtrak ticket',
+        title: 'Amtrak Fort Worth to Oklahoma City',
+        description: 'Amtrak ticket, reservation A72F28',
         irs_category_id: 2,
         subcategory_id: 'sub-1',
       }),
     );
 
-    expect(calls.insert).toMatchObject({ description: 'Amtrak ticket', status: 'approved' });
+    expect(calls.insert).toMatchObject({
+      title: 'Amtrak Fort Worth to Oklahoma City',
+      description: 'Amtrak ticket, reservation A72F28',
+      status: 'approved',
+    });
     expect(created).toEqual(row);
   });
 
@@ -71,6 +76,7 @@ describe('ExpenseService (honor system)', () => {
         service.createExpense({
           date: '2026-12-20',
           amount: 1,
+          title: 'x',
           description: 'x',
           irs_category_id: 2,
           subcategory_id: 'sub-1',

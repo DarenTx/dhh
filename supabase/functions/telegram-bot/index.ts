@@ -20,6 +20,12 @@
 //                             the bot only answers /chatid there, so a
 //                             stranger adding the bot elsewhere cannot
 //                             query the database.
+//   TELEGRAM_STAGING_CHAT_IDS comma-separated chat ids in shadow mode:
+//                             classification/answers run, but filing is
+//                             dry-run into telegram_staging_events with a
+//                             "[STAGING] Would file: ..." reply. Never add
+//                             a staging chat to the allowed list instead —
+//                             that grants full production filing.
 //   TELEGRAM_BOT_USERNAME     optional; otherwise resolved via getMe
 //   GEMINI_API_KEY / GEMINI_MODEL  same as the other functions
 //
@@ -29,6 +35,15 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { matchTenant, resolveTenantNoteTarget, TenantRosterEntry } from './tenant-match.ts';
 import { CATCHUP_MESSAGE_CAP, parseCatchupWindow } from './catchup.ts';
 import { parseClassifiedFacts, stripPastHouseLabel } from './facts.ts';
+import {
+  createProductionSink,
+  createStagingSink,
+  FilingSink,
+  parseChatIds,
+  resolveChatMode,
+  stagingSummaryReply,
+  StagingSink,
+} from './staging.ts';
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -99,11 +114,11 @@ const ANSWER_TOOLS = [
   },
   {
     name: 'query_expenses',
-    description: 'Recorded family expenses: date, amount, description, IRS category, property, who paid, reimbursed or still owed. Returns precomputed totals including unreimbursed (owed to family) total.',
+    description: 'Recorded family expenses: date, amount, title (short label), description (full details), IRS category, property, who paid, reimbursed or still owed. Returns precomputed totals including unreimbursed (owed to family) total.',
     parameters: { type: 'OBJECT', properties: {
       address_contains: { type: 'STRING' },
       year: { type: 'INTEGER' },
-      search: { type: 'STRING', description: 'Search in description' },
+      search: { type: 'STRING', description: 'Search in title/description' },
       unreimbursed_only: { type: 'BOOLEAN', description: 'Only expenses still owed to family' },
     } },
   },
@@ -212,14 +227,14 @@ async function runAnswerTool(supabase: any, name: string, args: Record<string, u
     case 'query_expenses': {
       const ids = await propertyIds();
       let q = supabase.from('expenses')
-        .select('date, amount, description, status, reimbursed_at, created_by, property:properties(address_line1), category:irs_expense_categories(name)')
+        .select('date, amount, title, description, status, reimbursed_at, created_by, property:properties(address_line1), category:irs_expense_categories(name)')
         .eq('is_active', true).order('date', { ascending: false }).limit(200);
       if (ids) q = q.in('property_id', ids);
       if (args.year) {
         const y = Number(args.year);
         q = q.gte('date', `${y}-01-01`).lte('date', `${y}-12-31`);
       }
-      if (args.search) q = q.ilike('description', `%${args.search}%`);
+      if (args.search) q = q.or(`title.ilike.%${args.search}%,description.ilike.%${args.search}%`);
       if (args.unreimbursed_only) q = q.is('reimbursed_at', null);
       const { data, error } = await q;
       if (error) return { error: error.message };
@@ -436,9 +451,8 @@ Deno.serve(async (req: Request) => {
   if (!token) return json({ error: 'TELEGRAM_BOT_TOKEN not set' }, 500);
   const geminiKey = Deno.env.get('GEMINI_API_KEY')!;
   const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-2.5-flash';
-  const allowedChats = new Set(
-    (Deno.env.get('TELEGRAM_ALLOWED_CHAT_IDS') ?? '').split(',').map((s) => s.trim()).filter(Boolean),
-  );
+  const allowedChats = parseChatIds(Deno.env.get('TELEGRAM_ALLOWED_CHAT_IDS'));
+  const stagingChats = parseChatIds(Deno.env.get('TELEGRAM_STAGING_CHAT_IDS'));
 
   const update = await req.json().catch(() => null);
 
@@ -488,13 +502,13 @@ Deno.serve(async (req: Request) => {
   }, { onConflict: 'chat_id,message_id', ignoreDuplicates: true });
 
   if (fromBot) return json({ ok: true, stored: true });
-  if (!text && !msg.photo?.length) return json({ ok: true, stored: true });
 
-  const reply = async (body: string) => {
+  const reply = async (body: string, replyMarkup?: unknown) => {
     const sent = await telegram(token, 'sendMessage', {
       chat_id: chatId,
       text: body.slice(0, 4000),
       reply_to_message_id: msg.message_id,
+      ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
     });
     const sentMsg = sent?.result;
     if (sentMsg?.message_id) {
@@ -506,14 +520,69 @@ Deno.serve(async (req: Request) => {
   };
 
   const command = text.trim().match(/^\/(\w+)(?:@\w+)?\b/)?.[1]?.toLowerCase();
+  const mode = resolveChatMode(chatId, allowedChats, stagingChats);
+  const stagingSink: StagingSink | null =
+    mode === 'staging' ? createStagingSink(supabase, chatId, msg.message_id) : null;
+  const sink: FilingSink = stagingSink ?? createProductionSink(supabase);
+  const stagingPrefix = mode === 'staging' ? '[STAGING] ' : '';
+
+  // Group -> supergroup migration: Telegram sends migrate_to_chat_id in
+  // the old chat and migrate_from_chat_id in the new one. The chat id
+  // changes, so the secret lists must be updated to the new id or the
+  // group silently drops to store-only.
+  if (msg.migrate_to_chat_id || msg.migrate_from_chat_id) {
+    console.log(
+      'telegram chat migration',
+      JSON.stringify({
+        chat_id: chatId,
+        migrate_to: msg.migrate_to_chat_id ?? null,
+        migrate_from: msg.migrate_from_chat_id ?? null,
+        mode,
+      }),
+    );
+    if (msg.migrate_from_chat_id && mode !== 'store-only') {
+      await reply(
+        `${stagingPrefix}This group migrated from chat ${msg.migrate_from_chat_id} to ${chatId}. ` +
+          'Make sure the new id is the one in the TELEGRAM_ALLOWED_CHAT_IDS / ' +
+          'TELEGRAM_STAGING_CHAT_IDS secrets.',
+      ).catch(() => {});
+    }
+    return json({
+      ok: true,
+      stored: true,
+      migrated_to: msg.migrate_to_chat_id ?? null,
+      migrated_from: msg.migrate_from_chat_id ?? null,
+      mode,
+    });
+  }
+  if (!text && !msg.photo?.length) return json({ ok: true, stored: true });
 
   // Setup helper, available anywhere: reveals only the chat's own id.
   if (command === 'chatid' || command === 'start') {
-    await reply(`This chat's id is ${chatId}. Add it to TELEGRAM_ALLOWED_CHAT_IDS and I'll start answering here. Until then I stay silent.`);
-    return json({ ok: true, chatid: true });
+    await reply(
+      mode === 'staging'
+        ? `[STAGING] This chat's id is ${chatId}. It is in shadow mode: I classify and answer, but filing is dry-run only and nothing is written to real records.`
+        : `This chat's id is ${chatId}. Add it to TELEGRAM_ALLOWED_CHAT_IDS and I'll start answering here. Until then I stay silent.`,
+    );
+    return json({ ok: true, chatid: true, mode });
   }
 
-  if (!allowedChats.has(String(chatId))) return json({ ok: true, stored: true, allowed: false });
+  // Mini App entry point. Private chat: native web_app button (opens in
+  // Telegram). Group: URL button to the direct link (web_app buttons do
+  // not work in groups) — this message can be pinned at the top.
+  if (command === 'app' && mode !== 'store-only') {
+    const isPrivate = (msg.chat as { type?: string } | undefined)?.type === 'private';
+    const button = isPrivate
+      ? { text: '🏠 Open Dahl Heritage Homes', web_app: { url: 'https://staging.dahlheritagehomes.com/tg/' } }
+      : { text: '🏠 Open Dahl Heritage Homes', url: 'https://t.me/Dahl_Heritage_Homes_Bot/app' };
+    await reply(
+      `${stagingPrefix}Tap to open the pocket app — houses, money, and owed to family, signed in as you.`,
+      { inline_keyboard: [[button]] },
+    );
+    return json({ ok: true, app: true, mode });
+  }
+
+  if (mode === 'store-only') return json({ ok: true, stored: true, allowed: false });
 
   // Receipt photo: extract and log as expense (direct if known person).
   if (msg.photo?.length) {
@@ -546,7 +615,10 @@ Deno.serve(async (req: Request) => {
       const gemData = await gemRes.json();
       const receipt = JSON.parse(gemData?.candidates?.[0]?.content?.parts?.map((x: any) => x.text ?? '').join('') || '{}');
       if (!receipt.is_receipt || !(receipt.total > 0) || (receipt.confidence ?? 0) < 0.7) {
-        return json({ ok: true, stored: true, receipt: 'not-confident' });
+        if (stagingSink) {
+          await reply('[STAGING] Would not file that photo: not a confident receipt reading. Nothing was written to real records.');
+        }
+        return json({ ok: true, stored: true, receipt: 'not-confident', mode });
       }
       const propertyId = receipt.property_address
         ? (properties ?? []).find((p: any) => p.address_line1.toLowerCase() ===
@@ -555,7 +627,8 @@ Deno.serve(async (req: Request) => {
       const { data: person } = msg.from?.id
         ? await supabase.from('telegram_people').select('user_id, display_name').eq('sender_id', msg.from.id).maybeSingle()
         : { data: null };
-      const description = `${receipt.store ? receipt.store + ' — ' : ''}${receipt.items ?? 'Receipt'} (via Telegram)`;
+      const receiptTitle = `${receipt.store ? receipt.store + ' — ' : ''}${receipt.items ?? 'Receipt'}`.slice(0, 120);
+      const description = `${receipt.items ?? 'Receipt'}${receipt.store ? ' at ' + receipt.store : ''} (via Telegram)`;
       // Sanity checks before direct logging: a stray old, future-dated,
       // or duplicate receipt (a 2023 restaurant receipt logged fine in
       // testing) should queue for a human instead of landing straight
@@ -575,35 +648,41 @@ Deno.serve(async (req: Request) => {
         if (dupe) reviewReason = 'looks like a duplicate of an expense already logged';
       }
       if (person?.user_id && !reviewReason) {
-        const { data: expense, error: expenseError } = await supabase.from('expenses').insert({
-          date: receipt.date ?? new Date().toISOString().slice(0, 10),
-          amount: receipt.total, description, property_id: propertyId,
-          status: 'approved', created_by: person.user_id,
-          ...(await categoryIds(supabase, receipt.irs_category)),
-        }).select('id').single();
-        if (expenseError || !expense?.id) {
+        const filedExpense = await sink.expense(
+          {
+            date: receipt.date ?? new Date().toISOString().slice(0, 10),
+            amount: receipt.total, title: receiptTitle, description, property_id: propertyId,
+            status: 'approved', created_by: person.user_id,
+            ...(await categoryIds(supabase, receipt.irs_category)),
+          },
+          `a receipt expense of $${receipt.total}${receipt.store ? ' at ' + receipt.store : ''} under Owed to family`,
+          { returnId: true },
+        );
+        if (filedExpense.error || !filedExpense.id) {
           // Never lose a receipt silently (the first test receipt failed
           // to insert and nobody would have known): queue it instead.
-          console.error('receipt expense insert failed', String(expenseError?.message ?? 'no row').slice(0, 200));
+          console.error('receipt expense insert failed', String(filedExpense.error ?? 'no row').slice(0, 200));
           reviewReason = 'the expense could not be saved automatically';
         } else {
-          const path = `receipts/${expense.id}.jpg`;
-          await supabase.storage.from('documents').upload(path, bytes, { contentType: 'image/jpeg', upsert: true });
-          await supabase.from('expense_evidence').insert({
-            expense_id: expense.id, storage_path: path, file_name: 'receipt.jpg',
-            mime_type: 'image/jpeg', uploaded_by: person.user_id,
-          });
-          return json({ ok: true, filed: 'receipt-expense', amount: receipt.total });
+          await sink.receiptEvidence(
+            filedExpense.id,
+            bytes,
+            person.user_id,
+            'the receipt photo as expense evidence',
+          );
+          if (stagingSink) await reply(stagingSummaryReply(stagingSink.summaries));
+          return json({ ok: true, filed: 'receipt-expense', amount: receipt.total, mode });
         }
       }
-      await supabase.from('inbox_items').insert({
+      await sink.inbox({
         kind: 'telegram_expense',
         title: `Receipt — $${receipt.total}${receipt.store ? ' at ' + receipt.store : ''}`,
         detail: `${senderName} sent a receipt photo in Telegram: ${receipt.items ?? ''} ($${receipt.total}${receipt.date ? ', ' + receipt.date : ''}). ${reviewReason ? `Queued for review because ${reviewReason}.` : 'Confirm who paid and log it under Owed to family.'}`,
         property_id: propertyId,
         payload: { amount: receipt.total, sender: senderName, chat_id: chatId, message_id: msg.message_id, store: receipt.store ?? null, date: receipt.date ?? null, irs_category: receipt.irs_category ?? null, review_reason: reviewReason },
-      });
-      return json({ ok: true, filed: 'receipt-inbox', amount: receipt.total, review_reason: reviewReason });
+      }, `an Inbox card for a $${receipt.total} receipt${reviewReason ? ` (queued because ${reviewReason})` : ''}`);
+      if (stagingSink) await reply(stagingSummaryReply(stagingSink.summaries));
+      return json({ ok: true, filed: 'receipt-inbox', amount: receipt.total, review_reason: reviewReason, mode });
     } catch (err) {
       console.error('receipt error', String(err).slice(0, 300));
       return json({ ok: true, stored: true, receipt: 'error' });
@@ -626,7 +705,7 @@ Deno.serve(async (req: Request) => {
   try {
     if (calledOn) {
       if (command === 'help') {
-        await reply('I read along silently and only speak when called on. @mention me, reply to me, or use /ask <question>. /catchup summarizes the last 7 days of chat — add a window like /catchup 24h, /catchup 3d, or /catchup 2w for a different span. Mention a house with a note or a purchase and I file it quietly.');
+        await reply(stagingPrefix + 'I read along silently and only speak when called on. @mention me, reply to me, or use /ask <question>. /catchup summarizes the last 7 days of chat — add a window like /catchup 24h, /catchup 3d, or /catchup 2w for a different span. Mention a house with a note or a purchase and I file it quietly.');
         return json({ ok: true, replied: 'help' });
       }
       const isCatchup = command === 'catchup' || command === 'summary';
@@ -661,8 +740,8 @@ Deno.serve(async (req: Request) => {
         : text.replace(/^\/ask(?:@\w+)?\s*/i, '').replace(new RegExp(`@${botUsername}`, 'ig'), '').trim()
           || 'Answer based on the recent chat.';
       const answer = await answerWithTools(supabase, geminiKey, model, question, history, senderName);
-      await reply(answer.trim() || "I couldn't come up with an answer to that — try rephrasing?");
-      return json({ ok: true, replied: true });
+      await reply(stagingPrefix + (answer.trim() || "I couldn't come up with an answer to that — try rephrasing?"));
+      return json({ ok: true, replied: true, mode });
     }
 
     // Not called on: stay silent, but file clear house/tenant facts quietly.
@@ -744,16 +823,16 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
             ? { tenant_id: null, property_id: target.propertyId, lease_id: target.leaseId }
             : { tenant_id: null, property_id: target.propertyId, lease_id: null };
         const prefix = target.kind === 'lease' ? 'Tenant note (occupant not identified): ' : '';
-        const { error: noteError } = await supabase.from('notes').insert({
-          ...row,
-          content: `${prefix}${content} (via Telegram, ${senderName})`,
-          created_by: person?.user_id ?? null,
-          created_by_email: null,
-        });
-        if (noteError) {
-          console.error('telegram tenant note insert failed', String(noteError.message).slice(0, 200));
-          continue;
-        }
+        const noteOk = await sink.note(
+          {
+            ...row,
+            content: `${prefix}${content} (via Telegram, ${senderName})`,
+            created_by: person?.user_id ?? null,
+            created_by_email: null,
+          },
+          `a tenant note (${target.kind}): "${content}"`,
+        );
+        if (!noteOk) continue;
         filed.push(`tenant-note-${target.kind}`);
         continue;
       }
@@ -762,18 +841,18 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
         if (!content) continue;
         // A house fact that also names a tenant gets linked to both.
         const tenant = matchTenant(fact.tenant_name, roster, propertyId);
-        const { error: noteError } = await supabase.from('notes').insert({
-          property_id: propertyId,
-          tenant_id: tenant?.tenantId ?? null,
-          lease_id: tenant?.leaseId ?? null,
-          content: `${content} (via Telegram, ${senderName})`,
-          created_by: person?.user_id ?? null,
-          created_by_email: null,
-        });
-        if (noteError) {
-          console.error('telegram note insert failed', String(noteError.message).slice(0, 200));
-          continue;
-        }
+        const noteOk = await sink.note(
+          {
+            property_id: propertyId,
+            tenant_id: tenant?.tenantId ?? null,
+            lease_id: tenant?.leaseId ?? null,
+            content: `${content} (via Telegram, ${senderName})`,
+            created_by: person?.user_id ?? null,
+            created_by_email: null,
+          },
+          `a note for ${addressOf(propertyId)}: "${content}"`,
+        );
+        if (!noteOk) continue;
         filed.push(`note:${addressOf(propertyId)}`);
         continue;
       }
@@ -784,18 +863,18 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
         // confidence bar facts never reach here.
         const content = cleanNote || cleanTitle;
         if (!content) continue;
-        const { error: noteError } = await supabase.from('notes').insert({
-          property_id: null,
-          tenant_id: null,
-          lease_id: null,
-          content: `${content} (via Telegram, ${senderName})`,
-          created_by: person?.user_id ?? null,
-          created_by_email: null,
-        });
-        if (noteError) {
-          console.error('telegram llc note insert failed', String(noteError.message).slice(0, 200));
-          continue;
-        }
+        const noteOk = await sink.note(
+          {
+            property_id: null,
+            tenant_id: null,
+            lease_id: null,
+            content: `${content} (via Telegram, ${senderName})`,
+            created_by: person?.user_id ?? null,
+            created_by_email: null,
+          },
+          `an LLC-wide note: "${content}"`,
+        );
+        if (!noteOk) continue;
         filed.push('llc-note');
         continue;
       }
@@ -803,30 +882,37 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
         // Known person -> log straight to Owed to family.
         let logged = false;
         if (person?.user_id) {
-          const { error: expenseError } = await supabase.from('expenses').insert({
-            date: new Date().toISOString().slice(0, 10),
-            amount: fact.amount,
-            description: `${cleanTitle || cleanNote || `Purchase for ${fact.property_address}`} (via Telegram)`,
-            property_id: propertyId,
-            status: 'approved',
-            created_by: person.user_id,
-            ...(await categoryIds(supabase, fact.irs_category)),
-          });
-          if (!expenseError) logged = true;
+          const filedExpense = await sink.expense(
+            {
+              date: new Date().toISOString().slice(0, 10),
+              amount: fact.amount,
+              title: (cleanTitle || cleanNote || `Purchase for ${fact.property_address}`).slice(0, 120),
+              description: `${cleanNote || cleanTitle || `Purchase for ${fact.property_address}`} (via Telegram)`,
+              property_id: propertyId,
+              status: 'approved',
+              created_by: person.user_id,
+              ...(await categoryIds(supabase, fact.irs_category)),
+            },
+            `an expense of $${fact.amount} for ${addressOf(propertyId)} under Owed to family`,
+          );
+          if (!filedExpense.error) logged = true;
           // Fall through to the Inbox card below rather than losing it.
-          else console.error('telegram expense insert failed', String(expenseError.message).slice(0, 200));
+          else console.error('telegram expense insert failed', String(filedExpense.error).slice(0, 200));
         }
         if (logged) {
           filed.push('expense-direct');
           continue;
         }
-        await supabase.from('inbox_items').insert({
-          kind: 'telegram_expense',
-          title: cleanTitle || `Possible expense — ${fact.property_address}`,
-          detail: `${senderName} reported a purchase in Telegram: ${cleanNote || cleanTitle || 'house purchase'} ($${fact.amount}, ${fact.property_address}). Confirm who paid and log it under Owed to family.`,
-          property_id: propertyId,
-          payload: { amount: fact.amount, sender: senderName, chat_id: chatId, message_id: msg.message_id },
-        });
+        await sink.inbox(
+          {
+            kind: 'telegram_expense',
+            title: cleanTitle || `Possible expense — ${fact.property_address}`,
+            detail: `${senderName} reported a purchase in Telegram: ${cleanNote || cleanTitle || 'house purchase'} ($${fact.amount}, ${fact.property_address}). Confirm who paid and log it under Owed to family.`,
+            property_id: propertyId,
+            payload: { amount: fact.amount, sender: senderName, chat_id: chatId, message_id: msg.message_id },
+          },
+          `an Inbox card for a possible $${fact.amount} expense at ${addressOf(propertyId)}`,
+        );
         filed.push('expense-inbox');
         continue;
       }
@@ -850,38 +936,46 @@ kind "expense" only if they clearly say they bought/paid for something for a hou
           const { data: sub } = await supabase.from('expense_subcategories')
             .select('id').eq('irs_category_id', 2).ilike('name', 'Mileage reimbursement').maybeSingle();
           if (sub?.id) {
-            const { error: mileageError } = await supabase.from('expenses').insert({
-              date: tripDate,
-              amount,
-              description: `${cleanTitle || cleanNote || 'Mileage'} (via Telegram${usedDefault ? `, default ${miles} mi` : ''})`,
-              property_id: propertyId,
-              miles,
-              mileage_rate: rate,
-              status: 'approved',
-              created_by: person.user_id,
-              irs_category_id: 2,
-              subcategory_id: sub.id,
-            });
-            if (!mileageError) logged = true;
-            else console.error('telegram mileage insert failed', String(mileageError.message).slice(0, 200));
+            const filedMileage = await sink.expense(
+              {
+                date: tripDate,
+                amount,
+                title: (cleanTitle || `Mileage${fact.property_address ? ' — ' + fact.property_address : ''}`).slice(0, 120),
+                description: `${cleanNote || cleanTitle || 'Mileage'} (via Telegram${usedDefault ? `, default ${miles} mi` : ''})`,
+                property_id: propertyId,
+                miles,
+                mileage_rate: rate,
+                status: 'approved',
+                created_by: person.user_id,
+                irs_category_id: 2,
+                subcategory_id: sub.id,
+              },
+              `a mileage expense of $${amount.toFixed(2)} (${miles} mi${usedDefault ? ', default miles' : ''}) under Owed to family`,
+            );
+            if (!filedMileage.error) logged = true;
+            else console.error('telegram mileage insert failed', String(filedMileage.error).slice(0, 200));
           }
         }
         if (logged) {
           filed.push('mileage-direct');
           continue;
         }
-        await supabase.from('inbox_items').insert({
-          kind: 'telegram_mileage',
-          title: cleanTitle || 'Possible mileage entry',
-          detail: `${senderName} reported driving ${miles} miles in Telegram (${cleanNote || cleanTitle || 'rental business trip'}), about $${amount.toFixed(2)} at the IRS rate. Confirm who drove and log it under Owed to family.`,
-          property_id: propertyId,
-          payload: { miles, amount, sender: senderName, chat_id: chatId, message_id: msg.message_id },
-        });
+        await sink.inbox(
+          {
+            kind: 'telegram_mileage',
+            title: cleanTitle || 'Possible mileage entry',
+            detail: `${senderName} reported driving ${miles} miles in Telegram (${cleanNote || cleanTitle || 'rental business trip'}), about $${amount.toFixed(2)} at the IRS rate. Confirm who drove and log it under Owed to family.`,
+            property_id: propertyId,
+            payload: { miles, amount, sender: senderName, chat_id: chatId, message_id: msg.message_id },
+          },
+          `an Inbox card for ${miles} miles of possible mileage ($${amount.toFixed(2)})`,
+        );
         filed.push('mileage-inbox');
         continue;
       }
     }
-    return json({ ok: true, stored: true, filed: filed.length ? filed : 'none' });
+    if (stagingSink) await reply(stagingSummaryReply(stagingSink.summaries));
+    return json({ ok: true, stored: true, filed: filed.length ? filed : 'none', mode });
   } catch (err) {
     // Never make Telegram retry-storm us; the message is already stored.
     console.error('telegram-bot error', String(err).slice(0, 300));

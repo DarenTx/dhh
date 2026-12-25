@@ -18,7 +18,7 @@ import {
 } from '../../../core/services/expense.service';
 import { ExpenseCategoryService } from '../../../core/services/expense-category.service';
 import { PropertyService, Property } from '../../../core/services/property.service';
-import { todayIso } from '../../../shared/format';
+import { deriveExpenseTitle, todayIso } from '../../../shared/format';
 import { mileageAmount, mileageRateForDate, mileageRateLabel } from '../../../core/config';
 import { ButtonComponent } from '../../../shared/ui/button.component';
 import { FieldComponent } from '../../../shared/ui/field.component';
@@ -237,6 +237,9 @@ export class MileageFormComponent implements OnInit {
     const base = {
       date: value.date!,
       amount: mileageAmount(miles, rate),
+      // No separate title field here — the purpose is the record, and
+      // its first clause is the list label.
+      title: deriveExpenseTitle(`Mileage: ${value.description!}`),
       description: value.description!,
       miles,
       mileage_rate: rate,

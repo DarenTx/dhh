@@ -17,7 +17,7 @@ import { RoleService } from '../../core/role/role.service';
 import { BankService, BankAccount, BankTransaction } from '../../core/services/bank.service';
 import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { AdminService } from '../../core/services/admin.service';
-import { groupByMonth, money } from '../../shared/format';
+import { expenseTitle, groupByMonth, money } from '../../shared/format';
 import { ModalComponent } from '../../shared/components/modal/modal.component';
 import {
   GuaranteedPaymentService,
@@ -473,7 +473,7 @@ interface MonthGroup {
                   <a class="expense-row" [routerLink]="['/expenses', expense.id]">
                     <div class="expense-left">
                       <span class="expense-date">{{ expense.date }}</span>
-                      <span class="expense-desc">{{ expense.description }}</span>
+                      <span class="expense-desc">{{ expenseTitle(expense) }}</span>
                       @if (expense.created_by && users().get(expense.created_by)) {
                         <span class="expense-sub">{{ users().get(expense.created_by) }}</span>
                       }
@@ -494,7 +494,7 @@ interface MonthGroup {
                     </div>
                     <div class="expense-right">
                       <app-badge [variant]="expense.reimbursed_at ? 'success' : 'warn'">
-                        {{ expense.reimbursed_at ? 'reimbursed' : 'owed' }}
+                        {{ expense.reimbursed_at ? 'settled' : 'owed' }}
                       </app-badge>
                       <span class="expense-amount">{{ money(expense.amount) }}</span>
                     </div>
@@ -559,6 +559,7 @@ export class ExpensesPage implements OnInit {
   private readonly rawGps = signal<GuaranteedPayment[]>([]);
 
   readonly money = money;
+  readonly expenseTitle = expenseTitle;
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly showForm = signal(false);
@@ -639,7 +640,7 @@ export class ExpensesPage implements OnInit {
         Number(e.amount),
         {
           id: e.id,
-          label: e.description,
+          label: expenseTitle(e),
           date: e.date,
           sub:
             e.miles != null

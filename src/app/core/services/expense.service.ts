@@ -10,6 +10,9 @@ export interface Expense {
   id: string;
   date: string;
   amount: number;
+  /** Short label for lists/feeds; null on rows from older clients. */
+  title: string | null;
+  /** Full audit trail; shown on the detail page / behind a tap. */
   description: string;
   irs_category_id: number;
   subcategory_id: string;
@@ -36,6 +39,9 @@ export interface ExpenseWithCategory extends Expense {
 export interface CreateExpensePayload {
   date: string;
   amount: number;
+  /** Required in new code so lists never show the audit trail. */
+  title: string;
+  /** Full audit trail; shown on the detail page / behind a tap. */
   description: string;
   irs_category_id: number;
   subcategory_id: string;
@@ -47,6 +53,7 @@ export interface CreateExpensePayload {
 export interface UpdateExpensePayload {
   date?: string;
   amount?: number;
+  title?: string | null;
   description?: string;
   irs_category_id?: number;
   subcategory_id?: string;
