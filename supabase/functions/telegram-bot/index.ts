@@ -573,7 +573,7 @@ Deno.serve(async (req: Request) => {
   if (command === 'app' && mode !== 'store-only') {
     const isPrivate = (msg.chat as { type?: string } | undefined)?.type === 'private';
     const button = isPrivate
-      ? { text: '🏠 Open Dahl Heritage Homes', web_app: { url: 'https://staging.dahlheritagehomes.com/tg/' } }
+      ? { text: '🏠 Open Dahl Heritage Homes', web_app: { url: 'https://dahlheritagehomes.com/tg/' } }
       : { text: '🏠 Open Dahl Heritage Homes', url: 'https://t.me/Dahl_Heritage_Homes_Bot/app' };
     await reply(
       `${stagingPrefix}Tap to open the pocket app — houses, money, and owed to family, signed in as you.`,

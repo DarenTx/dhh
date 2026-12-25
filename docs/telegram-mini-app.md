@@ -38,11 +38,12 @@ Telegram ids come from `telegram_messages.sender_id`.
 1. `/newapp` → @Dahl_Heritage_Homes_Bot → title `Dahl Heritage Homes`,
    description `Houses, money, and owed to family for the Dahl owners.`,
    icon 640×640 (use the site logo), Web App URL
-   `https://staging.dahlheritagehomes.com/tg/`, short name `app`.
+   `https://dahlheritagehomes.com/tg/`, short name `app`.
+   (Originally registered against staging; frontend merged to production
+   2026-12-24, PR #56.)
 2. `/setmenubutton` → same bot → button text `Open app`, URL as above.
-3. When the frontend merges to production, repeat with
-   `https://dahlheritagehomes.com/tg/` (BotFather `/myapps` → Edit URL,
-   and `/setmenubutton` again).
+3. To repoint either URL later: BotFather `/myapps` → Edit URL, and
+   `/setmenubutton` again.
 
 ## Deploy
 
