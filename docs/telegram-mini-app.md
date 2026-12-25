@@ -37,6 +37,17 @@ Telegram ids come from `telegram_messages.sender_id`.
   production (staging host if the chat is in staging mode).
 - Direct link deep links: `https://t.me/Dahl_Heritage_Homes_Bot/app?startapp=owed`,
   `?startapp=money-2026-12`, `?startapp=house-512-s-3rd`.
+- Monthly statement announcement (posted by `inbound-email` when a
+  statement parses and passes its math checks) carries a
+  **📊 See the numbers** button deep-linking to
+  `?startapp=money-YYYY-MM` for the statement month. Because the
+  client may drop `startapp` on the inline-button path (2026-12-24
+  live test) and a URL-button tap is invisible to the bot, the
+  announcement also seeds a per-owner `money-YYYY-MM` intent in
+  `telegram_mini_app_intents` (72h): `telegram-auth` routes that
+  owner's first production open in the window to Money at the
+  statement month and consumes the intent. An explicit different
+  deep link wins; staging-host opens neither route nor consume.
 - Menu button in private chats (BotFather `/setmenubutton`).
 
 ## BotFather setup (Daren, one-time)

@@ -86,7 +86,10 @@ async function boot(){
     q('inbox_items?select=id,title,detail,kind,property_id,created_at&status=eq.pending&order=created_at.desc').catch(()=>[]),
   ]);
   data={properties,leases,leaseTenants,statements,expenses,notes,roles,inbox};
-  route(auth.start_param||sp);
+  // Explicit launch param wins; auth.start_param is the fallback
+  // (signed initData, or the statement-announcement intent when the
+  // client dropped startapp=money-YYYY-MM on the button tap).
+  route(sp||auth.start_param);
   $('#tabs').classList.remove('hidden');
   document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;houseId=null;render();});
   render();

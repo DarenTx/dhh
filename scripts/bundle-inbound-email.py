@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Bundle inbound-email into one file for the single-file deploy helper.
 
-capture-logic.ts is the pure, unit-tested module; index.ts imports it.
-The Supabase deploy helper uploads a single index.ts, so strip the import
-and the `export` keywords and concatenate logic-first. Fails loudly on
-duplicate top-level declarations, which would otherwise boot-error.
+capture-logic.ts and statement-announcement.ts are the pure,
+unit-tested modules; index.ts imports them. The Supabase deploy helper
+uploads a single index.ts, so strip the imports and the `export`
+keywords and concatenate logic-first. Fails loudly on duplicate
+top-level declarations, which would otherwise boot-error.
 """
 import collections
 import pathlib
@@ -12,13 +13,15 @@ import re
 import sys
 
 base = pathlib.Path(__file__).resolve().parent.parent / "supabase/functions/inbound-email"
-logic = re.sub(r"^export ", "", (base / "capture-logic.ts").read_text(), flags=re.M)
+parts = []
+for name in ("capture-logic.ts", "statement-announcement.ts"):
+    parts.append(re.sub(r"^export ", "", (base / name).read_text(), flags=re.M))
 index = re.sub(
-    r"import \{[^}]*\} from '\./capture-logic\.ts';\n",
+    r"import \{[^}]*\} from '\./(?:capture-logic|statement-announcement)\.ts';\n",
     "",
     (base / "index.ts").read_text(),
 )
-bundle = logic + "\n" + index
+bundle = "\n".join(parts) + "\n" + index
 
 names = re.findall(
     r"^(?:async function|function|const|let|interface|type|class) ([A-Za-z_$][\w$]*)",

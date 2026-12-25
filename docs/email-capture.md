@@ -63,8 +63,12 @@ legal | other | junk`, plus `is_document`, `scope` (`house`/`llc`),
    - **Lease** (confidence ≥ 0.85, house matched, dates/rent present):
      lease + tenants created, PDF filed to the house.
    - **Statement**: rows parsed and math-checked into `monthly_statements`,
-     the PDF itself filed as an LLC-wide document, Telegram heads-up sent.
-     Failed checks queue in the Inbox instead.
+     the PDF itself filed as an LLC-wide document, Telegram heads-up sent
+     with a **📊 See the numbers** button deep-linking to the Mini App
+     Money tab at the statement month (plus a per-owner 72h
+     `money-YYYY-MM` intent so a dropped `startapp` still lands there —
+     see docs/telegram-mini-app.md). Failed checks queue in the Inbox
+     instead, with no announcement.
    - **Other documents**: confidence ≥ 0.85 files to the house
      (`scope=house`) or LLC-wide with `property_id` null (`scope=llc`) —
      but only while the rollout flag below is on. Everything else queues
