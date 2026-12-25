@@ -142,6 +142,14 @@ test('home feed and collapsible owed breakdown', async ({ page }) => {
   // Occupied card taps through to Houses.
   await page.getByRole('button', { name: /Occupied/ }).click();
   await expect(page.getByText('Test Tenant')).toBeVisible();
+  // House detail: expenses first, then statements, notes at the bottom.
+  await page.getByRole('button', { name: /907 S 2nd St/ }).click();
+  await expect(page.locator('.card .label')).toHaveText([
+    '🧾 Recent expenses',
+    '💵 Statement history',
+    '📝 Notes',
+  ]);
+  await page.getByRole('button', { name: /All houses/ }).click();
   await page.getByRole('button', { name: /Home/ }).click();
   // Needs-attention card taps through to the inbox list.
   await page.getByRole('button', { name: /Needs attention/ }).click();

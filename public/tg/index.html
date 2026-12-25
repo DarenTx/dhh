@@ -8,9 +8,11 @@
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);padding-bottom:76px}
 header{padding:16px 16px 4px}h1{font-size:20px;margin:0}.sub{color:var(--hint);font-size:13px;margin-top:2px}
 main{padding:12px 16px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.big{font-size:24px;font-weight:700}.label{color:var(--hint);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.big{font-size:24px;font-weight:700}.label{color:var(--hint);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px}.muted{color:var(--hint);font-size:13px}
-button{font:inherit;cursor:pointer}.btn{background:var(--accent);color:var(--accent-text);border:0;border-radius:10px;padding:10px 14px;font-weight:600}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .06s ease,opacity .06s ease,background .06s ease}
+button:active{transform:scale(.985);opacity:.88}.feed:active{background:rgba(128,128,128,.14)}
+.chev{color:var(--hint);font-size:18px;line-height:1;flex:none}.btn{background:var(--accent);color:var(--accent-text);border:0;border-radius:10px;padding:10px 14px;font-weight:600}
 .badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:#e3efe0;color:#2e5b27}.badge.vac{background:#f6e3e0;color:#8a3226}
 .house{width:100%;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -19,9 +21,7 @@ nav .ic{display:block;font-size:18px}table{width:100%;border-collapse:collapse;f
 select{font:inherit;padding:8px;border-radius:8px;background:var(--card);color:var(--text);border:1px solid var(--line)}
 .center{text-align:center;padding:48px 24px}.hidden{display:none}
 .glance{width:100%;text-align:left;color:var(--text);font:inherit;margin-bottom:0}
-.glance .chev{color:var(--hint);font-size:18px;line-height:1}
 .person{width:100%;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
-.person .chev{color:var(--hint);font-size:18px}
 .items{margin:-4px 4px 12px;padding:4px 10px;border-left:3px solid var(--line)}
 .items .row{padding:7px 0;border-bottom:1px solid var(--line)}.items .row:last-child{border-bottom:0}
 .feed{width:100%;text-align:left;background:none;color:var(--text);border:0;border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
@@ -81,6 +81,7 @@ const nameFor=uid=>data.roles.find(r=>r.user_id===uid)?.first_name||'Family';
 const addrFor=id=>data.properties.find(p=>p.id===id)?.address_line1||'';
 const fmtWhen=iso=>{if(!iso)return'';const d=new Date(iso),now=new Date();const opts={month:'short',day:'numeric'};if(d.getFullYear()!==now.getFullYear())opts.year='numeric';return d.toLocaleDateString(undefined,opts);};
 const expTitle=e=>(e.title||'').trim()||((e.description||'Expense').replace(/\s+/g,' ').split(/(?<=[.!?])\s|;\s/)[0].slice(0,80));
+const chev=k=>`<span class="chev">${detailOpen.has(k)?'▾':'▸'}</span>`;
 window.toggleDetail=k=>{detailOpen.has(k)?detailOpen.delete(k):detailOpen.add(k);render();};
 const detailHtml=(k,text)=>detailOpen.has(k)&&text?`<div class="muted" style="white-space:pre-wrap;padding:2px 0 8px">${esc(text)}</div>`:'';
 window.goTab=t=>{tab=t;houseId=null;render();};
@@ -125,19 +126,19 @@ function viewHome(){
     ${glance("goTab('owed')",'🤝 Owed to family',money(owed),owedItems.length?`to ${owedWho.map(esc).join(', ')} · ${owedItems.length} item${owedItems.length===1?'':'s'}`:'All settled 🎉')}
     ${glance('goInbox()','📥 Needs attention',data.inbox.length,data.inbox.length?'inbox items waiting for a decision':'Inbox is clear 🎉')}</div>
     <div class="card"><div class="label">🕐 Latest activity</div>
-    ${shown.map(f=>`<button class="feed" ${f.act?`onclick="${f.act}"`:''}><span class="ic">${f.ic}</span><span><strong>${esc(f.title)}</strong>${f.detail?`<br><span class="muted">${esc(f.detail)}</span>`:''}</span><span class="when">${esc(fmtWhen(f.when))}</span></button>${f.expandKey?detailHtml(f.expandKey,f.expandText):''}`).join('')||'<p class="muted">Nothing new yet — notes, expenses, and statements will show up here as they happen.</p>'}</div>`;
+    ${shown.map(f=>`<button class="feed" ${f.expandKey?`aria-expanded="${detailOpen.has(f.expandKey)}" `:''}${f.act?`onclick="${f.act}"`:'disabled'}><span class="ic">${f.ic}</span><span><strong>${esc(f.title)}</strong>${f.detail?`<br><span class="muted">${esc(f.detail)}</span>`:''}</span><span class="when">${esc(fmtWhen(f.when))}</span>${f.expandKey?chev(f.expandKey):f.act?'<span class="chev">›</span>':''}</button>${f.expandKey?detailHtml(f.expandKey,f.expandText):''}`).join('')||'<p class="muted">Nothing new yet — notes, expenses, and statements will show up here as they happen.</p>'}</div>`;
 }
 function viewInbox(){
   $('#app').innerHTML=`<button class="btn" onclick="goTab('home')">⬅️ Home</button>
    <div class="card" style="margin-top:10px"><div class="label">📥 Needs attention</div>
-   ${data.inbox.map(i=>`<button class="feed" ${i.property_id?`onclick="openHouseFeed('${i.property_id}')"`:'disabled'}><span class="ic">📥</span><span><strong>${esc(i.title||'Needs attention')}</strong>${[i.detail,addrFor(i.property_id)].filter(Boolean).length?`<br><span class="muted">${esc([i.detail,addrFor(i.property_id)].filter(Boolean).join(' · '))}</span>`:''}</span><span class="when">${esc(fmtWhen(i.created_at))}</span></button>`).join('')||'<p class="muted">Inbox is clear 🎉 — nothing waiting for a decision.</p>'}
+   ${data.inbox.map(i=>`<button class="feed" ${i.property_id?`onclick="openHouseFeed('${i.property_id}')"`:'disabled'}><span class="ic">📥</span><span><strong>${esc(i.title||'Needs attention')}</strong>${[i.detail,addrFor(i.property_id)].filter(Boolean).length?`<br><span class="muted">${esc([i.detail,addrFor(i.property_id)].filter(Boolean).join(' · '))}</span>`:''}</span><span class="when">${esc(fmtWhen(i.created_at))}</span>${i.property_id?'<span class="chev">›</span>':''}</button>`).join('')||'<p class="muted">Inbox is clear 🎉 — nothing waiting for a decision.</p>'}
    ${data.inbox.length?'<p class="muted">To act on these, open the Inbox on the website.</p>':''}</div>`;
 }
 function viewHouses(){
   if(houseId)return viewHouse(houseId);
   const list=data.properties.filter(p=>p.is_active);
   $('#app').innerHTML=list.map(p=>{const l=leaseFor(p.id);return `<button class="house" onclick="openHouse('${p.id}')">
-    <span class="row"><strong>${esc(p.address_line1)}</strong><span class="badge ${l?'':'vac'}">${l?'Occupied':'Vacant'}</span></span>
+    <span class="row"><strong>${esc(p.address_line1)}</strong><span><span class="badge ${l?'':'vac'}">${l?'Occupied':'Vacant'}</span> <span class="chev">›</span></span></span>
     <span class="muted">${l?`${esc(tenantFor(p.id))} · ${money(l.monthly_rent)}/mo · lease to ${esc(l.end_date)}`:'No active lease'}</span></button>`;}).join('');
 }
 window.openHouse=id=>{houseId=id;render();};
@@ -149,10 +150,10 @@ function viewHouse(id){
   $('#app').innerHTML=`<button class="btn" onclick="houseId=null;render()">⬅️ All houses</button>
    <div class="card" style="margin-top:10px"><div class="row"><strong>${esc(p.address_line1)}</strong><span class="badge ${l?'':'vac'}">${l?'Occupied':'Vacant'}</span></div>
    <p class="muted">${l?`${esc(tenantFor(id))} · ${money(l.monthly_rent)}/mo · lease to ${esc(l.end_date)}`:'No active lease'}</p></div>
-   <div class="card"><div class="label">📝 Notes</div>${notes.map(n=>`<p>${esc(n.content)}<br><span class="muted">${esc(n.created_at.slice(0,10))}</span></p>`).join('')||'<p class="muted">No notes.</p>'}</div>
-   <div class="card"><div class="label">🧾 Recent expenses</div>${exps.map(e=>`<button class="feed" onclick="toggleDetail('house-${e.id}')"><span>${esc(expTitle(e))}<br><span class="muted">${esc(e.date)} · ${e.reimbursed_at?'settled':'owed'}</span></span><strong style="margin-left:auto">${money(e.amount)}</strong></button>${detailHtml('house-'+e.id,e.description)}`).join('')||'<p class="muted">None.</p>'}</div>
+   <div class="card"><div class="label">🧾 Recent expenses</div>${exps.map(e=>`<button class="feed" aria-expanded="${detailOpen.has('house-'+e.id)}" onclick="toggleDetail('house-${e.id}')"><span>${esc(expTitle(e))}<br><span class="muted">${esc(e.date)} · ${e.reimbursed_at?'settled':'owed'}</span></span><strong style="margin-left:auto">${money(e.amount)}</strong>${chev('house-'+e.id)}</button>${detailHtml('house-'+e.id,e.description)}`).join('')||'<p class="muted">None.</p>'}</div>
    <div class="card"><div class="label">💵 Statement history</div><table><tr><th>Month</th><th>Income</th><th>Disbursed</th></tr>
-   ${stmts.map(s=>`<tr><td>${esc(s.period_start.slice(0,7))}</td><td>${money(s.total_income)}</td><td>${money(s.disbursement)}</td></tr>`).join('')}</table></div>`;
+   ${stmts.map(s=>`<tr><td>${esc(s.period_start.slice(0,7))}</td><td>${money(s.total_income)}</td><td>${money(s.disbursement)}</td></tr>`).join('')}</table></div>
+   <div class="card"><div class="label">📝 Notes</div>${notes.map(n=>`<p>${esc(n.content)}<br><span class="muted">${esc(n.created_at.slice(0,10))}</span></p>`).join('')||'<p class="muted">No notes.</p>'}</div>`;
 }
 function viewMoney(){
   const months=[...new Set(data.statements.map(s=>s.period_start.slice(0,7)))].sort().reverse();
@@ -181,7 +182,7 @@ function viewOwed(){
     <button class="person" aria-expanded="${open}" onclick="toggleOwed('${u}')">
      <span class="row"><strong>👤 ${esc(nameFor(u))}</strong><span><strong>${money(total)}</strong> <span class="chev">${open?'▾':'▸'}</span></span></span>
      <span class="muted">${items.length} item${items.length===1?'':'s'} waiting</span></button>
-    ${open?`<div class="items">${items.map(e=>`<button class="feed" onclick="toggleDetail('owed-${e.id}')"><span>${esc(expTitle(e))}<br><span class="muted">${esc(e.date)}${e.property_id?' · '+esc(addrFor(e.property_id)):''}</span></span><strong style="margin-left:auto">${money(e.amount)}</strong></button>${detailHtml('owed-'+e.id,e.description)}`).join('')}</div>`:''}`;}).join('');
+    ${open?`<div class="items">${items.map(e=>`<button class="feed" aria-expanded="${detailOpen.has('owed-'+e.id)}" onclick="toggleDetail('owed-'+e.id}')"><span>${esc(expTitle(e))}<br><span class="muted">${esc(e.date)}${e.property_id?' · '+esc(addrFor(e.property_id)):''}</span></span><strong style="margin-left:auto">${money(e.amount)}</strong>${chev('owed-'+e.id)}</button>${detailHtml('owed-'+e.id,e.description)}`).join('')}</div>`:''}`;}).join('');
 }
 boot().catch(e=>{$('#app').innerHTML='<div class="center"><h2>Something hiccuped</h2><p class="muted">Close and reopen the app; if it keeps happening, tell Daren.</p></div>';});
 </script></body></html>
