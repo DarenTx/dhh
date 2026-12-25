@@ -57,16 +57,19 @@ python3 ~/workspace/custom-connectors/custom.supabase/bin/supabase_api.py \
 
 Every successful `telegram-auth` inserts one row into
 `telegram_mini_app_opens` (telegram id, mapped user, display name,
-start_param, opened_at) — best-effort, never blocks sign-in. Admin-read
+start_param, host, opened_at) — best-effort, never blocks sign-in. Admin-read
 only via RLS; service-role write. Ask Milo "who's used the mini app?"
 for a per-person summary, or query:
 
 ```sql
-select display_name, count(*) as opens, max(opened_at) as last_open
-from public.telegram_mini_app_opens group by display_name;
+select display_name, host, count(*) as opens, max(opened_at) as last_open
+from public.telegram_mini_app_opens group by display_name, host;
 ```
 
-A weekly cron (`telegram-mini-app-usage-weekly`) reports new sister
+Host (`dahlheritagehomes.com` vs `staging.dahlheritagehomes.com`, sent by
+the page and sanitized server-side) distinguishes production opens from
+staging ones; opens before host tracking (2026-12-24 late evening) have
+null host. A weekly cron (`telegram-mini-app-usage-weekly`) reports new sister
 usage to Daren and stays silent when there is nothing new. Opens before
 2026-12-24 20:30 CST were not logged (Daren's own end-to-end test that
 evening is the only pre-logging open, visible as a Deno-user-agent row
