@@ -7,6 +7,7 @@
 // beyond a friendly not-an-owner response. Fail-closed throughout.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { verifyInitData } from './initdata.ts';
+import { miniAppOpenRow } from './usage.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -92,6 +93,20 @@ Deno.serve(async (req: Request) => {
     token_hash: tokenHash,
   });
   if (otpError || !session.session) return json(500, { error: 'session_failed' });
+
+  // Usage log: one row per successful open, best-effort. A logging
+  // failure must never change the auth outcome.
+  const { error: usageError } = await admin
+    .from('telegram_mini_app_opens')
+    .insert(
+      miniAppOpenRow(
+        verified.telegramUserId,
+        identity.user_id,
+        identity.display_name,
+        verified.startParam,
+      ),
+    );
+  if (usageError) console.error('mini app usage log failed', usageError.message);
 
   return json(200, {
     access_token: session.session.access_token,

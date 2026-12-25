@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bundle telegram-auth into one file for the single-file deploy helper.
 
-initdata.ts is a pure, unit-tested modules;
+initdata.ts and usage.ts are pure, unit-tested modules;
 index.ts imports them. Strip the imports and `export` keywords and
 concatenate logic-first. Fails loudly on duplicate top-level declarations.
 """
@@ -12,10 +12,10 @@ import sys
 
 base = pathlib.Path(__file__).resolve().parent.parent / "supabase/functions/telegram-auth"
 parts = []
-for name in ("initdata.ts",):
+for name in ("initdata.ts", "usage.ts"):
     parts.append(re.sub(r"^export ", "", (base / name).read_text(), flags=re.M))
 index = re.sub(
-    r"import \{[^}]*\} from '\./(?:initdata)\.ts';\n",
+    r"import \{[^}]*\} from '\./(?:initdata|usage)\.ts';\n",
     "",
     (base / "index.ts").read_text(),
 )
