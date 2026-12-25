@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bundle telegram-bot into one file for the single-file deploy helper.
 
-tenant-match.ts, catchup.ts and facts.ts are pure, unit-tested modules;
+tenant-match.ts, catchup.ts, facts.ts and staging.ts are pure, unit-tested modules;
 index.ts imports them. Strip the imports and `export` keywords and
 concatenate logic-first. Fails loudly on duplicate top-level declarations.
 """
@@ -12,10 +12,10 @@ import sys
 
 base = pathlib.Path(__file__).resolve().parent.parent / "supabase/functions/telegram-bot"
 parts = []
-for name in ("tenant-match.ts", "catchup.ts", "facts.ts"):
+for name in ("tenant-match.ts", "catchup.ts", "facts.ts", "staging.ts"):
     parts.append(re.sub(r"^export ", "", (base / name).read_text(), flags=re.M))
 index = re.sub(
-    r"import \{[^}]*\} from '\./(?:tenant-match|catchup|facts)\.ts';\n",
+    r"import \{[^}]*\} from '\./(?:tenant-match|catchup|facts|staging)\.ts';\n",
     "",
     (base / "index.ts").read_text(),
 )
