@@ -39,6 +39,7 @@ import {
   type DocumentKind,
   type Scope,
 } from './capture-logic.ts';
+import { buildStatementAnnouncement, statementIntentRows } from './statement-announcement.ts';
 
 interface Attachment {
   filename: string;
@@ -610,39 +611,46 @@ Deno.serve(async (req: Request) => {
             .map((x) => x.trim())
             .filter(Boolean);
           if (tgToken && tgChats.length) {
-            const total = (k: string) =>
-              rows.reduce((a: number, r: any) => a + Number(r[k] ?? 0), 0);
-            const money = (n: number) =>
-              `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-            const monthName = new Date(stmt.period_start + 'T12:00:00').toLocaleString('en-US', {
-              month: 'long',
-              year: 'numeric',
-            });
-            const zeroIncome = rows
-              .filter((r: any) => Number(r.total_income) === 0)
-              .map((r: any) => r.property_address);
-            const negative = rows
-              .filter((r: any) => Number(r.disbursement) < 0)
-              .map((r: any) => `${r.property_address} (${money(Number(r.disbursement))})`);
-            const bigExpenses = rows
-              .filter((r: any) => Number(r.total_expenses) > 500)
-              .map(
-                (r: any) => `${r.property_address} (${money(Number(r.total_expenses))} expenses)`,
-              );
-            const lines = [
-              `📊 ${monthName} statement from Momentum is in and filed.`,
-              `Revenue ${money(total('total_income'))} · Expenses ${money(total('total_expenses'))} · Disbursement ${money(total('disbursement'))} across ${rows.length} houses.`,
-            ];
-            if (zeroIncome.length) lines.push(`No income: ${zeroIncome.join(', ')}.`);
-            if (negative.length) lines.push(`Negative disbursement: ${negative.join(', ')}.`);
-            if (bigExpenses.length) lines.push(`Larger expenses: ${bigExpenses.join(', ')}.`);
-            lines.push('Ask me anything about it with /ask.');
+            // Announcement text/highlights plus a "See the numbers"
+            // button deep-linking to Money at the statement month.
+            const announcement = buildStatementAnnouncement(rows, stmt.period_start);
+            let sent = 0;
             for (const chatId of tgChats) {
-              await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+              const res = await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ chat_id: chatId, text: lines.join('\n') }),
+                body: JSON.stringify({
+                  chat_id: chatId,
+                  text: announcement.text,
+                  ...(announcement.replyMarkup ? { reply_markup: announcement.replyMarkup } : {}),
+                }),
               });
+              if (res.ok) sent++;
+            }
+            // The client may drop startapp=money-YYYY-MM on the button
+            // tap (proven 2026-12-24 for startapp=staging), and the tap
+            // itself is invisible to the bot. Seed a per-owner intent
+            // so each owner's first production open in the window
+            // lands on Money at the statement month either way
+            // (telegram-auth consumes it). Only when the announcement
+            // actually reached a chat.
+            if (sent > 0 && announcement.month) {
+              const { data: identities } = await supabase
+                .from('telegram_identities')
+                .select('telegram_user_id')
+                .eq('is_active', true);
+              const intents = statementIntentRows(
+                (identities ?? []).map((i: any) => i.telegram_user_id),
+                stmt.period_start,
+              );
+              if (intents.length) {
+                const { error: intentErr } = await supabase
+                  .from('telegram_mini_app_intents')
+                  .upsert(intents, { onConflict: 'telegram_user_id' });
+                if (intentErr) {
+                  console.error('statement intent seed failed', intentErr.message);
+                }
+              }
             }
           }
         } catch (err) {

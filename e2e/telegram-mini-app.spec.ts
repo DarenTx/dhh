@@ -207,6 +207,49 @@ test('tgWebAppStartParam=staging in hash redirects to staging', async ({ page })
   expect(page.url()).toContain('tgWebAppStartParam=staging');
 });
 
+// Statement announcement intent: when the client drops
+// startapp=money-YYYY-MM on the "See the numbers" button tap,
+// telegram-auth supplies start_param from the seeded intent and the
+// page must land on Money at the statement month.
+test('auth start_param money-YYYY-MM lands on Money at that month', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.Telegram={WebApp:{ready(){},expand(){},initData:'stub',initDataUnsafe:{}}};`,
+    }),
+  );
+  await page.route('**/functions/v1/telegram-auth', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        access_token: 'stub',
+        display_name: 'Kindra',
+        role: 'manager',
+        start_param: 'money-2026-11',
+      }),
+    }),
+  );
+  const statements = ['2026-12-01', '2026-11-01'].map((period_start) => ({
+    property_id: 'p1',
+    period_start,
+    total_income: 1000,
+    management_fee: 60,
+    total_expenses: 0,
+    disbursement: 940,
+    created_at: '2026-12-20T12:00:00Z',
+  }));
+  await page.route('**/rest/v1/**', (route) => {
+    const table = new URL(route.request().url()).pathname.split('/').pop() ?? '';
+    return route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify(table === 'monthly_statements' ? statements : []),
+    });
+  });
+  await page.goto('/tg/');
+  await expect(page.getByText('Monthly numbers')).toBeVisible();
+  await expect(page.locator('select')).toHaveValue('2026-11');
+});
+
 // Server-side intent fallback: when the client drops the parameter
 // entirely, telegram-auth answers {redirect} and the page follows it,
 // hash preserved.

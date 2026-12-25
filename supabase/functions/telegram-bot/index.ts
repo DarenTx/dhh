@@ -589,10 +589,14 @@ Deno.serve(async (req: Request) => {
         .upsert(intent.row, { onConflict: 'telegram_user_id' });
       if (error) console.error('mini app intent set failed', error.message);
     } else if (intent?.kind === 'clear') {
+      // Only the staging intent is cleared here: a statement
+      // 'money-YYYY-MM' intent seeded by the announcement must
+      // survive an /app so the next open still lands on the numbers.
       const { error } = await supabase
         .from('telegram_mini_app_intents')
         .delete()
-        .eq('telegram_user_id', msg.from.id);
+        .eq('telegram_user_id', msg.from.id)
+        .eq('target', 'staging');
       if (error) console.error('mini app intent clear failed', error.message);
     }
     await reply(

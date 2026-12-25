@@ -227,8 +227,10 @@ export type MiniAppIntentAction =
 
 /**
  * Intent bookkeeping for /app: staging group sets a staging intent for
- * the sender; anywhere else clears it (latest /app wins). Returns null
- * when there is no sender id to key on.
+ * the sender; anywhere else clears the staging intent (latest /app
+ * wins — the delete is scoped to target='staging' so a statement
+ * money intent seeded by inbound-email survives). Returns null when
+ * there is no sender id to key on.
  */
 export function miniAppIntent(
   mode: ChatMode,

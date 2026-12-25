@@ -8,7 +8,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { verifyInitData } from './initdata.ts';
 import { miniAppOpenRow, sanitizeHost } from './usage.ts';
-import { intentRedirect, intentShouldConsume } from './intent.ts';
+import { intentDecision } from './intent.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -78,29 +78,35 @@ Deno.serve(async (req: Request) => {
       message: 'This app is for the Dahl Heritage Homes owners.',
     });
 
-  // Staging intent fallback: /app in the staging group records a
-  // short-lived intent because the client dropped startapp=staging in
-  // the 2026-12-24 live test. A live intent seen on production answers
-  // with a redirect to staging (no session, no open logged); on staging
-  // it is simply consumed. Best-effort — intent errors never block
-  // sign-in.
+  // Intent fallback for dropped startapp parameters (client dropped
+  // startapp=staging in the 2026-12-24 live test): a live staging
+  // intent seen on production answers with a redirect to staging (no
+  // session, no open logged); a live statement 'money-YYYY-MM' intent
+  // routes this first production open to Money at the statement month
+  // by supplying the start_param the client may have dropped.
+  // Best-effort — intent errors never block sign-in.
+  let intentStartParam: string | null = null;
   try {
     const { data: intent } = await admin
       .from('telegram_mini_app_intents')
       .select('target, expires_at')
       .eq('telegram_user_id', verified.telegramUserId)
       .maybeSingle();
-    if (intentShouldConsume(intent)) {
+    const decision = intentDecision(intent, sanitizeHost(host), verified.startParam);
+    if (decision.consume) {
       await admin
         .from('telegram_mini_app_intents')
         .delete()
         .eq('telegram_user_id', verified.telegramUserId);
-      const redirect = intentRedirect(intent, sanitizeHost(host));
-      if (redirect) return json(200, { redirect });
     }
+    if (decision.redirect) return json(200, { redirect: decision.redirect });
+    intentStartParam = decision.startParam;
   } catch (e) {
     console.error('mini app intent check failed', e);
   }
+  // Effective landing route: the client's own start_param wins; the
+  // statement intent only fills in when the client dropped it.
+  const effectiveStartParam = verified.startParam || intentStartParam;
 
   const { data: userData, error: userError } = await admin.auth.admin.getUserById(identity.user_id);
   const email = userData?.user?.email;
@@ -131,7 +137,7 @@ Deno.serve(async (req: Request) => {
         verified.telegramUserId,
         identity.user_id,
         identity.display_name,
-        verified.startParam,
+        effectiveStartParam,
         host,
       ),
     );
@@ -143,6 +149,6 @@ Deno.serve(async (req: Request) => {
     expires_at: session.session.expires_at,
     display_name: identity.display_name,
     role: roleRow.role,
-    start_param: verified.startParam,
+    start_param: effectiveStartParam,
   });
 });
