@@ -7,7 +7,8 @@
 // beyond a friendly not-an-owner response. Fail-closed throughout.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { verifyInitData } from './initdata.ts';
-import { miniAppOpenRow } from './usage.ts';
+import { miniAppOpenRow, sanitizeHost } from './usage.ts';
+import { intentRedirect, intentShouldConsume } from './intent.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -76,6 +77,30 @@ Deno.serve(async (req: Request) => {
       error: 'not_an_owner',
       message: 'This app is for the Dahl Heritage Homes owners.',
     });
+
+  // Staging intent fallback: /app in the staging group records a
+  // short-lived intent because the client dropped startapp=staging in
+  // the 2026-12-24 live test. A live intent seen on production answers
+  // with a redirect to staging (no session, no open logged); on staging
+  // it is simply consumed. Best-effort — intent errors never block
+  // sign-in.
+  try {
+    const { data: intent } = await admin
+      .from('telegram_mini_app_intents')
+      .select('target, expires_at')
+      .eq('telegram_user_id', verified.telegramUserId)
+      .maybeSingle();
+    if (intentShouldConsume(intent)) {
+      await admin
+        .from('telegram_mini_app_intents')
+        .delete()
+        .eq('telegram_user_id', verified.telegramUserId);
+      const redirect = intentRedirect(intent, sanitizeHost(host));
+      if (redirect) return json(200, { redirect });
+    }
+  } catch (e) {
+    console.error('mini app intent check failed', e);
+  }
 
   const { data: userData, error: userError } = await admin.auth.admin.getUserById(identity.user_id);
   const email = userData?.user?.email;

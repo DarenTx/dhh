@@ -5,6 +5,7 @@ import {
   parseChatIds,
   resolveChatMode,
   miniAppButton,
+  miniAppIntent,
   stagingSummaryReply,
 } from './staging';
 
@@ -176,5 +177,29 @@ describe('miniAppButton', () => {
       text: '🏠 Open Dahl Heritage Homes',
       web_app: { url: 'https://staging.dahlheritagehomes.com/tg/' },
     });
+  });
+});
+
+describe('miniAppIntent', () => {
+  const now = new Date('2026-12-24T22:02:00Z');
+
+  it('staging /app sets a 5-minute staging intent for the sender', () => {
+    expect(miniAppIntent('staging', 7379766709, now)).toEqual({
+      kind: 'set-staging',
+      row: {
+        telegram_user_id: 7379766709,
+        target: 'staging',
+        expires_at: '2026-12-24T22:07:00.000Z',
+      },
+    });
+  });
+
+  it('production /app clears any intent (latest /app wins)', () => {
+    expect(miniAppIntent('production', 7379766709, now)).toEqual({ kind: 'clear' });
+  });
+
+  it('no sender id means no intent bookkeeping', () => {
+    expect(miniAppIntent('staging', null, now)).toBeNull();
+    expect(miniAppIntent('staging', undefined, now)).toBeNull();
   });
 });
