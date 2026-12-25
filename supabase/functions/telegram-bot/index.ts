@@ -503,11 +503,12 @@ Deno.serve(async (req: Request) => {
 
   if (fromBot) return json({ ok: true, stored: true });
 
-  const reply = async (body: string) => {
+  const reply = async (body: string, replyMarkup?: unknown) => {
     const sent = await telegram(token, 'sendMessage', {
       chat_id: chatId,
       text: body.slice(0, 4000),
       reply_to_message_id: msg.message_id,
+      ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
     });
     const sentMsg = sent?.result;
     if (sentMsg?.message_id) {
@@ -564,6 +565,21 @@ Deno.serve(async (req: Request) => {
         : `This chat's id is ${chatId}. Add it to TELEGRAM_ALLOWED_CHAT_IDS and I'll start answering here. Until then I stay silent.`,
     );
     return json({ ok: true, chatid: true, mode });
+  }
+
+  // Mini App entry point. Private chat: native web_app button (opens in
+  // Telegram). Group: URL button to the direct link (web_app buttons do
+  // not work in groups) — this message can be pinned at the top.
+  if (command === 'app' && mode !== 'store-only') {
+    const isPrivate = (msg.chat as { type?: string } | undefined)?.type === 'private';
+    const button = isPrivate
+      ? { text: '🏠 Open Dahl Heritage Homes', web_app: { url: 'https://staging.dahlheritagehomes.com/tg/' } }
+      : { text: '🏠 Open Dahl Heritage Homes', url: 'https://t.me/Dahl_Heritage_Homes_Bot/app' };
+    await reply(
+      `${stagingPrefix}Tap to open the pocket app — houses, money, and owed to family, signed in as you.`,
+      { inline_keyboard: [[button]] },
+    );
+    return json({ ok: true, app: true, mode });
   }
 
   if (mode === 'store-only') return json({ ok: true, stored: true, allowed: false });

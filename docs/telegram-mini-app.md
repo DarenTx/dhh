@@ -1,0 +1,53 @@
+# Telegram Mini App (Phase 1, read-only)
+
+Pocket version of the app inside Telegram: Home, Houses, house detail,
+Money, Owed to family. Static page at `public/tg/index.html`, served at
+`/tg/` on staging (and production once merged).
+
+## Auth
+
+`telegram-auth` Edge Function (verify_jwt=false; it does its own auth):
+verifies Telegram `initData` HMAC with the bot token, checks `auth_date`
+freshness (1h), looks up `telegram_identities` (service-role only, RLS
+with no policies), and mints a normal Supabase session for the mapped
+existing auth user via magic-link token exchange. All existing RLS and
+roles apply unchanged. Unknown/inactive Telegram ids get a friendly
+owners-only refusal. Seed/manage identities by SQL, e.g.:
+
+```sql
+insert into public.telegram_identities (telegram_user_id, user_id, display_name)
+values (<telegram id>, '<auth user uuid>', 'Name')
+on conflict (telegram_user_id) do update set is_active = true;
+-- revoke: update public.telegram_identities set is_active=false where telegram_user_id=<id>;
+```
+
+Telegram ids come from `telegram_messages.sender_id`.
+
+## Entry points
+
+- `/app` in the family/staging group: bot replies with an inline URL
+  button to the direct link (pin that message). `web_app` buttons do not
+  work in groups.
+- `/app` in a private chat with the bot: native `web_app` button.
+- Direct link deep links: `https://t.me/Dahl_Heritage_Homes_Bot/app?startapp=owed`,
+  `?startapp=money-2026-12`, `?startapp=house-512-s-3rd`.
+- Menu button in private chats (BotFather `/setmenubutton`).
+
+## BotFather setup (Daren, one-time)
+
+1. `/newapp` → @Dahl_Heritage_Homes_Bot → title `Dahl Heritage Homes`,
+   description `Houses, money, and owed to family for the Dahl owners.`,
+   icon 640×640 (use the site logo), Web App URL
+   `https://staging.dahlheritagehomes.com/tg/`, short name `app`.
+2. `/setmenubutton` → same bot → button text `Open app`, URL as above.
+3. When the frontend merges to production, repeat with
+   `https://dahlheritagehomes.com/tg/` (BotFather `/myapps` → Edit URL,
+   and `/setmenubutton` again).
+
+## Deploy
+
+```bash
+python3 scripts/bundle-telegram-auth.py /tmp/telegram-auth.ts
+python3 ~/workspace/custom-connectors/custom.supabase/bin/supabase_api.py \
+  deploy-function vmzmwdqnnnojzrjpdlnj telegram-auth /tmp/telegram-auth.ts --no-verify-jwt
+```

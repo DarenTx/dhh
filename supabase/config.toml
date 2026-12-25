@@ -30,3 +30,6 @@ verify_jwt = false
 
 [functions.complete-document-upload]
 verify_jwt = true
+
+[functions.telegram-auth]
+verify_jwt = false

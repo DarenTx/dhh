@@ -1,0 +1,104 @@
+// Telegram Mini App auth (Phase 1). verify_jwt=false: the caller has no
+// Supabase JWT yet; this function does its own authentication by verifying
+// Telegram's signed initData (HMAC, bot token never leaves the server),
+// then mints a normal Supabase session for the mapped EXISTING auth user
+// so every RLS policy and role rule applies unchanged. Unknown or
+// inactive Telegram ids are refused; failures do not distinguish causes
+// beyond a friendly not-an-owner response. Fail-closed throughout.
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { verifyInitData } from './initdata.ts';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+const json = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, 'Content-Type': 'application/json' },
+  });
+
+// Best-effort in-memory rate limit (per isolate): 10 attempts / 5 min / key.
+const attempts = new Map<string, number[]>();
+function rateLimited(key: string): boolean {
+  const now = Date.now();
+  const recent = (attempts.get(key) ?? []).filter((t) => now - t < 300_000);
+  recent.push(now);
+  attempts.set(key, recent);
+  return recent.length > 10;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
+  const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN');
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!botToken || !supabaseUrl || !serviceKey) return json(500, { error: 'not_configured' });
+
+  let initData = '';
+  try {
+    initData = String((await req.json())?.initData ?? '');
+  } catch {
+    /* fall through */
+  }
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+  if (rateLimited(ip)) return json(429, { error: 'too_many_attempts' });
+
+  const verified = await verifyInitData(initData, botToken, Math.floor(Date.now() / 1000));
+  if (!verified) return json(401, { error: 'invalid_launch_data' });
+  if (rateLimited(`tg:${verified.telegramUserId}`))
+    return json(429, { error: 'too_many_attempts' });
+
+  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+  const { data: identity, error: idError } = await admin
+    .from('telegram_identities')
+    .select('user_id, display_name, is_active')
+    .eq('telegram_user_id', verified.telegramUserId)
+    .maybeSingle();
+  if (idError || !identity || !identity.is_active) {
+    return json(403, {
+      error: 'not_an_owner',
+      message: 'This app is for the Dahl Heritage Homes owners.',
+    });
+  }
+  const { data: roleRow } = await admin
+    .from('user_roles')
+    .select('role, is_active')
+    .eq('user_id', identity.user_id)
+    .maybeSingle();
+  if (!roleRow?.is_active)
+    return json(403, {
+      error: 'not_an_owner',
+      message: 'This app is for the Dahl Heritage Homes owners.',
+    });
+
+  const { data: userData, error: userError } = await admin.auth.admin.getUserById(identity.user_id);
+  const email = userData?.user?.email;
+  if (userError || !email) return json(500, { error: 'session_failed' });
+
+  const { data: link, error: linkError } = await admin.auth.admin.generateLink({
+    type: 'magiclink',
+    email,
+  });
+  const tokenHash = link?.properties?.hashed_token;
+  if (linkError || !tokenHash) return json(500, { error: 'session_failed' });
+
+  const anon = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY') ?? '', {
+    auth: { persistSession: false },
+  });
+  const { data: session, error: otpError } = await anon.auth.verifyOtp({
+    type: 'magiclink',
+    token_hash: tokenHash,
+  });
+  if (otpError || !session.session) return json(500, { error: 'session_failed' });
+
+  return json(200, {
+    access_token: session.session.access_token,
+    refresh_token: session.session.refresh_token,
+    expires_at: session.session.expires_at,
+    display_name: identity.display_name,
+    role: roleRow.role,
+    start_param: verified.startParam,
+  });
+});

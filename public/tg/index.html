@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dahl Heritage Homes</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#f7f5f0);--card:var(--tg-theme-secondary-bg-color,#fff);--text:var(--tg-theme-text-color,#1c1a17);--hint:var(--tg-theme-hint-color,#6f6a61);--accent:var(--tg-theme-button-color,#7a4b21);--accent-text:var(--tg-theme-button-text-color,#fff);--line:rgba(128,128,128,.25)}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);padding-bottom:76px}
+header{padding:16px 16px 4px}h1{font-size:20px;margin:0}.sub{color:var(--hint);font-size:13px;margin-top:2px}
+main{padding:12px 16px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.big{font-size:24px;font-weight:700}.label{color:var(--hint);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.muted{color:var(--hint);font-size:13px}
+button{font:inherit;cursor:pointer}.btn{background:var(--accent);color:var(--accent-text);border:0;border-radius:10px;padding:10px 14px;font-weight:600}
+.badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:#e3efe0;color:#2e5b27}.badge.vac{background:#f6e3e0;color:#8a3226}
+.house{width:100%;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--hint);padding:10px 2px;font-size:12px;font-weight:600}nav button.on{color:var(--accent)}
+nav .ic{display:block;font-size:18px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 2px;text-align:right}td:first-child,th:first-child{text-align:left}
+select{font:inherit;padding:8px;border-radius:8px;background:var(--card);color:var(--text);border:1px solid var(--line)}
+.center{text-align:center;padding:48px 24px}.hidden{display:none}
+</style></head><body>
+<header><h1>🏠 Dahl Heritage Homes</h1><div class="sub" id="who">Loading…</div></header>
+<main id="app"><div class="center">Opening your houses…</div></main>
+<nav id="tabs" class="hidden">
+<button data-tab="home"><span class="ic">🏠</span>Home</button>
+<button data-tab="houses"><span class="ic">🏘️</span>Houses</button>
+<button data-tab="money"><span class="ic">💵</span>Money</button>
+<button data-tab="owed"><span class="ic">🤝</span>Owed</button>
+</nav>
+<script>
+const SUPABASE_URL='https://vmzmwdqnnnojzrjpdlnj.supabase.co';
+const ANON='sb_publishable_Vhs5WnLFUnG3OSj_gNFu5Q_BAyejxct';
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const $=s=>document.querySelector(s); const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=n=>'$'+Number(n||0).toLocaleString(undefined,{maximumFractionDigits:0});
+let token=null, data={}, tab='home', moneyMonth=null, houseId=null;
+async function q(path){const r=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{headers:{apikey:ANON,Authorization:`Bearer ${token}`}});if(!r.ok)throw new Error(path);return r.json();}
+async function boot(){
+  const initData=tg?.initData||'';
+  if(!initData){$('#app').innerHTML='<div class="center"><h2>Open this in Telegram</h2><p class="muted">This pocket app signs you in with your Telegram account, so it only works when opened from the Dahl Heritage Homes bot or a link in your family group.</p></div>';$('#who').textContent='';return;}
+  const r=await fetch(`${SUPABASE_URL}/functions/v1/telegram-auth`,{method:'POST',headers:{'Content-Type':'application/json',apikey:ANON},body:JSON.stringify({initData})});
+  const auth=await r.json().catch(()=>({}));
+  if(!r.ok){$('#app').innerHTML=`<div class="center"><h2>👋 Owners only</h2><p class="muted">${esc(auth.message||'This app is for the Dahl Heritage Homes owners.')}</p></div>`;$('#who').textContent='';return;}
+  token=auth.access_token; $('#who').textContent=`Signed in as ${auth.display_name} (${auth.role})`;
+  const [properties,leases,leaseTenants,statements,expenses,notes,roles,inbox]=await Promise.all([
+    q('properties?select=id,address_line1,city,is_active&order=address_line1'),
+    q('leases?select=id,property_id,monthly_rent,end_date,status&status=eq.active'),
+    q('lease_tenants?select=lease_id,tenants(first_name,last_name)'),
+    q('monthly_statements?select=property_id,period_start,total_income,management_fee,total_expenses,disbursement&is_active=eq.true&order=period_start.desc'),
+    q('expenses?select=id,date,amount,description,property_id,created_by,reimbursed_at&is_active=eq.true&order=date.desc'),
+    q('notes?select=property_id,content,created_at&is_active=eq.true&order=created_at.desc&limit=100'),
+    q('user_roles?select=user_id,first_name,email').catch(()=>[]),
+    q('inbox_items?select=id&status=eq.pending').catch(()=>[]),
+  ]);
+  data={properties,leases,leaseTenants,statements,expenses,notes,roles,inbox};
+  route(auth.start_param||tg.initDataUnsafe?.start_param);
+  $('#tabs').classList.remove('hidden');
+  document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;houseId=null;render();});
+  render();
+}
+function route(p){ if(!p)return; if(p==='owed')tab='owed'; else if(p.startsWith('money')){tab='money';const m=p.match(/(\d{4}-\d{2})/);if(m)moneyMonth=m[1];}
+  else if(p.startsWith('house-')){tab='houses';const slug=p.slice(6);const h=data.properties.find(x=>slugify(x.address_line1)===slug);if(h)houseId=h.id;} }
+const slugify=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const leaseFor=id=>data.leases.find(l=>l.property_id===id);
+const tenantFor=id=>{const l=leaseFor(id);if(!l)return'';return data.leaseTenants.filter(x=>x.lease_id===l.id).map(x=>`${x.tenants?.first_name??''} ${x.tenants?.last_name??''}`.trim()).join(', ');};
+const nameFor=uid=>data.roles.find(r=>r.user_id===uid)?.first_name||'Family';
+function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  ({home:viewHome,houses:viewHouses,money:viewMoney,owed:viewOwed})[tab]();}
+function viewHome(){
+  const active=data.properties.filter(p=>p.is_active), occ=active.filter(p=>leaseFor(p.id));
+  const months=[...new Set(data.statements.map(s=>s.period_start.slice(0,7)))].sort().reverse();
+  const latest=months[0], disb=data.statements.filter(s=>s.period_start.startsWith(latest)).reduce((a,s)=>a+ +s.disbursement,0);
+  const owed=data.expenses.filter(e=>!e.reimbursed_at).reduce((a,e)=>a+ +e.amount,0);
+  const llc=data.notes.filter(n=>!n.property_id).slice(0,3);
+  $('#app').innerHTML=`<div class="grid">
+    <div class="card"><div class="label">🏘️ Occupied</div><div class="big">${occ.length} of ${active.length}</div><div class="muted">${active.filter(p=>!leaseFor(p.id)).map(p=>esc(p.address_line1)).join(', ')||'All rented 🎉'}</div></div>
+    <div class="card"><div class="label">💵 Latest disbursement</div><div class="big">${money(disb)}</div><div class="muted">${esc(latest||'')}</div></div>
+    <div class="card"><div class="label">🤝 Owed to family</div><div class="big">${money(owed)}</div></div>
+    <div class="card"><div class="label">📥 Needs attention</div><div class="big">${data.inbox.length}</div><div class="muted">inbox items waiting</div></div></div>
+    <div class="card"><div class="label">📌 Latest LLC notes</div>${llc.map(n=>`<p>${esc(n.content)}</p>`).join('')||'<p class="muted">None yet.</p>'}</div>`;
+}
+function viewHouses(){
+  if(houseId)return viewHouse(houseId);
+  const list=data.properties.filter(p=>p.is_active);
+  $('#app').innerHTML=list.map(p=>{const l=leaseFor(p.id);return `<button class="house" onclick="openHouse('${p.id}')">
+    <span class="row"><strong>${esc(p.address_line1)}</strong><span class="badge ${l?'':'vac'}">${l?'Occupied':'Vacant'}</span></span>
+    <span class="muted">${l?`${esc(tenantFor(p.id))} · ${money(l.monthly_rent)}/mo · lease to ${esc(l.end_date)}`:'No active lease'}</span></button>`;}).join('');
+}
+window.openHouse=id=>{houseId=id;render();};
+function viewHouse(id){
+  const p=data.properties.find(x=>x.id===id),l=leaseFor(id);
+  const notes=data.notes.filter(n=>n.property_id===id).slice(0,10);
+  const exps=data.expenses.filter(e=>e.property_id===id).slice(0,10);
+  const stmts=data.statements.filter(s=>s.property_id===id).slice(0,6);
+  $('#app').innerHTML=`<button class="btn" onclick="houseId=null;render()">⬅️ All houses</button>
+   <div class="card" style="margin-top:10px"><div class="row"><strong>${esc(p.address_line1)}</strong><span class="badge ${l?'':'vac'}">${l?'Occupied':'Vacant'}</span></div>
+   <p class="muted">${l?`${esc(tenantFor(id))} · ${money(l.monthly_rent)}/mo · lease to ${esc(l.end_date)}`:'No active lease'}</p></div>
+   <div class="card"><div class="label">📝 Notes</div>${notes.map(n=>`<p>${esc(n.content)}<br><span class="muted">${esc(n.created_at.slice(0,10))}</span></p>`).join('')||'<p class="muted">No notes.</p>'}</div>
+   <div class="card"><div class="label">🧾 Recent expenses</div>${exps.map(e=>`<div class="row"><span>${esc(e.description||'Expense')}<br><span class="muted">${esc(e.date)}</span></span><strong>${money(e.amount)}</strong></div>`).join('')||'<p class="muted">None.</p>'}</div>
+   <div class="card"><div class="label">💵 Statement history</div><table><tr><th>Month</th><th>Income</th><th>Disbursed</th></tr>
+   ${stmts.map(s=>`<tr><td>${esc(s.period_start.slice(0,7))}</td><td>${money(s.total_income)}</td><td>${money(s.disbursement)}</td></tr>`).join('')}</table></div>`;
+}
+function viewMoney(){
+  const months=[...new Set(data.statements.map(s=>s.period_start.slice(0,7)))].sort().reverse();
+  moneyMonth=moneyMonth&&months.includes(moneyMonth)?moneyMonth:months[0];
+  const rows=data.statements.filter(s=>s.period_start.startsWith(moneyMonth));
+  const tot=k=>rows.reduce((a,s)=>a+ +s[k],0);
+  $('#app').innerHTML=`<div class="card"><div class="row"><strong>💵 Monthly numbers</strong>
+   <select onchange="moneyMonth=this.value;render()">${months.map(m=>`<option ${m===moneyMonth?'selected':''}>${m}</option>`).join('')}</select></div>
+   <p class="muted">Income ${money(tot('total_income'))} · Fees ${money(tot('management_fee'))} · Expenses ${money(tot('total_expenses'))} · <strong>Disbursed ${money(tot('disbursement'))}</strong></p>
+   <table><tr><th>House</th><th>Income</th><th>Fees</th><th>Disbursed</th></tr>
+   ${rows.map(s=>`<tr><td>${esc(data.properties.find(p=>p.id===s.property_id)?.address_line1||'')}</td><td>${money(s.total_income)}</td><td>${money(s.management_fee)}</td><td>${money(s.disbursement)}</td></tr>`).join('')}</table></div>`;
+}
+function viewOwed(){
+  const owed=data.expenses.filter(e=>!e.reimbursed_at);
+  const by={}; owed.forEach(e=>{by[e.created_by]=(by[e.created_by]||0)+ +e.amount;});
+  $('#app').innerHTML=`<div class="card"><div class="label">🤝 Owed to family</div>
+   ${Object.entries(by).map(([u,a])=>`<div class="row"><span>${esc(nameFor(u))}</span><strong>${money(a)}</strong></div>`).join('')||'<p class="muted">All settled 🎉</p>'}</div>
+   ${owed.map(e=>`<div class="card"><div class="row"><span>${esc(e.description||'Expense')}<br><span class="muted">${esc(nameFor(e.created_by))} · ${esc(e.date)}${e.property_id?' · '+esc(data.properties.find(p=>p.id===e.property_id)?.address_line1||''):''}</span></span><strong>${money(e.amount)}</strong></div></div>`).join('')}`;
+}
+boot().catch(e=>{$('#app').innerHTML='<div class="center"><h2>Something hiccuped</h2><p class="muted">Close and reopen the app; if it keeps happening, tell Daren.</p></div>';});
+</script></body></html>
