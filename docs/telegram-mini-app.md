@@ -25,10 +25,16 @@ Telegram ids come from `telegram_messages.sender_id`.
 
 ## Entry points
 
-- `/app` in the family/staging group: bot replies with an inline URL
-  button to the direct link (pin that message). `web_app` buttons do not
-  work in groups.
-- `/app` in a private chat with the bot: native `web_app` button.
+- `/app` is environment-aware. Family group: inline URL button to the
+  direct link (production; pin that message). DHH Staging group: same
+  direct link with `?startapp=staging` — `web_app` buttons are
+  private-chat-only in Telegram, and the direct link always resolves
+  to the BotFather-registered production URL, so the production page
+  sees `startapp=staging` and immediately redirects to
+  staging.dahlheritagehomes.com/tg/, preserving the tgWebAppData hash
+  (signed initData survives; the open logs the staging host).
+- `/app` in a private chat with the bot: native `web_app` button to
+  production (staging host if the chat is in staging mode).
 - Direct link deep links: `https://t.me/Dahl_Heritage_Homes_Bot/app?startapp=owed`,
   `?startapp=money-2026-12`, `?startapp=house-512-s-3rd`.
 - Menu button in private chats (BotFather `/setmenubutton`).
